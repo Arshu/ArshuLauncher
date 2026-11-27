@@ -64,7 +64,7 @@ reorder to put a saved or recommended one first; say the default in the option t
    `hn.mjs persona choose <reader|contributor|maker|researcher>`. **The persona is chosen once and cannot be changed**
    (the command refuses a second time; the dock offers no switch). Do not offer to change it; if the user insists,
    `hn.mjs reset` wipes the options and starts over.
-2. "Token use level for Claude tasks?" (one): Frugal, Balanced (default), Thorough. Apply with `hn.mjs budget <level>`.
+2. "Token use level for <agent> tasks?" (one; <agent> is the harness this session runs in, from the `harness` field of `.joint/*/session.json`: Claude, Codex or Pi): Frugal, Balanced (default), Thorough. Apply with `hn.mjs budget <level>`.
 3. "Where should the dock go?" (one): Right (default), Left, Top, Bottom. Apply with `hn.mjs set dock <side>`.
 
 The dock then shows only what the persona needs (data in `modules.json`): Reader = triage + look + bookmarks,
@@ -72,7 +72,7 @@ Contributor = triage + look + worth joining, Maker = look + bookmarks, Researche
 finer (karma threshold, watch-list, mute, alerts, groups, classifier, collapse depth) is not in the dock: set it only
 when the user asks, with `hn.mjs set <path> <value>` (`hn.mjs get` prints every option) or `hn.mjs group add`.
 
-Then `node hn.mjs open` and tell the user to browse. Options that need no Claude call cost nothing; classify, summarise
+Then `node hn.mjs open` and tell the user to browse. Options that need no AI call cost nothing; classify, summarise
 and label cost tokens, shown in the cost bar at the bottom ("AI cost: session $x | group G $y"; `*` = an estimate), under the Hacker News bar.
 
 ## 2. Browse
@@ -154,7 +154,7 @@ inside the repository unless they say so). Group it as the bookmarks are grouped
 The cost line is the whole session's spend (and the default group's), including everything you do. Browsing in a long
 session is expensive because every call re-reads the whole conversation: tell the user a fresh launcher session is
 the way to measure the true cost of browsing. And:
-- Do the free things first (keyword groups, karma, duplicates, bookmarks need no Claude call).
+- Do the free things first (keyword groups, karma, duplicates, bookmarks need no AI call).
 - One `hn.mjs read` per task, never twice; it already honours the user's token-use level. If the reply says
   `truncated: true`, say what you did not read (`total` vs `included`) rather than reading more, unless asked.
 - No screenshots or `snapshot` of HN pages unless the user asks or a change must be verified by eye (images and the

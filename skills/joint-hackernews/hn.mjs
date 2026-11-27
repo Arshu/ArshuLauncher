@@ -31,6 +31,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = path.join(os.homedir(), '.joint-hackernews');
 // the harness this skill lives under (.agents = codex, .pi = pi): the worker and the cost reader use it, so another harness's calls never mix in
 const HARNESS = HERE.includes(`${path.sep}.agents${path.sep}`) ? 'codex' : HERE.includes(`${path.sep}.pi${path.sep}`) ? 'pi' : 'claude';
+const AGENT = { claude: 'Claude', codex: 'Codex', pi: 'Pi' }[HARNESS];   // the name the dock shows in its labels
 const CDP = process.env.JOINT_CDP || `http://127.0.0.1:${process.env.JOINT_CDP_PORT || 9222}`;
 const PLAYWRIGHT_DIR = path.join(os.homedir(), '.joint-browser', 'node');
 const F = { daemon: path.join(HOME, 'daemon.json'), options: path.join(HOME, 'options.json'), ann: path.join(HOME, 'annotations.json'),
@@ -43,10 +44,10 @@ const USAGE = `Usage: node hn.mjs <command>
   get [path]                 the options (or one part)      set <path> <json|text>     change an option (the page updates at once)
   reset                      options back to the defaults
   open [url]                 go to an allowed READ-ONLY HN page in the newest tab (default https://news.ycombinator.com/)
-  read                       the current HN page as compact JSON (stories, or the thread's comments) for Claude to read
-  annotate <file.json>       merge Claude's annotations: {stories:{id:group}, picks:{id:reason}, comments:{id:{label,reason}}, summaries:{itemId:{...}}}
+  read                       the current HN page as compact JSON (stories, or the thread's comments) for the agent to read
+  annotate <file.json>       merge the agent's annotations: {stories:{id:group}, picks:{id:reason}, comments:{id:{label,reason}}, summaries:{itemId:{...}}}
   requests [--all|--claim|--fail <rid> [why]|--clear|--clear-done]
-                             the persistent queue of what the user asked Claude for from the dock (classify, picks, summary, labels, article).
+                             the persistent queue of what the user asked the agent for from the dock (classify, picks, summary, labels, article).
                              default: the queued ones; --claim marks them processing (two runs never take the same one) and returns them;
                              annotate marks them done; --fail marks one failed; --clear drops queued and processing; --clear-done drops the finished
   watch [--kinds a,b] [--interval s]
@@ -62,9 +63,9 @@ const USAGE = `Usage: node hn.mjs <command>
   cost                       re-read the AI cost now
   persona [list|choose <id>]  who you are (reader, contributor, maker, researcher): chosen ONCE, then fixed; the dock shows only that persona's sections
   opps [--refresh]           the raw candidate threads behind "worth joining" (the dock scores them with your groups)
-  budget frugal|balanced|thorough   how much of a page \`read\` gives Claude (fewer comments, shorter, shallower = fewer tokens); frugal also uses the free classifier only
+  budget frugal|balanced|thorough   how much of a page \`read\` gives the agent (fewer comments, shorter, shallower = fewer tokens); frugal also uses the free classifier only
   bookmarks [--md] [--group G] [--since YYYY-MM-DD] [--tag t]   the local bookmarks (JSON by group/date, or Markdown)
-  article <story id>         the story's linked page as readable text (capped by the token-use level) + reading minutes, for Claude to summarise
+  article <story id>         the story's linked page as readable text (capped by the token-use level) + reading minutes, for the agent to summarise
   group list|add|remove <name> [--keywords a,b] [--domains x.com,y.org] [--color #rrggbb]   topic groups (add merges into an existing one)
 There is no command that posts, comments, replies, votes, flags or submits, by design.`;
 
@@ -352,7 +353,7 @@ async function serve() {
     return { ok: true, claude: options.claude, classifier: options.list.classifier };
   };
   const token = crypto.randomBytes(16).toString('hex');
-  const stateFor = () => ({ options, annotations, cost, requests: waiting().length, auto: autoView(), queuedArticles: requests.filter((r) => r.kind === 'article' && (r.status === 'queued' || r.status === 'processing')).map((r) => r.id), queue: requests.slice(-60), bookmarks, catalog: catalogView() });
+  const stateFor = () => ({ agent: AGENT, options, annotations, cost, requests: waiting().length, auto: autoView(), queuedArticles: requests.filter((r) => r.kind === 'article' && (r.status === 'queued' || r.status === 'processing')).map((r) => r.id), queue: requests.slice(-60), bookmarks, catalog: catalogView() });
   const hnPages = () => ctx.pages().filter((p) => { try { return new URL(p.url()).hostname === 'news.ycombinator.com'; } catch { return false; } });
   const push = async () => { const st = stateFor(); await Promise.all(hnPages().map((p) => p.evaluate((s) => window.__hnApply && window.__hnApply(s), st).catch(() => {}))); };
 

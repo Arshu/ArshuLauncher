@@ -39,7 +39,8 @@
   const ARTICLE_TOK = { frugal: 750, balanced: 1500, thorough: 3000 };   // what an article summary request reads, by token-use level
   const kfmt = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
 
-  let S = null;                  // {options, annotations, cost, requests}
+  let S = null;                  // {options, annotations, cost, requests, agent}
+  const who = () => (S && S.agent) || 'the AI';   // the harness this session runs in (Claude, Codex or Pi), from hn.mjs
   const karma = new Map();       // user -> {karma, created} | null (unknown)
   let version = 0;
 
@@ -331,10 +332,10 @@
       else if (line) line.append(el('span', { class: 'hn-badge hn-mutebtn', 'data-kind': s.domain ? 'domain' : 'user', 'data-value': s.domain || s.user, text: '⊘', title: 'mute ' + (s.domain ? 'this site' : 'this user') + ' (local; undo in the dock)' }));
       const art = (S.annotations.articles || {})[s.id];
       if (line && s.domain) line.append(art ? el('span', { class: 'hn-badge hn-art', text: '📖 ' + art.minutes + ' min', title: art.tldr })
-        : (S.queuedArticles || []).includes(s.id) ? el('span', { class: 'hn-badge hn-art hn-queued', text: '⏳ queued', title: 'asked: tell Claude "handle the HN requests" and the summary appears here' })
-        : el('span', { class: 'hn-badge hn-art', 'data-article': s.id, text: '📖', title: 'ask Claude to summarise this article (≈ ' + kfmt(ARTICLE_TOK[S.options.claude.budget] || 1500) + ' tokens)' }));
+        : (S.queuedArticles || []).includes(s.id) ? el('span', { class: 'hn-badge hn-art hn-queued', text: '⏳ queued', title: 'asked: tell ' + who() + ' "handle the HN requests" and the summary appears here' })
+        : el('span', { class: 'hn-badge hn-art', 'data-article': s.id, text: '📖', title: 'ask ' + who() + ' to summarise this article (≈ ' + kfmt(ARTICLE_TOK[S.options.claude.budget] || 1500) + ' tokens)' }));
       const pick = (S.annotations.picks || {})[s.id];
-      if (pick) add('hn-pickb', '★ pick', "Claude's pick: " + pick.reason);
+      if (pick) add('hn-pickb', '★ pick', who() + "'s pick: " + pick.reason);
       if (newIds.has(s.id)) add('hn-newb', 'NEW', 'not on this page at your last visit');
       if (o.seen && seen.has(s.id)) trs.forEach((r) => r.classList.add('hn-seen'));
       if (filter && filter !== group) trs.forEach((r) => r.classList.add('hn-hide'));
@@ -356,8 +357,8 @@
     if (headLine && itemId) headLine.append(starEl('story', itemId));
     const artI = (S.annotations.articles || {})[itemId];
     if (headLine && itemId && $('.fatitem .sitestr')) headLine.append(artI ? el('span', { class: 'hn-badge hn-art', text: '📖 ' + artI.minutes + ' min', title: artI.tldr })
-      : (S.queuedArticles || []).includes(itemId) ? el('span', { class: 'hn-badge hn-art hn-queued', text: '⏳ queued', title: 'asked: tell Claude "handle the HN requests" and the summary appears here' })
-      : el('span', { class: 'hn-badge hn-art', 'data-article': itemId, text: '📖', title: 'ask Claude to summarise the linked article (≈ ' + kfmt(ARTICLE_TOK[S.options.claude.budget] || 1500) + ' tokens)' }));
+      : (S.queuedArticles || []).includes(itemId) ? el('span', { class: 'hn-badge hn-art hn-queued', text: '⏳ queued', title: 'asked: tell ' + who() + ' "handle the HN requests" and the summary appears here' })
+      : el('span', { class: 'hn-badge hn-art', 'data-article': itemId, text: '📖', title: 'ask ' + who() + ' to summarise the linked article (≈ ' + kfmt(ARTICLE_TOK[S.options.claude.budget] || 1500) + ' tokens)' }));
     const mutedUsers = (((S.options.list || {}).mute || {}).users || []).map((x) => x.toLowerCase());
     for (const r of rows) {
       r.dataset.hnId = r.id;
@@ -407,7 +408,7 @@
       box.append(ul);
       if (sum.disagreement) box.append(el('div', {}, el('b', { text: 'Where they disagree: ' }), sum.disagreement));
       if ((sum.best || []).length) { const d = el('div', {}, el('b', { text: 'Worth reading: ' })); for (const id of sum.best) d.append(el('a', { class: 'hn-goto', 'data-id': id, text: ($(USER, document.getElementById(id) || document.body)?.textContent || id) + ' ' })); box.append(d); }
-      box.append(el('div', { class: 'm', text: 'Written by Claude from ' + sum.covered + ' of ' + sum.total + ' comments at ' + (sum.ts || '') + '. It can be wrong: check the comments it cites.' }));
+      box.append(el('div', { class: 'm', text: 'Written by ' + who() + ' from ' + sum.covered + ' of ' + sum.total + ' comments at ' + (sum.ts || '') + '. It can be wrong: check the comments it cites.' }));
       // stale check: HN's own "N comments" count now against the total the summary was written from
       const cl = [...document.querySelectorAll('.subline a, .subtext a')].find((a) => /\bcomments?\b/.test(a.textContent));
       const now = cl ? parseInt(cl.textContent, 10) || 0 : document.querySelectorAll('tr.comtr').length;
@@ -415,7 +416,7 @@
       if (grown >= 5 && grown >= (Number(sum.total) || 0) * 0.1) {
         const queued = (S.queue || []).some((r) => r.kind === 'summary' && (r.status === 'queued' || r.status === 'processing') && String(r.url).includes('id=' + itemId));
         box.append(el('div', { class: 'm hn-stale', id: 'hn-stale' }, '⚠ ' + grown + ' new comment(s) since this summary (' + now + ' now). ',
-          queued ? el('span', { text: '⏳ refresh queued: tell Claude "handle the HN requests"' }) : el('button', { 'data-ask': 'summary', text: 'Refresh summary' })));
+          queued ? el('span', { text: '⏳ refresh queued: tell ' + who() + ' "handle the HN requests"' }) : el('button', { 'data-ask': 'summary', text: 'Refresh summary' })));
       }
       const tree = $('table.comment-tree') || $('tr.comtr')?.closest('table');
       if (tree) tree.parentNode.insertBefore(box, tree);
@@ -501,16 +502,16 @@
       }
       out.push(el('h4', { text: 'Topics' }));
       out.push(chips);
-      if (o.claude.budget !== 'frugal') out.push(el('div', {}, el('button', { 'data-ask': 'classify', text: 'Ask Claude to classify' }), el('span', { class: 'paid', text: 'reads ≈ ' + kfmt(readEstimate('list')) + ' tokens' })));
+      if (o.claude.budget !== 'frugal') out.push(el('div', {}, el('button', { 'data-ask': 'classify', text: 'Ask ' + who() + ' to classify' }), el('span', { class: 'paid', text: 'reads ≈ ' + kfmt(readEstimate('list')) + ' tokens' })));
     }
     if (type === 'item' && has('triage')) {
-      out.push(el('h4', { text: 'Claude on this thread' }));
+      out.push(el('h4', { text: who() + ' on this thread' }));
       out.push(el('div', {}, el('button', { 'data-ask': 'summary', text: 'Summarise' }), el('button', { 'data-ask': 'labels', text: 'Label comments' }), el('span', { class: 'paid', text: 'reads ≈ ' + kfmt(readEstimate('item')) + ' tokens' })));
     }
     if (has('opportunities')) out.push(...opportunitiesBlock());
     if (has('bookmarks')) out.push(...bookmarksBlock());
     const autoBuilt = !!(S.auto && S.auto.on && S.auto.built.worker && S.auto.built.trigger);
-    if (S.requests > 0 && !autoBuilt) out.push(el('div', { class: 'req', text: S.requests + ' request(s) waiting. Tell Claude: "handle the HN requests".' }));
+    if (S.requests > 0 && !autoBuilt) out.push(el('div', { class: 'req', text: S.requests + ' request(s) waiting. Tell ' + who() + ': "handle the HN requests".' }));
     const q = S.queue || [];
     if (q.length) out.push(el('div', {}, el('a', { id: 'hn-allsum', href: '/joint-summaries', target: '_blank', text: 'Summaries queue (' + q.filter((r) => r.status === 'queued' || r.status === 'processing').length + ' waiting, ' + q.filter((r) => r.status === 'done').length + ' done) →' })));
     return out;
@@ -549,7 +550,8 @@
     const mb = t.closest?.('.hn-mutebtn');
     if (mb) { S.options = await bridge({ type: 'mute', kind: mb.dataset.kind, value: mb.dataset.value, on: true }); apply(); return; }
     const am = t.closest?.('[data-article]');
-    if (am) { const r = await bridge({ type: 'request', kind: 'article', id: am.dataset.article, url: location.href, title: (am.closest('tr')?.querySelector('.titleline > a') || document.querySelector('.titleline > a'))?.textContent || '' }); S.requests = r.pending; apply(); return; }
+    // the badge is in the story's subtext row, which has no title link: the title is the one of the story's own row (the first title of the page was sent for every story)
+    if (am) { const r = await bridge({ type: 'request', kind: 'article', id: am.dataset.article, url: location.href, title: (document.querySelector('tr.athing[id="' + am.dataset.article + '"] .titleline > a') || am.closest('tr')?.previousElementSibling?.querySelector?.('.titleline > a') || document.querySelector('.titleline > a'))?.textContent || '' }); S.requests = r.pending; apply(); return; }
     if (t.closest?.('[data-showmuted]')) { sessionStorage.setItem('hn-showmuted', sessionStorage.getItem('hn-showmuted') === '1' ? '0' : '1'); apply(); return; }
     const del = t.closest?.('[data-bdel]');
     if (del) { S.bookmarks = await bridge({ type: 'bookmark', action: 'remove', kind: del.dataset.bt, id: del.dataset.bid }); apply(); return; }

@@ -32,7 +32,7 @@
 <body>
 <header>Hacker News summaries queue <span class="meta" style="color:#000;font-weight:normal">(local file; nothing here is written to HN)</span></header>
 <main>
-  <div class="hint">Click 📖 on a story or <b>Summarise</b> on a thread to queue it here. To process the queue, tell Claude: <b>"handle the HN requests"</b>. The result appears here and on the page.</div>
+  <div class="hint">Click 📖 on a story or <b>Summarise</b> on a thread to queue it here. To process the queue, tell <span class="who">the AI</span>: <b>"handle the HN requests"</b>. The result appears here and on the page.</div>
   <div class="bar">
     <select id="st" title="status"><option value="">All</option><option value="waiting">Waiting</option><option value="done">Done</option><option value="failed">Failed</option></select>
     <button id="cleardone" type="button">Clear finished</button>
@@ -96,9 +96,9 @@
     if (ev.target.closest('[data-del]')) act({ action: 'remove', rid: row.dataset.rid });
     else if (ev.target.closest('[data-requeue]')) act({ action: 'requeue', rid: row.dataset.rid });
   });
-  bridge({ type: 'hello' }).then((s) => { Q = s.queue || []; A = s.annotations || {}; render(); },
+  bridge({ type: 'hello' }).then((s) => { Q = s.queue || []; A = s.annotations || {}; if (s.agent) document.querySelectorAll('.who').forEach((e) => { e.textContent = s.agent; }); render(); },
     (err) => { $('#err').textContent = String(err.message || err); });
-  setInterval(() => bridge({ type: 'hello' }).then((s) => { Q = s.queue || []; A = s.annotations || {}; render(); }, () => {}), 5000);   // follow Claude's work without a reload
+  setInterval(() => bridge({ type: 'hello' }).then((s) => { Q = s.queue || []; A = s.annotations || {}; if (s.agent) document.querySelectorAll('.who').forEach((e) => { e.textContent = s.agent; }); render(); }, () => {}), 5000);   // follow the agent's work without a reload
 })();
 </script>
 </body>

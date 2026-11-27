@@ -20,8 +20,9 @@ attaches to the open window and never launches or closes a browser.
 2. `"playwright": null`: the helper uses the project's own Playwright when the project has one (`playwright` or
    `playwright-core` in its `node_modules`); otherwise ask the user, then run `node <this folder>/browser.mjs setup`
    (installs `playwright-core` with npm into `~/.joint-browser/node`; no browser download, the shared one is used).
-3. `"browser": null`: no joint session browser is open; ask the user to start the launcher (or to close whatever else
-   holds port 9222).
+3. `"browser": null`: the launcher opens the browser and starts the harness at the same moment, so the browser can still be
+   starting (up to about 30 s on a slow or loaded machine): run `status` again every 5 s for up to 30 s first. Only when it is still null,
+   no joint session browser is open: ask the user to start the launcher (or to close whatever else holds port 9222).
 4. Show the AI cost of the session at the bottom of every page: `node <this folder>/browser.mjs costbar start`. It
    starts a background daemon that injects a thin strip into every page, including the user's own navigation:
    "AI cost  session $x | group G $y" (the current session, i.e. the folder's newest, and its session group's
