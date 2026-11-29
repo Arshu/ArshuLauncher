@@ -22,7 +22,7 @@ The group name is not saved: the next launch without --group is tracked in Defau
 - codex: [types](media/launcher-codex-08-types.gif) / [group](media/launcher-codex-08-group.gif) / [png](media/launcher-codex-08.png)
 - pi: [types](media/launcher-pi-08-types.gif) / [group](media/launcher-pi-08-group.gif) / [png](media/launcher-pi-08.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T8): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-11-29 by runToolsLocal from CI/launcherScenarios.json (scenario T8): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T8`: the layout, and the reply `GROUP IS Sprint 42` in the terminal (the typed command holds `Sprint 42` too, so the reply is matched by its fixed words; the bar is in a closed shadow root, so its text cannot be read from the page).
+runToolsLocal `--tool launcher --variant published --scenario T8`: the layout, and the reply `GROUP IS Sprint 42` in the terminal (the typed command holds `Sprint 42` too, so the reply is matched by its fixed words; the bar is in a closed shadow root, so its text cannot be read from the page).
