@@ -1,9 +1,9 @@
 {
   "claude": {
     "T1": {
-      "seconds": 40.0,
+      "seconds": 29.8,
       "pass": true,
-      "date": "2026-11-20",
+      "date": "2026-11-25",
       "host": "DESKTOP-QFJ19UG"
     },
     "T2": {
@@ -49,15 +49,15 @@
       "host": "DESKTOP-QFJ19UG"
     },
     "T9": {
-      "seconds": 10.9,
+      "seconds": 19.6,
       "pass": true,
-      "date": "2026-11-20",
+      "date": "2026-11-25",
       "host": "DESKTOP-QFJ19UG"
     },
     "T10": {
-      "seconds": 12.3,
+      "seconds": 12.2,
       "pass": true,
-      "date": "2026-11-20",
+      "date": "2026-11-25",
       "host": "DESKTOP-QFJ19UG"
     },
     "T11": {
@@ -95,13 +95,31 @@
       "pass": true,
       "date": "2026-11-20",
       "host": "DESKTOP-QFJ19UG"
+    },
+    "H1": {
+      "seconds": 63.1,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "H3": {
+      "seconds": 27.1,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "C1": {
+      "seconds": 26.2,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
     }
   },
   "codex": {
     "T1": {
-      "seconds": 31.0,
+      "seconds": 38.6,
       "pass": true,
-      "date": "2026-11-20",
+      "date": "2026-11-25",
       "host": "DESKTOP-QFJ19UG"
     },
     "T2": {
@@ -193,13 +211,31 @@
       "pass": true,
       "date": "2026-11-20",
       "host": "DESKTOP-QFJ19UG"
+    },
+    "H1": {
+      "seconds": 45.3,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "H3": {
+      "seconds": 23.3,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "C1": {
+      "seconds": 35.3,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
     }
   },
   "pi": {
     "T1": {
-      "seconds": 22.8,
+      "seconds": 24.0,
       "pass": true,
-      "date": "2026-11-20",
+      "date": "2026-11-25",
       "host": "DESKTOP-QFJ19UG"
     },
     "T2": {
@@ -290,6 +326,24 @@
       "seconds": 38.4,
       "pass": true,
       "date": "2026-11-20",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "H1": {
+      "seconds": 32.1,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "H3": {
+      "seconds": 19.2,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "DESKTOP-QFJ19UG"
+    },
+    "C1": {
+      "seconds": 21.7,
+      "pass": true,
+      "date": "2026-11-25",
       "host": "DESKTOP-QFJ19UG"
     }
   }

@@ -175,6 +175,24 @@ Ask or report a problem in [GitHub Issues](https://github.com/Arshu/ArshuLaunche
   bookmarks or history.
 - The browser's remote control port (`127.0.0.1:9222`) only accepts connections from **your own computer**.
 
+## Contributing
+
+Arshu Launcher is a free and open source project under the [MIT License](LICENSE). You are free to use, share and
+change it, even in a paid service.
+
+**Pull requests are disabled, and code contributions are not accepted.** Only the maintainer changes this repository.
+
+If you want to change something:
+
+1. **Fork** the repository and make the change in your fork.
+2. Open an [issue](https://github.com/Arshu/ArshuLauncher/issues) with a link to your fork, so others can find it.
+   You can also use an issue to suggest a feature or report a problem.
+
+Your fork may be used as a reference when the maintainer works on the issue (you will be credited in the release
+notes), but it will not be merged as it is. Contributions written by an LLM without your own review are not welcome.
+
+Issues for bug fixes and fine-tuning are handled when time is available, so please be patient.
+
 ## License
 
 [MIT](LICENSE) © 2026 Sridharan Srinivasan

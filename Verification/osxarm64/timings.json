@@ -7,13 +7,13 @@
       "host": "mini"
     },
     "HN": {
-      "seconds": 334.8,
+      "seconds": 354.6,
       "pass": true,
       "date": "2026-11-20",
       "host": "mini"
     },
     "HNA": {
-      "seconds": 188.7,
+      "seconds": 195.7,
       "pass": true,
       "date": "2026-11-20",
       "host": "mini"
@@ -22,6 +22,42 @@
       "seconds": 66.3,
       "pass": true,
       "date": "2026-11-20",
+      "host": "mini"
+    },
+    "H1": {
+      "seconds": 68.0,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "H3": {
+      "seconds": 40.8,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "T1": {
+      "seconds": 51.7,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "C1": {
+      "seconds": 36.0,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "T9": {
+      "seconds": 77.4,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "T10": {
+      "seconds": 32.8,
+      "pass": true,
+      "date": "2026-11-25",
       "host": "mini"
     }
   },
@@ -33,14 +69,14 @@
       "host": "mini"
     },
     "HN": {
-      "seconds": 174.0,
+      "seconds": 572.6,
       "pass": false,
       "date": "2026-11-20",
       "host": "mini"
     },
     "HNA": {
-      "seconds": 175.1,
-      "pass": false,
+      "seconds": 212.2,
+      "pass": true,
       "date": "2026-11-20",
       "host": "mini"
     },
@@ -48,6 +84,30 @@
       "seconds": 95.8,
       "pass": true,
       "date": "2026-11-20",
+      "host": "mini"
+    },
+    "H1": {
+      "seconds": 49.6,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "H3": {
+      "seconds": 43.6,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "T1": {
+      "seconds": 58.1,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "C1": {
+      "seconds": 46.0,
+      "pass": true,
+      "date": "2026-11-25",
       "host": "mini"
     }
   },
@@ -59,13 +119,13 @@
       "host": "mini"
     },
     "HN": {
-      "seconds": 362.2,
+      "seconds": 403.1,
       "pass": true,
       "date": "2026-11-20",
       "host": "mini"
     },
     "HNA": {
-      "seconds": 172.2,
+      "seconds": 177.1,
       "pass": true,
       "date": "2026-11-20",
       "host": "mini"
@@ -74,6 +134,30 @@
       "seconds": 54.1,
       "pass": true,
       "date": "2026-11-20",
+      "host": "mini"
+    },
+    "H1": {
+      "seconds": 47.0,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "H3": {
+      "seconds": 36.9,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "T1": {
+      "seconds": 49.0,
+      "pass": true,
+      "date": "2026-11-25",
+      "host": "mini"
+    },
+    "C1": {
+      "seconds": 34.1,
+      "pass": true,
+      "date": "2026-11-25",
       "host": "mini"
     }
   }

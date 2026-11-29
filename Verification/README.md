@@ -85,7 +85,9 @@ Seconds each scenario took (the sum of its steps), per platform and harness; wri
 
 | Scenario | linux64 claude | linux64 codex | linux64 pi | osxarm64 claude | osxarm64 codex | osxarm64 pi | win64 claude | win64 codex | win64 pi |
 |---|---|---|---|---|---|---|---|---|---|
-| T1 | not measured | not measured | not measured | not measured | not measured | not measured | 40.0 s | 31.0 s | 22.8 s |
+| H1 | 25.2 s | 22.7 s | 35.0 s | 68.0 s | 49.6 s | 47.0 s | 63.1 s | 45.3 s | 32.1 s |
+| H3 | 22.2 s | 27.9 s | 20.7 s | 40.8 s | 43.6 s | 36.9 s | 27.1 s | 23.3 s | 19.2 s |
+| T1 | 26.9 s | 38.4 s | 23.4 s | 51.7 s | 58.1 s | 49.0 s | 29.8 s | 38.6 s | 24.0 s |
 | T2 | not measured | not measured | not measured | not measured | not measured | not measured | 40.1 s | 66.8 s | 46.5 s |
 | T3 | not measured | not measured | not measured | not measured | not measured | not measured | 44.0 s | 50.4 s | 39.6 s |
 | T4 | 62.6 s | 79.2 s | 55.2 s | not measured | not measured | not measured | 58.1 s | 62.1 s | 49.1 s |
@@ -93,16 +95,17 @@ Seconds each scenario took (the sum of its steps), per platform and harness; wri
 | T6 | not measured | not measured | not measured | not measured | not measured | not measured | 22.7 s | 30.3 s | 20.6 s |
 | T7 | not measured | not measured | not measured | not measured | not measured | not measured | 27.2 s | 28.0 s | 20.8 s |
 | T8 | 104.7 s | 147.7 s | 111.8 s | not measured | not measured | not measured | 96.7 s | 109.3 s | 40.7 s |
-| T9 | not measured | not measured | not measured | not measured | not measured | not measured | 10.9 s | 11.0 s | 10.9 s |
-| T10 | not measured | not measured | not measured | not measured | not measured | not measured | 12.3 s | 12.2 s | 12.1 s |
+| T9 | 23.4 s | not measured | not measured | 77.4 s | not measured | not measured | 19.6 s | 11.0 s | 10.9 s |
+| T10 | 14.8 s | not measured | not measured | 32.8 s | not measured | not measured | 12.2 s | 12.2 s | 12.1 s |
 | T11 | not measured | not measured | not measured | not measured | not measured | not measured | 10.9 s | 10.9 s | 10.9 s |
 | T12 | not measured | not measured | not measured | not measured | not measured | not measured | 10.9 s | 10.9 s | 11.0 s |
 | T13 | not measured | not measured | not measured | not measured | not measured | not measured | 13.0 s | 13.0 s | 12.8 s |
-| HN | not measured | not measured | not measured | 334.8 s | 174.0 s FAIL | 362.2 s | 389.1 s | 340.7 s | 448.5 s |
-| HNA | not measured | not measured | not measured | 188.7 s | 175.1 s FAIL | 172.2 s | 153.9 s | 198.0 s | 142.2 s |
-| HNC | not measured | not measured | not measured | 66.3 s | 95.8 s | 54.1 s | 48.5 s | 73.6 s | 38.4 s |
-| **total** | 2.8 min (2 of 16) | 3.8 min (2 of 16) | 2.8 min (2 of 16) | 11.2 min (4 of 16) | 8.2 min (4 of 16) | 10.5 min (4 of 16) | 16.9 min (16 of 16) | 18.0 min (16 of 16) | 16.0 min (16 of 16) |
-| measured | 2026-11-20 sri-MS-A2 | 2026-11-20 sri-MS-A2 | 2026-11-20 sri-MS-A2 | 2026-11-20 mini | 2026-11-20 mini | 2026-11-20 mini | 2026-11-20 DESKTOP-QFJ19UG | 2026-11-20 DESKTOP-QFJ19UG | 2026-11-20 DESKTOP-QFJ19UG |
+| HN | 345.8 s | 230.4 s FAIL | 464.1 s | 354.6 s | 572.6 s FAIL | 403.1 s | 389.1 s | 340.7 s | 448.5 s |
+| HNA | 160.5 s | 378.1 s | 143.9 s | 195.7 s | 212.2 s | 177.1 s | 153.9 s | 198.0 s | 142.2 s |
+| HNC | 55.5 s | 122.5 s | 45.8 s | 66.3 s | 95.8 s | 54.1 s | 48.5 s | 73.6 s | 38.4 s |
+| C1 | 24.3 s | 36.3 s | 19.4 s | 36.0 s | 46.0 s | 34.1 s | 26.2 s | 35.3 s | 21.7 s |
+| **total** | 14.4 min (11 of 19) | 18.1 min (9 of 19) | 15.3 min (9 of 19) | 16.8 min (10 of 19) | 18.8 min (8 of 19) | 14.0 min (8 of 19) | 18.8 min (19 of 19) | 19.9 min (19 of 19) | 17.2 min (19 of 19) |
+| measured | 2026-11-25 sri-MS-A2 | 2026-11-25 sri-MS-A2 | 2026-11-25 sri-MS-A2 | 2026-11-25 mini | 2026-11-25 mini | 2026-11-25 mini | 2026-11-25 DESKTOP-QFJ19UG | 2026-11-25 DESKTOP-QFJ19UG | 2026-11-25 DESKTOP-QFJ19UG |
 
 <!-- timings:end -->
 
