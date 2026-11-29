@@ -288,49 +288,6 @@ static class HostLayoutAST
             : new Rect { Left = work.Left, Right = work.Right, Top = bStart, Bottom = bEnd };
     }
 
-    /// <summary>A tty as ps and Terminal.app write it, as the bare name ("ttys003"); null for none ("", "?", "??").</summary>
-    internal static string? TtyName(string text)
-    {
-        string name = text.Trim(' ', '\t', '\r', '\n');
-        if (name.StartsWith("/dev/", StringComparison.Ordinal)) name = name[5..];
-        return name.Length == 0 || name.All(c => c == '?') ? null : name;
-    }
-
-    /// <summary>What MacTerminalTtysScript prints, one line "windowId tty" per tab: the window ids with the ttys of their tabs; lines of another shape are left out.</summary>
-    internal static List<(string Id, string Tty)> ParseMacWindowTtys(string output)
-    {
-        var tabs = new List<(string Id, string Tty)>();
-        foreach (string line in output.Split('\n'))
-        {
-            string[] parts = line.Trim(' ', '\t', '\r').Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 2 && parts[0].All(c => c is >= '0' and <= '9') && TtyName(parts[1]) is string tty) tabs.Add((parts[0], tty));
-        }
-        return tabs;
-    }
-
-    /// <summary>
-    /// The Terminal.app window of this launch: the first process of the chain (nearest first) whose tty a tab holds names its
-    /// window. A chain with no tty (detached), ttys no window holds (another terminal; a multiplexer's pane tty is no
-    /// window's, its client's is) or a tty two windows claim answers a named refusal, never a guess.
-    /// </summary>
-    internal static (string? Id, HostError? Error) MatchTerminalWindow(List<(string Id, string Tty)> tabs, List<string> chainTtys)
-    {
-        var ttys = chainTtys.Select(TtyName).OfType<string>().ToList();
-        if (ttys.Count == 0) return (null, HostError.NoTtyInChain());
-        return MatchTtys(tabs, ttys, ttys);
-    }
-
-    /// <summary>The first of the ttys (nearest first) that a window holds names it; a tty two windows claim is refused; all names the ttys of the refusal.</summary>
-    internal static (string? Id, HostError? Error) MatchTtys(List<(string Id, string Tty)> tabs, List<string> all, List<string> ttys)
-    {
-        foreach (string tty in ttys)
-        {
-            var ids = tabs.Where(t => t.Tty == tty).Select(t => t.Id).ToList();
-            if (ids.Count > 0) return ids.TrueForAll(id => id == ids[0]) ? (ids[0], null) : (null, HostError.TtyInSeveralWindows(tty));
-        }
-        return (null, HostError.NoWindowHoldsTty(string.Join(", ", all.Distinct())));
-    }
-
     /// <summary>What MacWorkAreaScript prints, ^(-?\d+),(-?\d+),(\d+),(\d+)\s*$: the rectangle.</summary>
     internal static Rect? ParseMacWorkArea(string output)
     {
@@ -353,17 +310,6 @@ static class CommandLineAST
 
     /// <summary>A text as one sh word.</summary>
     public static string ShQuote(string text) => "'" + string.Concat(text.Select(ShQuoteChar)) + "'";
-
-    /// <summary>Why the command line is not a launch (lean4 ArgsError): an option needs its value, or the argument is unknown.</summary>
-    internal sealed class ArgsError
-    {
-        private readonly bool _needsValue;
-        private readonly string _text;
-        private ArgsError(bool needsValue, string text) { _needsValue = needsValue; _text = text; }
-        internal static ArgsError NeedsValue(string flag) => new(true, flag);
-        internal static ArgsError Unknown(string argument) => new(false, argument);
-        internal string Message() => _needsValue ? $"Error: {_text} needs a value." : $"Error: unknown argument '{_text}'.";
-    }
 }
 
 /// <summary>
