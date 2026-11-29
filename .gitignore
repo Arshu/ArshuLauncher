@@ -11,5 +11,3 @@ dist/
 # Session files of a launch from this folder: the shared browser profile (history, bookmarks, logins), the session record, the cost log
 .joint/
 .joint-cost/
-*.md.meta
-.joint-editor/
