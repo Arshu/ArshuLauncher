@@ -74,7 +74,7 @@ Windows 11 already has it. Windows 10 has not been tested; if you try it: `winge
 ## Step 2: Download the launcher
 
 The launcher is **one program file** for your computer, from the
-[latest release](https://github.com/Arshu/ArshuLauncher/releases/latest). It needs nothing else installed.
+[latest release](https://github.com/Arshu/ArshuLauncher/releases/latest). It needs nothing else installed; on its first run it downloads its two skill files (see `SkillsRemote` below).
 
 1. Make a folder for your work, for example `AIWork` in your home folder (`$HOME\AIWork` on Windows, `~/AIWork` on Mac/Linux), and go
    into it in the terminal:
@@ -242,7 +242,7 @@ First run the check: `./runJointLauncher --doctor`. It names every problem and h
 | `DefaultPosition` / `DefaultRatio` | the layout; `--position` and `--ratio` set them |
 | `Skills` | your own assistant skills: a name and the path of its `SKILL.md` |
 | `DefaultBrowser` | `auto` (finds Chrome, Edge or Chromium), empty (Google Chrome), or the full path of the browser to use |
-| `SkillsRemote` | where a missing built-in skill is downloaded from (empty = never download) |
+| `SkillsRemote` | where the launcher downloads the skills it needs but does not find in its `skills` folder (`joint-launcher`, `joint-browser`; the list is `skills.json` there, with the built-in two as the fallback); empty = never download |
 
 If the file gets broken, delete it: the next session creates a fresh one.
 

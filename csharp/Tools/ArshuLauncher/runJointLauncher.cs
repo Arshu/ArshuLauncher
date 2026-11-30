@@ -15,6 +15,8 @@ using System.Threading;
 using System.Linq;
 using static ProcessAST;
 using static SkillCoreAST;
+using static SkillRecordAST;
+using static SkillFetchAST;
 using static HostLayoutAST;
 
 /// <summary>
@@ -153,6 +155,107 @@ static class SkillCoreAST
 
         /// <summary>How a harness start reads in a message: on the skill's prompt, or with none.</summary>
         public static string OnSkill(string skillPrompt) => skillPrompt.Length == 0 ? "with no skill" : "on: " + skillPrompt;
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillRecord, the csharp side of lean4/ArshuCore/ArshuCore/SkillRecord.lean: the two records of the skills a tool carries
+/// (the ones embedded in the tool, the ones read from the skills folder) and the files of an embedded skill, shared by the Launcher,
+/// Session and Editor and their Web tools. A core file for `#:include ../ArshuCore/SkillRecordAST.cs`: no Main; a tool says
+/// `using static SkillRecordAST;`.
+/// </summary>
+static class SkillRecordAST
+{
+    /// <summary>
+    /// A skill embedded in the tool (EmbeddedSkills), written to the harness's skills folder when it is not there yet;
+    /// a copy already there is the user's and is never overwritten.
+    /// </summary>
+    internal sealed record JointSkill(string Name, string Text, string HelperName = "", string HelperText = "");
+
+    /// <summary>A skill read from the skills folder: its name and the files its folder holds.</summary>
+    internal sealed record FolderSkill(string Name, string[] Files);
+
+    /// <summary>The files the skill folder holds: SKILL.md, and the helper when the skill has one.</summary>
+    internal static IEnumerable<(string Name, string Text)> Files(JointSkill skill)
+    {
+        yield return ("SKILL.md", skill.Text);
+        if (skill.HelperName.Length > 0) yield return (skill.HelperName, skill.HelperText);
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillFetch, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetch.lean: what a launcher downloads when the skills folder lacks a
+/// folder skill (a binary-only install has no skills/ folder beside it): where the list of skills comes from (a manifest skills.json beside the
+/// skills at SkillsRemote), the address of each file, and which files are still missing. The download itself is each tool's. A core file for
+/// `#:include ../ArshuCore/SkillFetchAST.cs` (after SkillCoreAST.cs and SkillRecordAST.cs): no Main; a tool says `using static SkillFetchAST;`.
+/// </summary>
+static class SkillFetchAST
+{
+    internal static class SkillFetch
+    {
+        /// <summary>Why a manifest is refused.</summary>
+        public enum ManifestProblem { NotJson, NoSkillsObject, BadEntry, NoSkills }
+
+        /// <summary>The reason in words, as a launch prints it after the manifest's address.</summary>
+        public static string ProblemMessage(ManifestProblem problem) => problem switch
+        {
+            ManifestProblem.NotJson => "it is not JSON",
+            ManifestProblem.NoSkillsObject => "it has no \"skills\" object",
+            ManifestProblem.BadEntry => "an entry is not a skill name with plain file names",
+            _ => "it lists no skills",
+        };
+
+        /// <summary>The manifest's name, beside the skill folders at SkillsRemote.</summary>
+        public const string ManifestName = "skills.json";
+
+        /// <summary>SkillsRemote without its trailing slashes.</summary>
+        public static string Base(string remote) => remote.TrimEnd('/');
+
+        /// <summary>The address of the manifest.</summary>
+        public static string ManifestUrl(string remote) => Base(remote) + "/" + ManifestName;
+
+        /// <summary>The address of one file of one skill.</summary>
+        public static string FileUrl(string remote, string name, string file) => Base(remote) + "/" + name + "/" + file;
+
+        /// <summary>A file name a manifest may name: letters, digits, dot, underscore and hyphen only, so it is never a path (no separator, no drive).</summary>
+        public static bool PlainFile(string file) =>
+            file.Length > 0 && file != "." && file != ".." && file.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
+
+        /// <summary>One manifest entry: a skill name and its files; null when the name is no skill name, a file is no plain file name or there are no files.</summary>
+        public static FolderSkill? Entry(string name, JsonElement value)
+        {
+            if (value.ValueKind != JsonValueKind.Array) return null;
+            var files = new List<string>();
+            foreach (var item in value.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String) return null;
+                files.Add(item.GetString()!);
+            }
+            return SkillCore.IsSkillName(name) && files.Count > 0 && files.All(PlainFile) ? new FolderSkill(name, files.ToArray()) : null;
+        }
+
+        /// <summary>The skills a manifest lists, {"skills": {"&lt;name&gt;": ["SKILL.md", ...]}}, in its order, else the reason: it is no such object or any
+        /// entry is invalid (a manifest is taken whole or not at all).</summary>
+        public static (FolderSkill[]? Skills, ManifestProblem? Problem) ParseManifest(string text)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object
+                    || !doc.RootElement.TryGetProperty("skills", out var members) || members.ValueKind != JsonValueKind.Object) return (null, ManifestProblem.NoSkillsObject);
+                var skills = members.EnumerateObject().Select(member => Entry(member.Name, member.Value)).ToList();
+                return skills.Any(skill => skill == null) ? (null, ManifestProblem.BadEntry)
+                    : skills.Count == 0 ? (null, ManifestProblem.NoSkills) : (skills.Select(skill => skill!).ToArray(), null);
+            }
+            catch (JsonException)
+            {
+                return (null, ManifestProblem.NotJson);
+            }
+        }
+
+        /// <summary>The files of the listed skills that `present` says are not there yet, as (skill, file), in order.</summary>
+        public static List<(string Skill, string File)> Missing(FolderSkill[] skills, Func<string, string, bool> present) =>
+            skills.SelectMany(skill => skill.Files.Where(file => !present(skill.Name, file)).Select(file => (skill.Name, file))).ToList();
     }
 }
 
@@ -421,9 +524,6 @@ class RunJointLauncher
         }
     }
 
-    /// <summary>A skill read from the skills folder: its name and the files its folder holds.</summary>
-    sealed record FolderSkill(string Name, string[] Files);
-
     // The skill the harness starts on when no skill is given: it lists the available skills and loads the chosen one.
     private const string ChooserSkill = "joint-launcher";
     // The skill a bootstrap starts on (the harness in the launcher's console) when the session cannot open yet.
@@ -593,6 +693,10 @@ class RunJointLauncher
                 return 1;
             }
         }
+        // A folder skill neither the harness's skills folder nor the skills folder holds is downloaded (not by --doctor, which changes nothing).
+        if (harness != null && LostSkills(workspaceDir, harness, FindSkillsFolder()).Count > 0) FetchMissingSkills(FindSkillsFolder(), defaults.SkillsRemote);
+        // Only a launch that opens its own harness makes the defaults file, so only that one is a first run; inside a harness it would say so every time.
+        if (!File.Exists(defaultsFile) && !skipHarness) Doctor(workspaceDir, defaultsFile, harnessName, firstRun: true);
         // 3. The embedded skills in the harness's skills folder (a copy already there is kept).
         if (harness != null)
         {
@@ -703,13 +807,16 @@ class RunJointLauncher
         }
 
         string statusPage = Path.Combine(deskDir, "desk.html");
+        // The page says why there is no cost bar, so the user need not have seen a console line the harness took over.
+        string costNote = CostBarLack(workspaceDir) is { } costLack ? $"AI cost bar is not running: {costLack}." : "";
+        string pageNotice = string.Join(" ", new[] { skillNotice, costNote }.Where(note => note.Length > 0));
         try
         {
             // Nothing holds the profile once 9222 is free, so every session starts from an empty one.
             if (Directory.Exists(profileDir)) Directory.Delete(profileDir, true);
             Directory.CreateDirectory(profileDir);
             // Until the harness navigates the window it shows what to do next instead of a blank page.
-            File.WriteAllText(statusPage, WithSkillNotice(StatusPage(harness?.Name ?? "", skillPrompt, skipHarness), skillNotice), new UTF8Encoding(false));
+            File.WriteAllText(statusPage, WithSkillNotice(StatusPage(harness?.Name ?? "", skillPrompt, skipHarness), pageNotice), new UTF8Encoding(false));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1654,21 +1761,27 @@ Answer 'refused no new window appeared'
     /// with the fix for each. The harness checked is --harness, else DefaultHarness, else each supported one. Exit 0
     /// when the session can open.
     /// </summary>
-    static int Doctor(string workspaceDir, string defaultsFile, string? harnessName)
+    static int Doctor(string workspaceDir, string defaultsFile, string? harnessName, bool firstRun = false)
     {
         bool isWindows = OperatingSystem.IsWindows(), isMac = OperatingSystem.IsMacOS(), isLinux = OperatingSystem.IsLinux();
-        int missing = 0;
+        int missing = 0, checks = 0, problems = 0;
+        // The first run says what the launcher checked and what is left to fix, not each line.
+        var held = new List<string>();
         void Check(bool ok, string what, string fix, bool required = true)
         {
-            Console.WriteLine($"  [{(ok ? "ok" : required ? "missing" : "optional")}] {what}");
+            checks++;
+            if (!firstRun) Console.WriteLine($"  [{(ok ? "ok" : required ? "missing" : "optional")}] {what}");
+            else if (!ok) held.Add($"  [{(required ? "missing" : "optional")}] {what}");
             if (!ok)
             {
-                Console.WriteLine($"            fix: {fix}");
+                problems++;
+                if (firstRun) held.Add($"            fix: {fix}");
+                else Console.WriteLine($"            fix: {fix}");
                 if (required) missing++;
             }
         }
         string os = isWindows ? "Windows" : isMac ? "macOS" : isLinux ? "Linux" : RuntimeInformation.OSDescription;
-        Console.WriteLine($"runJointLauncher doctor ({os}, {RuntimeInformation.OSArchitecture}, .NET {Environment.Version}) in {workspaceDir}");
+        if (!firstRun) Console.WriteLine($"runJointLauncher doctor ({os}, {RuntimeInformation.OSArchitecture}, .NET {Environment.Version}) in {workspaceDir}");
         Check(isWindows || isMac || isLinux, $"platform {os}", "use Windows, macOS or Linux");
         if (FromSource) Check(Environment.Version.Major >= 10, $".NET {Environment.Version} runs file-based apps (dotnet run file.cs)", "install the .NET 10 SDK or later: https://dotnet.microsoft.com/download");
         JointDefaults? defaults = ReadDefaults(defaultsFile, out string defaultsError);
@@ -1732,7 +1845,7 @@ Answer 'refused no new window appeared'
                 : null;
             if (problem != null) Check(false, $"a launch with {chosen.Name} on the defaults", problem);
         }
-        Console.WriteLine("joint-browser (optional: drives the shared browser with Playwright):");
+        if (!firstRun) Console.WriteLine("joint-browser (optional: drives the shared browser with Playwright):");
         string? node = FindOnPath(isWindows ? "node.exe" : "node");
         string nodeVersion = node == null ? "" : RunTool(node, new[] { "--version" }).Output.Trim();
         bool nodeOk = Regex.Match(nodeVersion, @"^v(\d+)\.") is { Success: true } v && int.Parse(v.Groups[1].Value) >= 20;
@@ -1742,8 +1855,96 @@ Answer 'refused no new window appeared'
         string? playwright = PlaywrightPackage(workspaceDir);
         Check(playwright != null, playwright != null ? $"Playwright ({playwright})" : "Playwright (the project's own, or joint-browser's)",
             $"node <harness skills folder>/{BrowserSkill}/browser.mjs setup (playwright-core into ~/.joint-browser/node), or npm install -D playwright in the project", required: false);
+        if (firstRun)
+        {
+            Console.WriteLine($"[joint-launcher] first run: {checks - problems} of {checks} checks passed{(problems == 0 ? "." : "; to fix:")}");
+            foreach (string line in held) Console.WriteLine(line);
+            return missing == 0 ? 0 : 1;
+        }
         Console.WriteLine(missing == 0 ? $"Ready: {LaunchCommand()}" : $"{missing} required item(s) missing; fix them and run --doctor again.");
         return missing == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Why the cost bar cannot start, with the fix; null when it can: the skills folder's browser.mjs, node and Playwright are all there. The status
+    /// page says it too, so a user who never saw the console line still knows.
+    /// </summary>
+    static string? CostBarLack(string workspaceDir)
+    {
+        string script = Path.Combine(FindSkillsFolder(), BrowserSkill, "browser.mjs");
+        return !File.Exists(script) ? $"{script} is missing (the launcher downloads the {BrowserSkill} skill from SkillsRemote; run --doctor)"
+            : FindOnPath(OperatingSystem.IsWindows() ? "node.exe" : "node") == null ? "node is not installed (Node.js 20+)"
+            : PlaywrightPackage(workspaceDir) == null ? "Playwright is not installed (node <skills folder>/joint-browser/browser.mjs setup)" : null;
+    }
+
+    static readonly HttpClient SkillHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
+
+    /// <summary>Downloads one address: its bytes, else why not (an HTTP error status fails, as curl -f does).</summary>
+    static (byte[]? Body, string Why) Download(string url)
+    {
+        try
+        {
+            using var response = SkillHttp.GetAsync(url).GetAwaiter().GetResult();
+            return response.IsSuccessStatusCode ? (response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult(), "") : (null, $"HTTP {(int)response.StatusCode}");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return (null, e.Message);
+        }
+    }
+
+    /// <summary>Downloads one file to dest; null, or why not.</summary>
+    static string? FetchFile(string url, string dest)
+    {
+        var (body, why) = Download(url);
+        if (body == null) return why;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.WriteAllBytes(dest, body);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return e.Message;
+        }
+    }
+
+    /// <summary>The skills to download: those the manifest at SkillsRemote lists, else the built-in list with the reason the manifest was not used.</summary>
+    static (FolderSkill[] Skills, string Note) FetchSkillList(string remote)
+    {
+        string url = SkillFetch.ManifestUrl(remote);
+        var (body, why) = Download(url);
+        if (body == null) return (FolderSkills, $"could not read {url} ({why})");
+        var (skills, problem) = SkillFetch.ParseManifest(Encoding.UTF8.GetString(body));
+        return skills != null ? (skills, "") : (FolderSkills, $"{url} is no skill manifest ({SkillFetch.ProblemMessage(problem!.Value)})");
+    }
+
+    /// <summary>
+    /// Downloads the files of the listed skills that the skills folder lacks, from SkillsRemote: a binary-only install has no skills folder beside it,
+    /// and joint-launcher and joint-browser are not embedded. A file already there is the user's and is kept. True when a file was written; a failure
+    /// is printed with its address and the launch goes on without that skill.
+    /// </summary>
+    static bool FetchMissingSkills(string skillsFolder, string remote)
+    {
+        if (remote.Length == 0) return false;
+        var (skills, note) = FetchSkillList(remote);
+        if (note.Length > 0) Console.WriteLine($"[joint-launcher] skill manifest not used: {note}; the built-in list is used.");
+        var missing = SkillFetch.Missing(skills, (name, file) => File.Exists(Path.Combine(skillsFolder, name, file)));
+        if (missing.Count == 0) return false;
+        Console.WriteLine($"[joint-launcher] downloading {missing.Count} skill file(s) from {remote} into {skillsFolder}");
+        bool wrote = false;
+        foreach (var (name, file) in missing)
+        {
+            string url = SkillFetch.FileUrl(remote, name, file);
+            if (FetchFile(url, Path.Combine(skillsFolder, name, file)) is { } why) Console.WriteLine($"[joint-launcher] could not download {url}: {why}");
+            else
+            {
+                Console.WriteLine($"[joint-launcher] downloaded {name}/{file}");
+                wrote = true;
+            }
+        }
+        return wrote;
     }
 
     /// <summary>
@@ -1920,7 +2121,7 @@ Answer 'refused no new window appeared'
     static void StartCostBar(string workspaceDir, string? harnessName)
     {
         string script = Path.Combine(FindSkillsFolder(), BrowserSkill, "browser.mjs");
-        string? missing = !File.Exists(script) ? $"{script} is missing" : PlaywrightPackage(workspaceDir) == null ? "Playwright is not installed (node <skills folder>/joint-browser/browser.mjs setup)" : null;
+        string? missing = CostBarLack(workspaceDir);
         if (missing == null)
         {
             // Windows: shell-executed, so the daemon inherits none of this process's handles. A redirected start passes on every

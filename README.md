@@ -110,7 +110,9 @@ Tested: **Windows 11, macOS and Ubuntu Linux**. Windows 10 has not been tested, 
 | 4 | *Optional:* **Node.js 20 or newer** | lets the assistant drive the browser |
 
 You only install these once. [USAGE.md](docs/USAGE.md) gives the exact install steps for each one. The launcher itself is
-**one program file** that needs nothing else installed.
+**one program file** that needs nothing else installed. On its first run it downloads two small skill files from this repository
+(`joint-launcher`, the start menu, and `joint-browser`, which shows the AI cost bar) into a `skills` folder beside it, and prints what it checked
+and what is left to fix; that takes an internet connection.
 
 ## Quick start (one line)
 
@@ -170,7 +172,8 @@ Ask or report a problem in [GitHub Issues](https://github.com/Arshu/ArshuLaunche
 ## Is it safe?
 
 - The launcher is built from **one readable file** ([`runJointLauncher.cs`](csharp/Tools/ArshuLauncher/runJointLauncher.cs)). It installs
-  nothing by itself: when something is missing, the assistant asks before installing anything.
+  nothing by itself except its own two skill files, downloaded from this repository (`SkillsRemote` in `runJointLauncher.json`, listed in
+  [`skills/skills.json`](skills/skills.json)): when anything else is missing, the assistant asks before installing it.
 - The shared browser uses a **fresh, empty profile** every time: it can't see your normal browser's passwords,
   bookmarks or history.
 - The browser's remote control port (`127.0.0.1:9222`) only accepts connections from **your own computer**.

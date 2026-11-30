@@ -1,0 +1,7 @@
+{
+  "note": "The skills the launcher downloads into its skills folder when it lacks them (a binary-only install). Read from <SkillsRemote>/skills.json: each skill is a folder at SkillsRemote with the files listed here. A file name is letters, digits, dot, underscore and hyphen only.",
+  "skills": {
+    "joint-launcher": ["SKILL.md"],
+    "joint-browser": ["SKILL.md", "browser.mjs"]
+  }
+}
