@@ -367,7 +367,9 @@ function costCommand(reader, args) {
     for (const m of source.toString('utf8').matchAll(/^#:include\s+(\S+)\s*$/gm)) copyWithIncludes(path.resolve(path.dirname(from), m[1]), path.resolve(path.dirname(to), m[1]));
   };
   copyWithIncludes(reader, copy);
-  return { file: 'dotnet', args: ['run', copy, '--', ...args] };
+  // A tool script that carries the reader (the launcher's inlined single file) takes it behind --cost; runJointCostAST.cs takes the arguments directly.
+  const carrier = !/^runJointCostAST\.cs$/i.test(path.basename(reader));
+  return { file: 'dotnet', args: ['run', copy, '--', ...(carrier ? ['--cost'] : []), ...args] };
 }
 
 /** Runs the cost reader for the current folder; resolves {session, group, groupUsd, defaulted} or {error}. */
