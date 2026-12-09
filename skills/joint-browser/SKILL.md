@@ -5,7 +5,13 @@ description: Drive the joint session's shared browser (Chromium on DevTools port
 
 # joint-browser
 
-A joint session (started by `runJointLauncher.cs` or `runJointSession.cs`) is this terminal plus a shared
+**First output.** Before anything else, print one line, so the user can tell which browser this terminal belongs to:
+`Joint session browser: CDP 127.0.0.1:<port>`, the port taken from `cdp` in the session's file,
+`<working folder>/.joint/joint-launcher/session.json` (a web session: `.joint/joint-launcher-web/session.json`; a
+launcher started with `--folder`: under that folder; no such file: `Joint session browser: no session file`).
+Skip it when this conversation already shows that line.
+
+A joint session (started by `runJointLauncher.cs` or `runJointLauncherWeb.cs`) is this terminal plus a shared
 Chromium-based browser the user watches, with its DevTools protocol on http://127.0.0.1:9222. You drive that window
 with Playwright through `browser.mjs`, the helper beside this SKILL.md (in `.claude/skills/joint-browser/`,
 or `.agents/skills/joint-browser/` (codex and pi)): one action per call, each printing a JSON report. It
@@ -25,9 +31,11 @@ attaches to the open window and never launches or closes a browser.
    no joint session browser is open: ask the user to start the launcher (or to close whatever else holds port 9222).
 4. Show the AI cost of the session at the bottom of every page: `node <this folder>/browser.mjs costbar start`. It
    starts a background daemon that injects a thin strip into every page, including the user's own navigation:
+   on the left the tool, the browser's DevTools port ("CDP 9222", which tells two sessions apart) and the folder; on the right
    "AI cost  session $x | group G $y" (the current session, i.e. the folder's newest, and its session group's
-   total over every launch in it; `*` = an estimate at a default price). It re-reads the cost every 60 s with
-   `runJointCostAST.cs` (found from the project folder; `JOINT_COST_READER` names it elsewhere; it needs .NET). The strip
+   total over every launch in it; `*` = an estimate at a default price). It re-reads the cost every 60 s (`JOINT_COST_REFRESH_SECONDS`, a positive whole number,
+   sets another interval when the daemon starts; any other value is an error) with
+   `ArshuCostAST.cs` (found from the project folder; `JOINT_COST_READER` names it elsewhere; it needs .NET). The strip
    ignores the pointer, so it never blocks a click, but it is in screenshots. "AI cost: unavailable (...)" is an error:
    tell the user the message; never state a number the bar does not show. `costbar status` says whether it runs and the
    last cost; `costbar stop` removes it. The strip is on every page, the joint-hackernews pages too (its own bar sits above it),

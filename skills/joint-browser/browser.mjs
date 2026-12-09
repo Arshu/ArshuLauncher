@@ -249,20 +249,20 @@ async function main() {
 // browser, so a joint session always shows what it spends (a skill that draws a bar of its own, like joint-hackernews,
 // puts it above this one: the strip stays on every page). `costbar start` runs a daemon that stays attached to the browser, injects the strip into
 // every document (it survives navigation, including the user's own clicks) and re-reads the cost with the repository's
-// cost reader (runJointCostAST.cs). An error is shown as "unavailable", never as a number. The strip ignores the pointer, so
+// cost reader (ArshuCostAST.cs). An error is shown as "unavailable", never as a number. The strip ignores the pointer, so
 // it never intercepts a click.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const COSTBAR_DIR = path.join(os.homedir(), '.joint-browser');
-// One daemon per DevTools port: the default browser (9222) keeps costbar.json and costbar.log (the standalone panel reads that name); another port (JOINT_CDP_PORT: a test run beside a joint
-// session) has a pair of its own. A daemon of one browser never answers "already running" for another, and `costbar stop` only ends the daemon of the browser it is pointed at.
+// One daemon per DevTools port: the default browser (9222) keeps costbar.json and costbar.log; another port (JOINT_CDP_PORT: a test run beside a joint
+// session) has a pair of its own, and the standalone panel reads the one of its session's port. A daemon of one browser never answers "already running" for another, and `costbar stop` only ends the daemon of the browser it is pointed at.
 const cdpPortOf = (cdp) => { try { return new URL(cdp).port || '9222'; } catch { return '9222'; } };
 const costbarFileFor = (cdp) => path.join(COSTBAR_DIR, cdpPortOf(cdp) === '9222' ? 'costbar.json' : `costbar-${cdpPortOf(cdp)}.json`);
 const costbarLogFor = (cdp) => path.join(COSTBAR_DIR, cdpPortOf(cdp) === '9222' ? 'costbar.log' : `costbar-${cdpPortOf(cdp)}.log`);
 
 const COSTBAR_INJECT = `(() => {
   // A page holding an older strip gets this one in its place (the daemon injects again after an update).
-  if (window.top !== window || window.__jcCostLook === 5) return;
-  window.__jcCostLook = 5;
+  if (window.top !== window || window.__jcCostLook === 6) return;
+  window.__jcCostLook = 6;
   const old = document.getElementById('jc-costbar');
   if (old) old.remove();
   let host = null;
@@ -291,7 +291,7 @@ const COSTBAR_INJECT = `(() => {
       document.documentElement.append(host);
       new ResizeObserver(() => gap(Math.ceil(host.__bar.getBoundingClientRect().height))).observe(host.__bar);
     }
-    host.__n.textContent = (s.tool || 'joint session') + (s.folder ? ' : ' + s.folder : '');   // the tool that started the session (JOINT_TOOL) and the folder it runs in, so its browser tells it apart
+    host.__n.textContent = (s.tool || 'joint session') + (s.cdpPort ? ' · CDP ' + s.cdpPort : '') + (s.folder ? ' : ' + s.folder : '');   // the tool that started the session (JOINT_TOOL), its DevTools port and the folder it runs in, so its browser tells it apart
     // The session panel sits over the bottom-right corner of the window: the text keeps clear of it (s.right px, from JOINT_PANEL_RIGHT).
     host.__bar.style.paddingRight = (14 + (s.right || 0)) + 'px';
     // Only text nodes: the group name is the user's own text.
@@ -333,7 +333,7 @@ function findCostReader() {
   if (process.env.JOINT_COST_READER) return process.env.JOINT_COST_READER;
   for (let dir of [process.cwd(), HERE]) {
     for (let i = 0; i < 8; i++, dir = path.dirname(dir)) {
-      for (const rel of ['csharp/ArshuCost/runJointCostAST.cs', 'ArshuCost/runJointCostAST.cs', 'runJointCostAST.cs']) {
+      for (const rel of ['csharp/ArshuCost/ArshuCostAST.cs', 'ArshuCost/ArshuCostAST.cs', 'ArshuCostAST.cs']) {
         const file = path.join(dir, rel);
         if (fs.existsSync(file)) return file;
       }
@@ -349,16 +349,20 @@ function skillHarness() {
   return HERE.includes(`${path.sep}.agents${path.sep}`) ? 'codex' : HERE.includes(`${path.sep}.pi${path.sep}`) ? 'pi' : 'claude';
 }
 
-/** How to run the cost reader: `dotnet run runJointCostAST.cs -- args` for the script, `<binary> --cost args` for a tool's NativeAOT
+/** How to run the cost reader: `dotnet run ArshuCostAST.cs -- args` for the script, `<binary> --cost args` for a tool's NativeAOT
  *  binary, which carries the reader (the launcher puts either path in JOINT_COST_READER). The two ways to ship stay independent. */
 function costCommand(reader, args) {
-  // The standalone cost reader binary (runJointCostAST[.exe]) takes the arguments directly; only a tool binary carries it behind --cost.
-  if (/^runJointCostAST(\.exe)?$/i.test(path.basename(reader))) return { file: reader, args };
+  // The standalone cost reader binary (ArshuCostAST[.exe]) takes the arguments directly; only a tool binary carries it behind --cost.
+  if (/^ArshuCostAST(\.exe)?$/i.test(path.basename(reader))) return { file: reader, args };
   if (!/\.cs$/i.test(reader)) return { file: reader, args: ['--cost', ...args] };
   // The tool's cost watcher runs this same script and holds its build output (dotnet's run cache is keyed by the script's
   // path; on Windows the running exe cannot be replaced), so every `dotnet run` of it fails while the watcher lives. The bar
   // reads from a copy of its own: another path, another build output.
-  const copy = path.join(COSTBAR_DIR, 'reader', path.basename(reader));
+  // One copy per reader (keyed by the reader's own path): two cost bars of two sessions (a test's tool beside the joint session, each with its own reader) shared
+  // one copy, so each overwrote the other's source and rebuilt it while the other's reader ran from the same build output in the temp folder; the build then
+  // failed with 'Access to the path ...\\dotnet\\runfile\\ArshuCostAST-...\\ArshuCostAST.exe is denied' and the bar showed "unavailable" until the next read (seen 2026-12-08).
+  const key = crypto.createHash('sha256').update(path.resolve(reader).toLowerCase()).digest('hex').slice(0, 12);
+  const copy = path.join(COSTBAR_DIR, 'reader', key, path.basename(reader));
   // A script with `#:include ../ArshuCore/X.cs` lines (the repository's AST reader) finds those files beside its copy at the same relative places.
   const copyWithIncludes = (from, to) => {
     fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -367,8 +371,8 @@ function costCommand(reader, args) {
     for (const m of source.toString('utf8').matchAll(/^#:include\s+(\S+)\s*$/gm)) copyWithIncludes(path.resolve(path.dirname(from), m[1]), path.resolve(path.dirname(to), m[1]));
   };
   copyWithIncludes(reader, copy);
-  // A tool script that carries the reader (the launcher's inlined single file) takes it behind --cost; runJointCostAST.cs takes the arguments directly.
-  const carrier = !/^runJointCostAST\.cs$/i.test(path.basename(reader));
+  // A tool script that carries the reader (the launcher's inlined single file) takes it behind --cost; ArshuCostAST.cs takes the arguments directly.
+  const carrier = !/^ArshuCostAST\.cs$/i.test(path.basename(reader));
   return { file: 'dotnet', args: ['run', copy, '--', ...(carrier ? ['--cost'] : []), ...args] };
 }
 
@@ -376,7 +380,7 @@ function costCommand(reader, args) {
 function readCost() {
   return new Promise((resolve) => {
     const reader = findCostReader();
-    if (!reader) return resolve({ error: 'runJointCostAST.cs not found (set JOINT_COST_READER to it, or to a tool binary that carries it)' });
+    if (!reader) return resolve({ error: 'ArshuCostAST.cs not found (set JOINT_COST_READER to it, or to a tool binary that carries it)' });
     // this skill's own harness (the folder it lives in), so another harness's old sessions cannot break the number
     const harness = skillHarness();
     const cmd = costCommand(reader, ['--folder', process.cwd(), '--harness', harness, '--json', '--no-snapshot']);
@@ -401,7 +405,17 @@ function readCost() {
   });
 }
 
+/** Seconds between two cost reads: JOINT_COST_REFRESH_SECONDS (the desktop tests set 10), 60 when it is unset. */
+function costRefreshSeconds() {
+  const given = process.env.JOINT_COST_REFRESH_SECONDS;
+  if (given === undefined) return 60;
+  if (!/^[0-9]+$/.test(given) || Number(given) < 1 || Number(given) > 2147483)
+    throw new Error(`JOINT_COST_REFRESH_SECONDS '${given}' is not a positive whole number of seconds`);
+  return Number(given);
+}
+
 async function costbarServe(options, loaded) {
+  const refreshSeconds = costRefreshSeconds();
   if (!loaded) throw new Error('no Playwright: run "node browser.mjs setup" first');
   fs.mkdirSync(COSTBAR_DIR, { recursive: true });
   const browser = await loaded.playwright.chromium.connectOverCDP(options.cdp);
@@ -412,7 +426,7 @@ async function costbarServe(options, loaded) {
   const token = crypto.randomBytes(16).toString('hex');
   let port = 0;
   const write = () => fs.writeFileSync(costbarFileFor(options.cdp), JSON.stringify({ pid: process.pid, cdp: options.cdp, folder: process.cwd(), port, token, cost, at: new Date().toISOString() }, null, 2));
-  const apply = (page) => page.evaluate(COSTBAR_INJECT).then(() => page.evaluate((s) => window.__jcCostApply && window.__jcCostApply(s), cost && { ...cost, right: panelRight(), tool: process.env.JOINT_TOOL || '', folder: process.cwd() })).catch(() => {});
+  const apply = (page) => page.evaluate(COSTBAR_INJECT).then(() => page.evaluate((s) => window.__jcCostApply && window.__jcCostApply(s), cost && { ...cost, right: panelRight(), tool: process.env.JOINT_TOOL || '', cdpPort: cdpPortOf(options.cdp), folder: process.cwd() })).catch(() => {});
   const applyAll = () => Promise.all(context.pages().map(apply));
   await context.addInitScript({ content: COSTBAR_INJECT });   // later documents; the daemon pushes the state when they load
   const watch = (page) => page.on('domcontentloaded', () => apply(page));
@@ -448,14 +462,15 @@ async function costbarServe(options, loaded) {
   browser.on('disconnected', exit);
   process.on('SIGINT', exit);
   process.on('SIGTERM', exit);
-  console.log(`[costbar] serving ${options.cdp} for ${process.cwd()}`);
-  setInterval(refresh, 60000);
+  console.log(`[costbar] serving ${options.cdp} for ${process.cwd()}, cost read every ${refreshSeconds} s`);
+  setInterval(refresh, refreshSeconds * 1000);
   setInterval(applyAll, 5000);   // cheap and local: a page the app rebuilt gets its strip back
   await refresh();
 }
 
 async function costbarCommand(sub, args, options, loaded) {
   const running = costbarRunning(options.cdp);
+  if (sub === 'start' || sub === 'serve') costRefreshSeconds();   // a bad value is refused here, not only in the daemon's log
   if (sub === 'status') {
     print(running ? { running: true, pid: running.pid, folder: running.folder, cost: running.cost, at: running.at } : { running: false });
     return running ? 0 : 1;
@@ -489,7 +504,7 @@ async function costbarCommand(sub, args, options, loaded) {
   }
   if (sub === 'group') {   // the folder's session groups (a launch is put in one with the launcher's --group)
     const reader = findCostReader();
-    if (!reader) throw new Error('runJointCostAST.cs not found (set JOINT_COST_READER)');
+    if (!reader) throw new Error('ArshuCostAST.cs not found (set JOINT_COST_READER)');
     const cmd = costCommand(reader, ['--folder', process.cwd(), '--groups', '--harness', skillHarness()]);
     const run = spawnSync(cmd.file, cmd.args, { encoding: 'utf8', windowsHide: true });
     process.stdout.write(run.stdout ?? '');

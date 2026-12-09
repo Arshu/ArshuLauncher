@@ -69,12 +69,28 @@ Or download it from https://nodejs.org (choose **LTS**).
 
 Windows 11 already has it. Windows 10 has not been tested; if you try it: `winget install --id Microsoft.WindowsTerminal -e`
 
+### 1e. .NET 10 or newer (to run the launcher from its source file)
+
+The default way to start the launcher is from its source file with `dotnet run`, which needs the **.NET 10 SDK** or newer.
+Check first: `dotnet --version` should print `10` or higher.
+
+| Computer | Command |
+|---|---|
+| Windows | `winget install --id Microsoft.DotNet.SDK.10 -e` |
+| Mac | `brew install --cask dotnet-sdk` |
+| Linux (Ubuntu/Debian) | `sudo apt install dotnet-sdk-10.0` |
+
+Or download it from https://dotnet.microsoft.com/download.
+
+> **Don't want to install .NET?** Skip this step and use the single-file program in
+> [Step 2, option B](#option-b-no-net-the-single-file-program): it needs nothing else installed.
+
 ---
 
 ## Step 2: Download the launcher
 
-The launcher is **one program file** for your computer, from the
-[latest release](https://github.com/Arshu/ArshuLauncher/releases/latest). It needs nothing else installed; on its first run it downloads its two skill files (see `SkillsRemote` below).
+The launcher is **one source file**, `runJointLauncher.cs`. On its first run it downloads its two skill files (see
+`SkillsRemote` below).
 
 1. Make a folder for your work, for example `AIWork` in your home folder (`$HOME\AIWork` on Windows, `~/AIWork` on Mac/Linux), and go
    into it in the terminal:
@@ -84,29 +100,51 @@ The launcher is **one program file** for your computer, from the
    | Windows | `mkdir $HOME\AIWork; cd $HOME\AIWork` |
    | Mac / Linux | `mkdir -p ~/AIWork && cd ~/AIWork` |
 
-2. Download the launcher into it, saved as `runJointLauncher` (`runJointLauncher.exe` on Windows):
+2. Download the launcher into it, in one of two ways.
 
-   | Computer | Command |
-   |---|---|
-   | Windows | `iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe` (Windows on ARM: `runJointLauncher-win-arm64.exe`) |
-   | Mac (Apple silicon or Intel) | `curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-$(uname -m \| sed s/x86_64/x64/) -o runJointLauncher && chmod +x runJointLauncher` |
-   | Linux (x64 or ARM) | `curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-$(uname -m \| sed 's/x86_64/x64/;s/aarch64/arm64/') -o runJointLauncher && chmod +x runJointLauncher` |
+### Option A (default): the source file, with .NET
+
+> **Needs .NET 10 or newer** ([Step 1e](#1e-net-10-or-newer-to-run-the-launcher-from-its-source-file)). No .NET? Use
+> [option B](#option-b-no-net-the-single-file-program).
+
+| Computer | Command |
+|---|---|
+| Windows | `iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -OutFile runJointLauncher.cs` |
+| Mac / Linux | `curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs` |
+
+You start it with `dotnet run runJointLauncher.cs --` followed by the options, as the rest of this guide shows. The
+first start takes a few seconds longer while .NET compiles it; later starts are quick.
+
+Other ways to run the source, all the same launcher:
+
+| How | Command | The folder you work in |
+|---|---|---|
+| The downloaded file, above | `dotnet run runJointLauncher.cs --` | your folder |
+| Clone this repository (`git clone https://github.com/Arshu/ArshuLauncher.git`), then in the clone | `dotnet run csharp/Tools/ArshuLauncher/runJointLauncher.cs --` | the clone |
+| The same, with the clone's script | `runJointLauncher.bat` (Windows), `./runJointLauncher.sh` (Linux), `./runJointLauncher.command` or double-click it (Mac) | the clone |
+| In the clone, from the launcher's own folder (`cd csharp/Tools/ArshuLauncher`) | `dotnet run runJointLauncher.cs --` | `csharp/Tools/ArshuLauncher` |
+
+The folder you run it from is the folder the assistant works in, and where the launcher keeps its settings file
+(`runJointLauncher.json`).
+
+### Option B (no .NET): the single-file program
+
+The same launcher compiled to **one program file** for your computer, from the
+[latest release](https://github.com/Arshu/ArshuLauncher/releases/latest). It needs nothing else installed. Save it as
+`runJointLauncher` (`runJointLauncher.exe` on Windows):
+
+| Computer | Command |
+|---|---|
+| Windows | `iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe` (Windows on ARM: `runJointLauncher-win-arm64.exe`) |
+| Mac (Apple silicon or Intel) | `curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-$(uname -m \| sed s/x86_64/x64/) -o runJointLauncher && chmod +x runJointLauncher` |
+| Linux (x64 or ARM) | `curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-$(uname -m \| sed 's/x86_64/x64/;s/aarch64/arm64/') -o runJointLauncher && chmod +x runJointLauncher` |
+
+**With the program file, type `./runJointLauncher` wherever this guide says `dotnet run runJointLauncher.cs --`**
+(`.\runJointLauncher.exe` also works on Windows); the options after it are the same.
 
 > **Downloaded with the browser instead?** Rename the file to `runJointLauncher` (`runJointLauncher.exe` on
 > Windows) and move it into your folder. On a Mac or Linux, then run `chmod +x runJointLauncher` in the folder; on a
 > Mac also `xattr -d com.apple.quarantine runJointLauncher` (otherwise macOS refuses to open a file from the web).
-
-> **Prefer to run the source?** With **.NET 10** or later installed (`winget install --id Microsoft.DotNet.SDK.10 -e`,
-> `brew install --cask dotnet-sdk` or `sudo apt install dotnet-sdk-10.0`), any of these does exactly what the program
-> file does: type its command wherever this guide says `./runJointLauncher`. The folder you run it from is the folder
-> the assistant works in, and where the launcher keeps its settings file (`runJointLauncher.json`).
->
-> | How | Command | The folder you work in |
-> |---|---|---|
-> | Download [runJointLauncher.cs](https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs) into your folder | `dotnet run runJointLauncher.cs --` | your folder |
-> | Clone this repository (`git clone https://github.com/Arshu/ArshuLauncher.git`), then in the clone | `dotnet run csharp/Tools/ArshuLauncher/runJointLauncher.cs --` | the clone |
-> | The same, with the clone's script | `runJointLauncher.bat` (Windows), `./runJointLauncher.sh` (Linux), `./runJointLauncher.command` or double-click it (Mac) | the clone |
-> | In the clone, from the launcher's own folder (`cd csharp/Tools/ArshuLauncher`) | `dotnet run runJointLauncher.cs --` | `csharp/Tools/ArshuLauncher` |
 
 ---
 
@@ -116,7 +154,7 @@ The launcher is **one program file** for your computer, from the
 2. **Check everything is ready** (this opens nothing, it only checks):
 
    ```
-   ./runJointLauncher --doctor
+   dotnet run runJointLauncher.cs -- --doctor
    ```
 
    Every line should say `[ok]`. A line saying `[missing]` tells you what to install and how. `[optional]` lines
@@ -125,7 +163,7 @@ The launcher is **one program file** for your computer, from the
 3. **Start the session** (use your assistant's name):
 
    ```
-   ./runJointLauncher --harness claude
+   dotnet run runJointLauncher.cs -- --harness claude
    ```
 
 The first time takes a little longer. Then **two windows open**: the terminal with your assistant, and the shared
@@ -146,11 +184,11 @@ browser. The assistant asks what you want to do:
 Add `--skill joint-browser` and the assistant starts working in the browser without asking first:
 
 ```
-./runJointLauncher --harness claude --skill joint-browser
+dotnet run runJointLauncher.cs -- --harness claude --skill joint-browser
 ```
 
 The launcher remembers that choice (in the settings file `runJointLauncher.json` it creates in your folder). Running
-`./runJointLauncher` with nothing after it only shows the help.
+`dotnet run runJointLauncher.cs` with nothing after it only shows the help.
 
 ---
 
@@ -184,7 +222,7 @@ You can also click and type in the shared browser yourself at any time.
 | A smaller terminal | `--ratio 1:4` (the terminal gets one fifth) |
 | Half and half | `--ratio 1:1` |
 
-Example: `./runJointLauncher --position bottom:top --ratio 1:3`
+Example: `dotnet run runJointLauncher.cs -- --position bottom:top --ratio 1:3`
 
 The launcher **remembers** your choice for next time.
 
@@ -198,12 +236,14 @@ Close the two windows: the terminal and the shared browser. That's it. Nothing k
 
 ## If something goes wrong
 
-First run the check: `./runJointLauncher --doctor`. It names every problem and how to fix it.
+First run the check: `dotnet run runJointLauncher.cs -- --doctor` (program file: `./runJointLauncher --doctor`). It names every problem and how to fix it.
 
 | You see | What to do |
 |---|---|
-| `runJointLauncher` is not recognized / not found | the terminal is not in the folder you downloaded it to (`cd` into it, Step 2), or you left out the `./` in front. In the old Command Prompt (cmd), type `runJointLauncher` without `./`. |
-| `permission denied` (Mac/Linux) | run `chmod +x runJointLauncher` in your folder. |
+| `dotnet` is not recognized / not found | .NET is not installed, or the terminal was opened before it was: install it ([Step 1e](#1e-net-10-or-newer-to-run-the-launcher-from-its-source-file)) and open a new terminal, or use the [single-file program](#option-b-no-net-the-single-file-program). |
+| `Couldn't find a project to run` or `runJointLauncher.cs` not found | the terminal is not in the folder you downloaded it to: `cd` into it (Step 2). |
+| `runJointLauncher` is not recognized / not found (program file) | the terminal is not in the folder you downloaded it to (`cd` into it, Step 2), or you left out the `./` in front. In the old Command Prompt (cmd), type `runJointLauncher` without `./`. |
+| `permission denied` (Mac/Linux, program file) | run `chmod +x runJointLauncher` in your folder. |
 | macOS says the file can't be opened or is from an unidentified developer | run `xattr -d com.apple.quarantine runJointLauncher` in your folder (only needed when it was downloaded with the browser). |
 | `claude is not on PATH` (or codex, pi) | install the assistant (Step 1a), then open a **new** terminal. |
 | `127.0.0.1:9222 is already in use` | a shared browser from an earlier session is still open. Close it and try again. |
@@ -215,7 +255,7 @@ First run the check: `./runJointLauncher --doctor`. It names every problem and h
 | The windows are not side by side (Linux) | your desktop uses **Wayland**, which doesn't let apps arrange windows. Arrange them yourself, or log in with **"Ubuntu on Xorg"**. |
 | The browser opens and closes at once (Ubuntu 23.10 or newer) | install Google Chrome from google.com/chrome, it works best on Ubuntu. |
 | `Node.js 18… is too old` | install Node.js 20 or newer (Step 1c). |
-| Still stuck | start with `./runJointLauncher --skill joint-launcher-doctor` and tell the assistant what happened. |
+| Still stuck | start with `dotnet run runJointLauncher.cs -- --skill joint-launcher-doctor` and tell the assistant what happened. |
 
 ---
 
@@ -270,10 +310,10 @@ launcher). In the folder you launch from, add it to `runJointLauncher.json` and 
 ```
 
 ```
-./runJointLauncher --harness claude --skill joint-hackernews
+dotnet run runJointLauncher.cs -- --harness claude --skill joint-hackernews
 ```
 
 Give the path as it is from the folder you launch in. It needs Node.js 20+ and Playwright (the `joint-browser` skill sets
 Playwright up when you ask). The cost line is read by the launcher itself (the downloaded binary carries the cost reader, `runJointLauncher --cost`;
-for Claude and Codex costs it needs Node). Run from source it uses `csharp/Tools/ArshuCost/runJointCost.cs` (needs .NET 10);
+for Claude and Codex costs it needs Node). Run from source, `runJointLauncher.cs` carries the same cost reader;
 where no reader is found, the page says the cost is unavailable instead of showing a number. Options and bookmarks are kept in `~/.joint-hackernews/`.

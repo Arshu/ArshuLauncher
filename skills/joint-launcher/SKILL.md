@@ -5,6 +5,11 @@ description: Start a joint session by asking the user what to do - load one of t
 
 # joint-launcher
 
+**First output.** Before anything else, print one line, so the user can tell which browser this terminal belongs to:
+`Joint session browser: CDP 127.0.0.1:<port>`, the port taken from `cdp` in
+`<working folder>/.joint/joint-launcher/session.json` (no such file: `Joint session browser: no session file`).
+Skip it when this conversation already shows that line.
+
 The user opened a joint session with the launcher (`{{launch}}`, run from this folder): this
 terminal plus a shared browser whose DevTools protocol answers on http://127.0.0.1:9222. Any browser tool that can
 attach to a running Chromium over CDP (e.g. a Playwright MCP server started with `--cdp-endpoint

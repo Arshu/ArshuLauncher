@@ -151,7 +151,7 @@ function findCostReader() {
   if (process.env.JOINT_COST_READER) return process.env.JOINT_COST_READER;   // the launcher's: the script, or a tool binary that carries the reader
   for (let dir of [process.cwd(), HERE]) {
     for (let i = 0; i < 8; i++, dir = path.dirname(dir)) {
-      for (const rel of ['csharp/ArshuCost/runJointCostAST.cs', 'ArshuCost/runJointCostAST.cs', 'runJointCostAST.cs']) {
+      for (const rel of ['csharp/ArshuCost/ArshuCostAST.cs', 'ArshuCost/ArshuCostAST.cs', 'ArshuCostAST.cs']) {
         const f = path.join(dir, rel); if (fs.existsSync(f)) return f;
       }
     }
@@ -381,7 +381,7 @@ async function serve() {
     return out;
   };
 
-  // cost: the repository's cost reader (runJointCostAST.cs); an error is shown as the error, never as a number
+  // cost: the repository's cost reader (ArshuCostAST.cs); an error is shown as the error, never as a number
   // the baseline lives as long as this browser instance, so restarting the daemon (fine-tuning) does not reset "$0.00"
   const browserKey = await fetch(new URL('/json/version', CDP)).then((r) => r.json()).then((j) => j.webSocketDebuggerUrl).catch(() => 'unknown');
   const savedBase = readJson(F.costBase, null);
@@ -391,13 +391,13 @@ async function serve() {
     costBusy = true;
     const reader = findCostReader();
     const done = (c) => { costBusy = false; cost = c; push().finally(resolve); };
-    if (!reader) return done({ error: 'runJointCostAST.cs not found (set HN_COST_READER)' });
+    if (!reader) return done({ error: 'ArshuCostAST.cs not found (set HN_COST_READER)' });
     // this skill's own harness (the folder it lives in), so another harness's old sessions cannot break the number
     const readerArgs = ['--folder', process.cwd(), '--harness', HARNESS, '--json', '--no-snapshot'];
     const script = /\.cs$/i.test(reader);   // the script is built once into a folder of its own (builtCostReader); a tool binary carries the reader behind --cost
     (script ? builtCostReader(reader) : Promise.resolve(reader)).then((exe) => {
-    // the standalone runJointCostAST binary takes the arguments directly; only a tool binary carries the reader behind --cost
-    const standalone = /^runJointCostAST(\.exe)?$/i.test(path.basename(reader));
+    // the standalone ArshuCostAST binary takes the arguments directly; only a tool binary carries the reader behind --cost
+    const standalone = /^ArshuCostAST(\.exe)?$/i.test(path.basename(reader));
     const p = spawn(exe, script || standalone ? readerArgs : ['--cost', ...readerArgs], { windowsHide: true });
     let out = '', err = '';
     const timer = setTimeout(() => p.kill(), 120000);

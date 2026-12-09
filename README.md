@@ -107,52 +107,67 @@ Tested: **Windows 11, macOS and Ubuntu Linux**. Windows 10 has not been tested, 
 | 1 | Windows 11, macOS or Ubuntu (see Platforms) | to run it on |
 | 2 | An AI assistant: **Claude Code**, **Codex** or **pi** | the one you chat with |
 | 3 | A Chromium-based browser: **Chrome** or **Edge** | the shared window (Windows already has Edge) |
-| 4 | *Optional:* **Node.js 20 or newer** | lets the assistant drive the browser |
+| 4 | **.NET 10 or newer** (the SDK) | runs the launcher from its source file, the default way to start it; *not needed* if you use the single-file program instead |
+| 5 | *Optional:* **Node.js 20 or newer** | lets the assistant drive the browser |
 
-You only install these once. [USAGE.md](docs/USAGE.md) gives the exact install steps for each one. The launcher itself is
-**one program file** that needs nothing else installed. On its first run it downloads two small skill files from this repository
+You only install these once. [USAGE.md](docs/USAGE.md) gives the exact install steps for each one. The launcher is
+**one source file**, [`runJointLauncher.cs`](csharp/Tools/ArshuLauncher/runJointLauncher.cs), that `dotnet run` starts. **No
+.NET?** Download the **single-file program** for your computer instead: it needs nothing else installed. On its first run it downloads two small skill files from this repository
 (`joint-launcher`, the start menu, and `joint-browser`, which shows the AI cost bar) into a `skills` folder beside it, and prints what it checked
 and what is left to fix; that takes an internet connection.
 
 ## Quick start (one line)
 
-With your assistant installed and signed in, a Chromium browser, and Node.js 20+ (`./runJointLauncher --doctor` lists
-anything missing, with the fix), paste one line into a terminal. It makes a work folder, downloads the launcher and
-starts it:
+With your assistant installed and signed in, a Chromium browser, and Node.js 20+ (`dotnet run runJointLauncher.cs -- --doctor`
+lists anything missing, with the fix), paste one line into a terminal. It makes a work folder, downloads the launcher's
+source file and starts it:
+
+> **This needs .NET 10 or newer.** Check with `dotnet --version` (it should print 10 or higher); to install it see
+> [USAGE.md → 1e](docs/USAGE.md#1e-net-10-or-newer-to-run-the-launcher-from-its-source-file). Without .NET, use the
+> single-file program line further down instead.
+
+- **Windows (PowerShell):** `mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -OutFile runJointLauncher.cs; dotnet run runJointLauncher.cs -- --harness claude`
+- **Mac / Linux:** `mkdir -p ~/AIWork && cd ~/AIWork && curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs && dotnet run runJointLauncher.cs -- --harness claude`
+
+**No .NET?** The single-file program needs nothing else installed:
 
 - **Windows (PowerShell):** `mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe; .\runJointLauncher.exe --harness claude`
 - **Mac / Linux:** see the line for your computer on [launcher.arshucs.com](https://launcher.arshucs.com/#start), or the steps below.
 
 ## Get started in 3 steps
 
-1. **Install** the things above (see [USAGE.md → Step 1](docs/USAGE.md#step-1-install-what-you-need)).
-2. **Download** the launcher for your computer from the
-   [latest release](https://github.com/Arshu/ArshuLauncher/releases/latest) into the folder you want to work in
-   (the exact command is in [USAGE.md → Step 2](docs/USAGE.md#step-2-download-the-launcher)):
-
-   | Computer | File |
-   |---|---|
-   | Windows | [`runJointLauncher-win-x64.exe`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe) |
-   | Windows on ARM | [`runJointLauncher-win-arm64.exe`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-arm64.exe) |
-   | Mac (Apple silicon) | [`runJointLauncher-osx-arm64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-arm64) |
-   | Mac (Intel) | [`runJointLauncher-osx-x64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-x64) |
-   | Linux | [`runJointLauncher-linux-x64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-x64) |
-   | Linux on ARM | [`runJointLauncher-linux-arm64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-arm64) |
-
-3. **Run** it from a terminal opened in that folder (USAGE.md saves it as `runJointLauncher`):
+1. **Install** the things above, **.NET 10** included (see [USAGE.md → Step 1](docs/USAGE.md#step-1-install-what-you-need)).
+2. **Download** [`runJointLauncher.cs`](https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs) into the folder you want to work in
+   (the exact command is in [USAGE.md → Step 2](docs/USAGE.md#step-2-download-the-launcher)).
+3. **Run** it from a terminal opened in that folder:
 
    ```
-   ./runJointLauncher --harness claude
+   dotnet run runJointLauncher.cs -- --harness claude
    ```
 
    (Use `--harness codex` or `--harness pi` if that is your assistant.)
 
 The two windows open, and the assistant asks you what you'd like to do.
 
-Prefer to run the source? With **.NET 10** or later installed, download [`runJointLauncher.cs`](csharp/Tools/ArshuLauncher/runJointLauncher.cs)
-instead and run `dotnet run runJointLauncher.cs -- --harness claude`: it does exactly the same. In a clone of this
-repository, `runJointLauncher.bat` (Windows), `./runJointLauncher.sh` (Linux) or `runJointLauncher.command` (Mac) runs
-it from the clone's folder.
+### No .NET? Use the single-file program
+
+> **The steps above need .NET 10 or newer.** If you don't have it and don't want to install it, download the program
+> file for your computer from the [latest release](https://github.com/Arshu/ArshuLauncher/releases/latest) instead. It
+> is the same launcher compiled to one file that needs nothing else installed.
+
+| Computer | File |
+|---|---|
+| Windows | [`runJointLauncher-win-x64.exe`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe) |
+| Windows on ARM | [`runJointLauncher-win-arm64.exe`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-arm64.exe) |
+| Mac (Apple silicon) | [`runJointLauncher-osx-arm64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-arm64) |
+| Mac (Intel) | [`runJointLauncher-osx-x64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-x64) |
+| Linux | [`runJointLauncher-linux-x64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-x64) |
+| Linux on ARM | [`runJointLauncher-linux-arm64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-arm64) |
+
+Save it in your folder as `runJointLauncher` (`runJointLauncher.exe` on Windows) and run `./runJointLauncher --harness claude`
+in place of `dotnet run runJointLauncher.cs -- --harness claude`; every option is the same. In a clone of this repository,
+`runJointLauncher.bat` (Windows), `./runJointLauncher.sh` (Linux) or `runJointLauncher.command` (Mac) runs the source file
+from the clone's folder (these need .NET too).
 
 ## Learn more
 
@@ -167,7 +182,8 @@ it from the clone's folder.
 ## Questions and support
 
 Ask or report a problem in [GitHub Issues](https://github.com/Arshu/ArshuLauncher/issues). Run
-`./runJointLauncher --doctor` first and paste what it prints.
+`dotnet run runJointLauncher.cs -- --doctor` (or `./runJointLauncher --doctor` with the single-file program) first and paste
+what it prints.
 
 ## Is it safe?
 

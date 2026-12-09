@@ -1,6 +1,6 @@
 # Recipes: prompts to copy
 
-Start a session (`./runJointLauncher --harness claude`), then paste one of these. The assistant works in the shared
+Start a session (`dotnet run runJointLauncher.cs -- --harness claude`, or `./runJointLauncher --harness claude` with the single-file program), then paste one of these. The assistant works in the shared
 browser while you watch, and you can click in the window yourself at any time. Replace the example address with your own.
 
 ## Check a page
@@ -31,6 +31,6 @@ browser while you watch, and you can click in the window yourself at any time. R
 - Ask for **one step at a time** when you want to watch; ask for the **whole flow** when you want a result.
 - Every click is checked: a button that does nothing, a page error or a pop-up is reported, not skipped. Ask the
   assistant what it checked after a step.
-- Use `./runJointLauncher --doctor` if the browser does not open, and see [USAGE.md](USAGE.md#if-something-goes-wrong).
+- Use `dotnet run runJointLauncher.cs -- --doctor` (program file: `./runJointLauncher --doctor`) if the browser does not open, and see [USAGE.md](USAGE.md#if-something-goes-wrong).
 
 More about the features: [FEATURE.md](FEATURE.md).

@@ -5,6 +5,12 @@ description: Browse Hacker News together with the user in the joint session's sh
 
 # joint-hackernews
 
+**First output.** Before anything else, print one line, so the user can tell which browser this terminal belongs to:
+`Joint session browser: CDP 127.0.0.1:<port>`, the port taken from `cdp` in the session's file,
+`<working folder>/.joint/joint-launcher/session.json` (a web session: `.joint/joint-launcher-web/session.json`; a
+launcher started with `--folder`: under that folder; no such file: `Joint session browser: no session file`).
+Skip it when this conversation already shows that line.
+
 The user watches the shared browser (DevTools on 127.0.0.1:9222) and **navigates by clicking in it**. You inject
 options into the Hacker News pages they visit and help read: classify stories, summarise and label a thread. Plan:
 `PLAN/Done/PLAN_HACKERNEWS.md` in the repository.
@@ -49,7 +55,7 @@ subfolder) is not counted: the line would show $0.00 for the whole session.
 1. `node <this folder>/../joint-browser/browser.mjs status` must name a `browser` (Node 20+, Playwright, the session's
    browser). If not, follow joint-browser's section 0 and ask the user to start the launcher.
 2. `node <this folder>/hn.mjs start`: the daemon (it stays attached, so the options survive every navigation).
-   It reads the AI cost with `runJointCostAST.cs`; `status` shows `cost` (an `error` there is shown in the dock as
+   It reads the AI cost with `ArshuCostAST.cs`; `status` shows `cost` (an `error` there is shown in the dock as
    "AI cost: unavailable" in the cost bar, never as a made-up number: tell the user the message).
 
 ## 1. First run: three questions, then browse

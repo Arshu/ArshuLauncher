@@ -16,6 +16,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Linq;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Buffers;
 using static ProcessAST;
@@ -23,25 +24,31 @@ using static SkillCoreAST;
 using static SkillRecordAST;
 using static SkillFetchAST;
 using static HostLayoutAST;
+using static PathAST;
+using static PathCombineAllAST;
+using static PathFileNameAST;
+using static CalendarAST;
+using static Fixed4AST;
+using static PathFullAST;
 using Instant = System.DateTimeOffset;
 
 /// <summary>
-/// ArshuCore.CostReader, the csharp side of lean4/ArshuCore/ArshuCore/CostReader.lean: where the tools look for the cost reader
-/// (runJointCostAST.cs) and how they start its watcher, byte for byte with the lean4 defs. A core file is plain code for
+/// ArshuCore.CostReader, the csharp side of lean4/ArshuCore/ArshuCore/CostReaderAST.lean: where the tools look for the cost reader
+/// (ArshuCostAST.cs) and how they start its watcher, byte for byte with the lean4 defs. A core file is plain code for
 /// `#:include ../ArshuCore/CostReaderAST.cs`: constants and pure static members, no Main, no top-level statements. Finding the file
 /// (FindCostReader) and starting the process stay in each tool: they are effects.
 /// </summary>
 static class CostReaderAST
 {
-    public const string CostReaderName = "runJointCostAST.cs";
+    public const string CostReaderName = "ArshuCostAST.cs";
 
-    public const string CostReaderBinaryName = "runJointCostAST";
+    public const string CostReaderBinaryName = "ArshuCostAST";
 
-    public const string CostReaderMissing = "runJointCostAST.cs not found beside this tool: this session's cost is not captured";
+    public const string CostReaderMissing = "ArshuCostAST.cs not found beside this tool: this session's cost is not captured";
 
     /// <summary>Where the cost reader is looked for, in order: beside the tool, else in ../ArshuCost.</summary>
     public static List<string> CostReaderCandidates(string tool) =>
-        new() { Path.Combine(tool, CostReaderName), Path.Combine(tool, "..", "ArshuCost", CostReaderName) };
+        new() { Combine(tool, CostReaderName), CombineAll(tool, "..", "ArshuCost", CostReaderName) };
 
     /// <summary>The arguments of the cost reader's watcher on the workspace folder for the harness.</summary>
     public static List<string> CostWatchArgs(string reader, string workspaceDir, string harness) =>
@@ -55,9 +62,9 @@ static class CostReaderAST
     {
         string binary = windows ? CostReaderBinaryName + ".exe" : CostReaderBinaryName;
         var all = CostReaderCandidates(tool);
-        all.Add(Path.Combine(tool, binary));
-        all.Add(Path.Combine(tool, "..", "ArshuCost", binary));
-        all.Add(Path.Combine(tool, "..", "..", "ArshuCost", Path.GetFileName(tool), binary));
+        all.Add(Combine(tool, binary));
+        all.Add(CombineAll(tool, "..", "ArshuCost", binary));
+        all.Add(CombineAll(tool, "..", "..", "ArshuCost", FileName(tool), binary));
         return all;
     }
 
@@ -69,13 +76,75 @@ static class CostReaderAST
 }
 
 /// <summary>
-/// ArshuCore.Process, the csharp side of lean4/ArshuCore/ArshuCore/Process.lean: running a tool to its end. A core file is plain code
+/// ArshuCore.Path, Path.GetFileName: the csharp side of lean4/ArshuCore/ArshuCore/PathFileNameAST.lean, ported from the lean4 text. A pure
+/// static member, no Main; a tool says `using static PathFileNameAST;` after `#:include ../ArshuCore/PathFileNameAST.cs` (beside PathAST.cs).
+/// </summary>
+static class PathFileNameAST
+{
+    /// <summary>The path's last component (Path.GetFileName).</summary>
+    internal static string FileName(string path)
+    {
+        int start = path.Length;
+        while (start > 0 && !PathAST.IsSep(path[start - 1])) start--;
+        return path[start..];
+    }
+}
+
+/// <summary>
+/// ArshuCore.Path, Path.Combine of several parts: the csharp side of lean4/ArshuCore/ArshuCore/PathCombineAllAST.lean, ported from the lean4
+/// text. A pure static member, no Main; a tool says `using static PathCombineAllAST;` after `#:include ../ArshuCore/PathCombineAllAST.cs`
+/// (beside PathAST.cs).
+/// </summary>
+static class PathCombineAllAST
+{
+    /// <summary>The parts combined from the left (Path.Combine of several).</summary>
+    internal static string CombineAll(params string[] parts) =>
+        parts.Length == 0 ? "" : parts.Skip(1).Aggregate(parts[0], PathAST.Combine);
+}
+
+/// <summary>
+/// ArshuCore.Path, the separators, a drive, whether a path is rooted and Path.Combine of two parts (what every tool that builds a path calls):
+/// the csharp side of lean4/ArshuCore/ArshuCore/PathAST.lean, ported from the lean4 text, on either operating system (IsWindows decides). The
+/// other System.IO.Path functions the tools use are in the Path*AST files beside it, one per group of tools that call them. Pure static members,
+/// no Main; a tool says `using static PathAST;` after `#:include ../ArshuCore/PathAST.cs`.
+/// </summary>
+static class PathAST
+{
+    /// <summary>Whether the build targets Windows.</summary>
+    internal static bool IsWindows => OperatingSystem.IsWindows();
+
+    /// <summary>A directory separator: the slash everywhere, the backslash on Windows.</summary>
+    internal static bool IsSep(char c) => c == '/' || (IsWindows && c == '\\');
+
+    /// <summary>The operating system's separator.</summary>
+    internal static string Sep => IsWindows ? "\\" : "/";
+
+    /// <summary>Whether the characters begin with a drive letter and a colon (Windows only).</summary>
+    internal static bool HasDrive(string cs) => cs.Length >= 2 && cs[1] == ':' && IsWindows && char.IsAsciiLetter(cs[0]);
+
+    /// <summary>Path.IsPathRooted.</summary>
+    internal static bool IsRooted(string path) => path.Length > 0 && (IsSep(path[0]) || HasDrive(path));
+
+    /// <summary>Path.Combine of two parts: the second when it is rooted, else joined by one separator.</summary>
+    internal static string Combine(string first, string second) =>
+        IsRooted(second) || first.Length == 0 ? second
+        : second.Length == 0 ? first
+        : IsSep(first[^1]) ? first + second : first + Sep + second;
+}
+
+/// <summary>
+/// ArshuCore.Process, the csharp side of lean4/ArshuCore/ArshuCore/ProcessAST.lean: running a tool to its end. A core file is plain code
 /// for `#:include ../ArshuCore/ProcessAST.cs`: pure static members, no Main, no top-level statements.
 /// </summary>
 static class ProcessAST
 {
     /// <summary>What a finished tool hands back: its standard output, plus its errors when it failed (lean4 toolOutput).</summary>
     public static string ToolOutput(int exitCode, string stdout, string stderr) => exitCode == 0 ? stdout : stdout + stderr;
+
+    /// <summary>What RunTool answers for a child that ended; a child that says it could not execute the program (Unix, lean4's spawn) is
+    /// answered as one that could not start, -1 (lean4 toolResult).</summary>
+    public static (string Output, int ExitCode) ToolResult(string file, int exitCode, string stdout, string stderr) =>
+        exitCode == 255 && stderr == $"could not execute external process '{file}'\n" ? (stderr, -1) : (ToolOutput(exitCode, stdout, stderr), exitCode);
 
     /// <summary>Runs a tool to completion and returns its standard output (plus its errors when it fails) with its exit code, which is -1 when it could not start (lean4 runTool).</summary>
     public static (string Output, int ExitCode) RunTool(string file, IEnumerable<string> args)
@@ -88,8 +157,7 @@ static class ProcessAST
             var errors = process.StandardError.ReadToEndAsync();
             string output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
-            int exitCode = process.ExitCode;
-            return (ToolOutput(exitCode, output, errors.Result), exitCode);
+            return ToolResult(file, process.ExitCode, output, errors.Result);
         }
         catch (System.ComponentModel.Win32Exception e)
         {
@@ -99,7 +167,7 @@ static class ProcessAST
 }
 
 /// <summary>
-/// ArshuCore.Text, the csharp side of lean4/ArshuCore/ArshuCore/Text.lean: text is read by ASCII rules only, the same in every
+/// ArshuCore.Text, the csharp side of lean4/ArshuCore/ArshuCore/TextAST.lean: text is read by ASCII rules only, the same in every
 /// language: whitespace is space, tab, CR and LF; letters are A-Z. A core file is plain code for
 /// `#:include ../ArshuCore/TextAST.cs` (trim and lower; the number readers are in TextNumberAST.cs and TextLongAST.cs, so a tool compiles only what it uses): pure static members, no Main, no top-level statements.
 /// </summary>
@@ -121,7 +189,7 @@ static partial class TextAST
 }
 
 /// <summary>
-/// ArshuCore.SkillCore, the csharp side of lean4/ArshuCore/ArshuCore/SkillCore.lean: the pure skill rules the Launcher, Session and Editor
+/// ArshuCore.SkillCore, the csharp side of lean4/ArshuCore/ArshuCore/SkillCoreAST.lean: the pure skill rules the Launcher, Session and Editor
 /// (desktop and web) share, as a nested class of its own (a nested class's member has the class's name in front in lean4:
 /// SkillCore.IsSkillName = skillCoreIsSkillName). A core file for `#:include ../ArshuCore/SkillCoreAST.cs`: pure static members, no Main;
 /// a tool calls them as `SkillCore.IsSkillName(...)`. What takes a tool's own harness, defaults or skills list stays with the tool.
@@ -165,7 +233,7 @@ static class SkillCoreAST
 }
 
 /// <summary>
-/// ArshuCore.SkillRecord, the csharp side of lean4/ArshuCore/ArshuCore/SkillRecord.lean: the two records of the skills a tool carries
+/// ArshuCore.SkillRecord, the csharp side of lean4/ArshuCore/ArshuCore/SkillRecordAST.lean: the two records of the skills a tool carries
 /// (the ones embedded in the tool, the ones read from the skills folder) and the files of an embedded skill, shared by the Launcher,
 /// Session and Editor and their Web tools. A core file for `#:include ../ArshuCore/SkillRecordAST.cs`: no Main; a tool says
 /// `using static SkillRecordAST;`.
@@ -190,7 +258,7 @@ static class SkillRecordAST
 }
 
 /// <summary>
-/// ArshuCore.SkillFetch, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetch.lean: what a launcher downloads when the skills folder lacks a
+/// ArshuCore.SkillFetch, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetchAST.lean: what a launcher downloads when the skills folder lacks a
 /// folder skill (a binary-only install has no skills/ folder beside it): where the list of skills comes from (a manifest skills.json beside the
 /// skills at SkillsRemote), the address of each file, and which files are still missing. The download itself is each tool's. A core file for
 /// `#:include ../ArshuCore/SkillFetchAST.cs` (after SkillCoreAST.cs and SkillRecordAST.cs): no Main; a tool says `using static SkillFetchAST;`.
@@ -266,7 +334,7 @@ static class SkillFetchAST
 }
 
 /// <summary>
-/// ArshuCore.HostLayout, the csharp side of lean4/ArshuCore/ArshuCore/HostLayout.lean: the part of the session host (SessionHostAST) that the
+/// ArshuCore.HostLayout, the csharp side of lean4/ArshuCore/ArshuCore/HostLayoutAST.lean: the part of the session host (SessionHostAST) that the
 /// Launcher, the Session and the Editor all use: the rectangle of a window, the split of the work area between the terminal and the
 /// browser, why a host cannot lay the windows out (HostError), the terminal this launch runs in (CallerTerminal) and the ratio rules.
 /// A core file for `#:include ../ArshuCore/HostLayoutAST.cs`: pure static members, no Main; a tool says `using static HostLayoutAST;`.
@@ -400,15 +468,44 @@ static class HostLayoutAST
     /// <summary>What MacWorkAreaScript prints, ^(-?\d+),(-?\d+),(\d+),(\d+)\s*$: the rectangle.</summary>
     internal static Rect? ParseMacWorkArea(string output)
     {
-        var m = Regex.Match(output, @"^(-?\d+),(-?\d+),(\d+),(\d+)\s*$");
+        // ECMAScript: \d is 0-9 and \s the ASCII spaces only (not NBSP or other Unicode digits and spaces), as lean4 asciiInt/asciiNumber read it.
+        var m = Regex.Match(output, @"^(-?\d+),(-?\d+),(\d+),(\d+)\s*$", RegexOptions.ECMAScript);
         if (!m.Success) return null;
-        int x = int.Parse(m.Groups[1].Value), y = int.Parse(m.Groups[2].Value);
-        return new Rect { Left = x, Top = y, Right = x + int.Parse(m.Groups[3].Value), Bottom = y + int.Parse(m.Groups[4].Value) };
+        // lean4 asciiNumber: at most nine digits (so the sums below cannot overflow); more is none.
+        if (Enumerable.Range(1, 4).Any(g => m.Groups[g].Value.TrimStart('-').Length > 9)) return null;
+        if (!int.TryParse(m.Groups[1].Value, out int x) || !int.TryParse(m.Groups[2].Value, out int y) ||
+            !int.TryParse(m.Groups[3].Value, out int w) || !int.TryParse(m.Groups[4].Value, out int h)) return null;
+        return new Rect { Left = x, Top = y, Right = x + w, Bottom = y + h };
+    }
+
+    internal const string ChromeWindowClass = "Chrome_WidgetWin_1";
+
+    internal const string MacWorkAreaScript = "ObjC.import('AppKit'); var s = $.NSScreen.mainScreen; var f = s.frame; var v = s.visibleFrame; " +
+                                     "[v.origin.x, f.size.height - v.origin.y - v.size.height, v.size.width, v.size.height].map(Math.round).join(',')";
+
+    /// <summary>Where a session reads the screen's work area from: Windows' own, else, when it places windows, macOS's or X11's; one that places none has none (lean4 WorkAreaKind).</summary>
+    internal enum WorkAreaKind { Windows, Mac, X11, Unplaced }
+
+    /// <summary>Which work area a session reads: Windows' always, else the one of the OS it places windows on, else none (lean4 workAreaSource).</summary>
+    internal static WorkAreaKind WorkAreaSource(bool isWindows, bool isMac, bool placeWindows) =>
+        isWindows ? WorkAreaKind.Windows : placeWindows ? (isMac ? WorkAreaKind.Mac : WorkAreaKind.X11) : WorkAreaKind.Unplaced;
+
+    /// <summary>A command line as session.json holds it: a JSON array of texts written on one line.</summary>
+    internal static string CommandLineText(string[] commandLine)
+    {
+        var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartArray();
+            foreach (string argument in commandLine) json.WriteStringValue(argument);
+            json.WriteEndArray();
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 }
 
 /// <summary>
-/// ArshuCore.CommandLine, the csharp side of lean4/ArshuCore/ArshuCore/CommandLine.lean: a text as one sh word. A core file is plain code
+/// ArshuCore.CommandLine, the csharp side of lean4/ArshuCore/ArshuCore/CommandLineAST.lean: a text as one sh word. A core file is plain code
 /// for `#:include ../ArshuCore/CommandLineAST.cs`: pure static members, no Main, no top-level statements. (lean4 also models .NET's
 /// PasteArguments and the Windows command line; the csharp tools leave those to ProcessStartInfo.ArgumentList.)
 /// </summary>
@@ -422,7 +519,7 @@ static class CommandLineAST
 }
 
 /// <summary>
-/// ArshuCore.HostRouteCore, the csharp side of lean4/ArshuCore/ArshuCore/HostRouteCore.lean: the window positions of a terminal:browser
+/// ArshuCore.HostRouteCore, the csharp side of lean4/ArshuCore/ArshuCore/HostRouteCoreAST.lean: the window positions of a terminal:browser
 /// session. A core file is plain code for
 /// `#:include ../ArshuCore/HostRouteCoreAST.cs` (HostRouteRequestAST.cs adds the capture endpoint's routing and its 404, so a tool compiles only what it uses): pure static members, no Main, no top-level statements.
 /// </summary>
@@ -433,11 +530,11 @@ static partial class HostRouteCoreAST
 }
 
 /// <summary>
-/// runJointCostAST: runJointCostAST.cs (tested and published, left unchanged) restructured as the shape a lean4 port proves:
+/// ArshuCostAST: ArshuCostAST.cs (tested and published, left unchanged) restructured as the shape a lean4 port proves:
 /// the parsing of the command line, of the transcripts, the store and the ledger, the pricing, the merge, the grouping
 /// and every rendering are functions of their input alone (a transcript arrives as its lines, a folder test as a
 /// predicate), and the effects (reading the files, the store write, the ccusage process, the watcher, the console) sit
-/// around them in Run, CollectAndMerge, ReadLive and Watch. The same command line, output and files as runJointCostAST.cs.
+/// around them in Run, CollectAndMerge, ReadLive and Watch. The same command line, output and files as ArshuCostAST.cs.
 ///
 /// The cost reader of the joint tools. It lists every harness session (Claude Code, codex, pi) whose working folder is
 /// the given folder, whoever started it, one row per (session, model), newest first, with a TOTAL row, as a markdown
@@ -449,16 +546,16 @@ static partial class HostRouteCoreAST
 ///
 /// Repository-independent single file; needs .NET 10+ only. Claude and codex costs come from the built-in price table; --updatecost
 /// runs ccusage (pinned, needs Node) to price them with its numbers instead.
-/// pi records its own cost. See runJointCostAST.md.
+/// pi records its own cost. See ArshuCostAST.md.
 ///
 /// A codex token_count whose cumulative counters went down is skipped, named on stderr (file:line and why) and counted in a line
 /// (or "skippedRecords" with --json) under the report; its tokens are not counted and the exit status is 2 instead of 0.
 /// --strict refuses instead: the first such record ends the run with exit 1 and no report.
 ///
-/// Usage: dotnet run csharp/ArshuCost/runJointCostAST.cs -- [--folder &lt;path&gt;] [--harness claude,codex,pi] [--json] [--no-snapshot]
+/// Usage: dotnet run csharp/ArshuCost/ArshuCostAST.cs -- [--folder &lt;path&gt;] [--harness claude,codex,pi] [--json] [--no-snapshot]
 ///        [--updatecost] [--groups] [--strict] | --watch --harness &lt;one&gt; [--interval-minutes 5] [--idle-minutes 10]
 /// </summary>
-class RunJointCostAST
+class ArshuCostAST
 {
     private const string CcusagePinned = "20.0.17";
     private const string StoreFolder = ".joint-cost";
@@ -601,7 +698,7 @@ class RunJointCostAST
         long CacheWrite, long? Thinking, double Cost, string CostSource, DateTimeOffset First, DateTimeOffset Last,
         string Folder, DateTimeOffset Snapshot, string? ParentSessionId = null)
     {
-        public long Tokens => RunJointCostAST.Tokens(this);
+        public long Tokens => ArshuCostAST.Tokens(this);
     }
 
     /// <summary>A launch ledger line: the launcher or session tool that started a harness in a folder, when, and the session
@@ -622,7 +719,7 @@ class RunJointCostAST
     internal sealed record Acc(long Input, long Output, long CacheRead, long CacheWrite, long? Thinking, double Cost)
     {
         public Acc Add(long input, long output, long cacheRead, long cacheWrite, long? thinking) =>
-            RunJointCostAST.Add(this, input, output, cacheRead, cacheWrite, thinking);
+            ArshuCostAST.Add(this, input, output, cacheRead, cacheWrite, thinking);
     }
 
     /// <summary>The token total of a row: input, output, cache read and cache write (lean4 Usage.tokens).</summary>
@@ -680,7 +777,7 @@ class RunJointCostAST
 
     /// <summary>The value of the option at <paramref name="index"/>: the argument after it.</summary>
     private static (string? Value, CostError? Error) ArgValue(string[] args, int index) =>
-        index + 1 < args.Length ? (args[index + 1], null) : (null, new CostError.NeedsValue(args[index]));
+        index + 1 < args.Length ? (args[index + 1], null) : (null, new CostError.NeedsValue(index < args.Length ? args[index] : ""));
 
     /// <summary>The positive number of minutes the option at <paramref name="index"/> is given.</summary>
     private static (double? Minutes, CostError? Error) MinutesArg(string[] args, int index)
@@ -698,77 +795,12 @@ class RunJointCostAST
         return null;
     }
 
-    /// <summary>The quotient of a division that rounds toward negative infinity (Lean's Int.ediv for a positive divisor).</summary>
-    private static long FloorDiv(long a, long b)
-    {
-        long q = a / b;
-        return a % b != 0 && (a < 0) != (b < 0) ? q - 1 : q;
-    }
-
-    /// <summary>The remainder that goes with FloorDiv: never negative for a positive divisor.</summary>
-    private static long FloorMod(long a, long b) => (a % b + b) % b;
-
-    /// <summary>The day count since 1970-01-01 of a civil date (Hinnant's days_from_civil); the year is at least 1.</summary>
-    internal static long DaysFromCivil(long year, int month, int day)
-    {
-        long y = month <= 2 ? year - 1 : year;
-        long era = y / 400;
-        long yoe = y - era * 400;
-        long doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-        long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        return era * 146097 + doe - 719468;
-    }
-
-    /// <summary>Whether the year is a leap year of the Gregorian calendar.</summary>
-    internal static bool IsLeapYear(long year) => (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-
-    /// <summary>The four-decimal text of a whole number of ten-thousandths.</summary>
-    internal static string Fixed4Text(bool negative, System.Numerics.BigInteger scaled)
-    {
-        string shown = string.Create(CultureInfo.InvariantCulture, $"{scaled / 10000}.{(int)(scaled % 10000):D4}");
-        return negative ? "-" + shown : shown;
-    }
-
-    /// <summary>Whether 10^k is at most the positive number num / den.</summary>
-    internal static bool PowerOfTenWithin(int k, System.Numerics.BigInteger num, System.Numerics.BigInteger den) =>
-        k >= 0 ? System.Numerics.BigInteger.Pow(10, k) * den <= num : den <= num * System.Numerics.BigInteger.Pow(10, -k);
-
-    /// <summary>The k with 10^k &lt;= num / den &lt; 10^(k+1), for positive num and den.</summary>
-    internal static int DecimalExponent(System.Numerics.BigInteger num, System.Numerics.BigInteger den)
-    {
-        int k = (int)(((long)num.GetBitLength() - (long)den.GetBitLength()) * 30103 / 100000);
-        while (!PowerOfTenWithin(k, num, den)) k--;
-        while (PowerOfTenWithin(k + 1, num, den)) k++;
-        return k;
-    }
-
-    /// <summary>The value mantissa * 2^exponent in ten-thousandths as the runtime's "0.0000" prints it: the runtime first rounds a double
-    /// to its 15 significant digits (exactly, a tie to the even digit), then rounds that decimal to four places, half up. This differs
-    /// from the exact value rounded half up on a value such as 0.00015 (the double is a little below the tie, its 15 digits are exactly it).</summary>
-    internal static System.Numerics.BigInteger Fixed4Rounded(System.Numerics.BigInteger mantissa, int exponent)
-    {
-        if (mantissa.IsZero) return 0;
-        System.Numerics.BigInteger num = exponent >= 0 ? mantissa * System.Numerics.BigInteger.Pow(2, exponent) : mantissa;
-        System.Numerics.BigInteger den = exponent >= 0 ? 1 : System.Numerics.BigInteger.Pow(2, -exponent);
-        int k = DecimalExponent(num, den);
-        int shift = 14 - k;
-        System.Numerics.BigInteger n = shift >= 0 ? num * System.Numerics.BigInteger.Pow(10, shift) : num;
-        System.Numerics.BigInteger d = shift >= 0 ? den : den * System.Numerics.BigInteger.Pow(10, -shift);
-        System.Numerics.BigInteger q = System.Numerics.BigInteger.DivRem(n, d, out System.Numerics.BigInteger r);
-        System.Numerics.BigInteger twice = 2 * r;
-        if (twice > d || (twice == d && !q.IsEven)) q += 1;
-        // q * 10^(k-14) in ten-thousandths is q * 10^(k-10)
-        if (k >= 10) return q * System.Numerics.BigInteger.Pow(10, k - 10);
-        System.Numerics.BigInteger unit = System.Numerics.BigInteger.Pow(10, 10 - k);
-        return (q + unit / 2) / unit;
-    }
-
     private static JsonElement? MemberAt(JsonElement e, params string[] path)
     {
         JsonElement cur = e;
         foreach (string name in path)
         {
-            cur = JsonTextAST.Member(cur, name);
+            cur = JsonAST.Member(cur, name);
             if (cur.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) return null;
         }
         return cur;
@@ -800,13 +832,19 @@ class RunJointCostAST
         }
     }
 
+    /// <summary>Dictionary's indexer set: the key's value replaced where it stands, else added.</summary>
+    internal static void SetEntry<K, V>(Dictionary<K, V> entries, K key, V value) where K : notnull => entries[key] = value;
+
+    /// <summary>Dictionary's indexer get: the value of a key that is there.</summary>
+    internal static V GetEntry<K, V>(Dictionary<K, V> entries, K key) where K : notnull => entries[key];
+
     private static Acc ModelAcc(Dictionary<string, Acc> models, string model) =>
         models.TryGetValue(model, out Acc? acc) ? acc : NoAcc;
 
-    private static string ClaudeDir(string projectsRoot, string folder) => Path.Combine(projectsRoot, Regex.Replace(folder, "[^A-Za-z0-9]", "-"));
+    private static string ClaudeDir(string projectsRoot, string folder) => Combine(projectsRoot, Regex.Replace(folder, "[^A-Za-z0-9]", "-"));
 
     private static string PiDir(string sessionsRoot, string folder) =>
-        Path.Combine(sessionsRoot, "--" + Regex.Replace(folder.TrimStart('/', '\\'), @"[/\\:]", "-") + "--");
+        Combine(sessionsRoot, "--" + Regex.Replace(folder.TrimStart('/', '\\'), @"[/\\:]", "-") + "--");
 
     private static double ListCost(Usage u, string model)
     {
@@ -818,23 +856,37 @@ class RunJointCostAST
     internal static List<Row> Merge(List<Usage> live, List<Usage> stored)
     {
         var merged = new Dictionary<(string, string, string), Row>();
-        foreach (Usage s in stored) merged[(s.Harness, s.SessionId, s.Model)] = new Row(s, false);
+        foreach (Usage s in stored) SetEntry(merged, (s.Harness, s.SessionId, s.Model), new Row(s, false));
         foreach (Usage l in live)
         {
             var key = (l.Harness, l.SessionId, l.Model);
-            if (!merged.TryGetValue(key, out Row? old) || l.Tokens >= old.Usage.Tokens) merged[key] = new Row(l, true);
+            if (!merged.TryGetValue(key, out Row? old) || l.Tokens >= old.Usage.Tokens) SetEntry(merged, key, new Row(l, true));
         }
         return merged.Values.OrderByDescending(r => r.Usage.First).ThenBy(r => r.Usage.SessionId, StringComparer.Ordinal)
             .ThenBy(r => r.Usage.Model, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>The rows of one session, one per model in model order (a session with no usage is one row of NoModel).</summary>
+    /// <summary>Strings by Unicode scalar value, as lean4 orders them (UTF-16 ordinal order puts a surrogate pair before U+E000..U+FFFF).</summary>
+    private static readonly IComparer<string> CodePointOrder = Comparer<string>.Create((a, b) =>
+    {
+        int i = 0, j = 0;
+        while (i < a.Length && j < b.Length)
+        {
+            Rune x = Rune.GetRuneAt(a, i), y = Rune.GetRuneAt(b, j);
+            if (x.Value != y.Value) return x.Value < y.Value ? -1 : 1;
+            i += x.Utf16SequenceLength;
+            j += y.Utf16SequenceLength;
+        }
+        return (a.Length - i).CompareTo(b.Length - j);
+    });
+
     private static (List<Usage>? Rows, CostError? Error) SessionRows(string harness, string id, string folder, Dictionary<string, Acc> models, DateTimeOffset? first,
         DateTimeOffset? last, string costSource, string file, DateTimeOffset now, string? parentId = null)
     {
         if (first == null || last == null) return (null, new CostError.NoTimestamps(file, id));
         var byModel = models.Count == 0 ? new Dictionary<string, Acc> { [NoModel] = NoAcc } : models;
-        return (byModel.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => new Usage(harness, id, m.Key, m.Value.Input,
+        return (byModel.OrderBy(m => m.Key, CodePointOrder).Select(m => new Usage(harness, id, m.Key, m.Value.Input,
             m.Value.Output, m.Value.CacheRead, m.Value.CacheWrite, m.Value.Thinking, m.Value.Cost, costSource, first.Value,
             last.Value, folder, now, parentId)).ToList(), null);
     }
@@ -855,8 +907,10 @@ class RunJointCostAST
     /// <summary>The folder without its trailing separators, a root left as it is.</summary>
     internal static string TrimFolder(string full)
     {
-        int rootLength = Path.GetPathRoot(full)!.Length;
-        return full.Length > rootLength ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
+        if (full.Length <= PathRootLength(full)) return full;
+        int end = full.Length;
+        while (end > 0 && IsSep(full[end - 1])) end--;
+        return full.Substring(0, end);
     }
 
     /// <summary>The newest session (by first message) with its group (<paramref name="of"/>, from SessionGroups) and cost, or null when there is none.</summary>
@@ -865,13 +919,13 @@ class RunJointCostAST
         if (rows.Count == 0) return null;
         Usage newest = rows.OrderByDescending(r => r.Usage.First).First().Usage;
         var mine = rows.Where(r => r.Usage.SessionId == newest.SessionId && r.Usage.Harness == newest.Harness).ToList();
-        return (newest, of[(newest.Harness, newest.SessionId)], mine.Sum(r => r.Usage.Cost), mine.Min(r => r.Usage.First));
+        return (newest, GetEntry(of, (newest.Harness, newest.SessionId)), mine.Sum(r => r.Usage.Cost), mine.Min(r => r.Usage.First));
     }
 
     /// <summary>Every group with a session, in name order.</summary>
     private static List<(string Name, int Sessions, double Cost)> GroupTotals(List<Row> rows, Dictionary<(string, string), string> of) =>
         of.Values.Distinct().Order(StringComparer.Ordinal)
-            .Select(n => (n, of.Count(kv => kv.Value == n), rows.Where(r => of[(r.Usage.Harness, r.Usage.SessionId)] == n).Sum(r => r.Usage.Cost))).ToList();
+            .Select(n => (n, of.Count(kv => kv.Value == n), rows.Where(r => GetEntry(of, (r.Usage.Harness, r.Usage.SessionId)) == n).Sum(r => r.Usage.Cost))).ToList();
 
     // ---- the effects at the edge: files, processes ---------------------------------------------------------------------
 
@@ -885,14 +939,21 @@ class RunJointCostAST
         while ((text = reader.ReadLine()) != null) yield return text;
     }
 
-    /// <summary>The lines of a file's bytes, split at LF, CR LF or CR as StreamReader.ReadLine does, a leading byte order mark dropped.</summary>
-    internal static List<string> LinesOfBytes(string path, byte[] bytes)
+    /// <summary>The lines of a text, split at LF, CR LF or CR as StreamReader.ReadLine does: a terminator at the end opens no further line.</summary>
+    internal static List<string> TextLines(string body)
     {
         var lines = new List<string>();
-        using var reader = new StreamReader(new MemoryStream(bytes));
+        using var reader = new StringReader(body);
         string? text;
         while ((text = reader.ReadLine()) != null) lines.Add(text);
         return lines;
+    }
+
+    /// <summary>The lines of a file's bytes, split at LF, CR LF or CR as StreamReader.ReadLine does, a leading byte order mark dropped.</summary>
+    internal static List<string> LinesOfBytes(string path, byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes));
+        return TextLines(reader.ReadToEnd());
     }
 
     /// <summary>What the head of a file has told so far: its bytes, whether a byte with content has come, and whether the first
@@ -902,6 +963,14 @@ class RunJointCostAST
         internal readonly List<byte> Bytes = new();
         internal bool SeenContent;
         internal bool Done;
+
+        /// <summary>The scan as it is now, apart from this one (the steps that thread a scan leave the one they are given as it was).</summary>
+        internal HeadScan Copy()
+        {
+            var copy = new HeadScan { SeenContent = SeenContent, Done = Done };
+            copy.Bytes.AddRange(Bytes);
+            return copy;
+        }
 
         /// <summary>One byte of the head: kept until the first record's terminator; a byte that is not blank (or part of a byte
         /// order mark) is content. The scan is threaded through the bytes of one head, so it is updated in place and returned.</summary>
@@ -918,15 +987,34 @@ class RunJointCostAST
     /// <summary>Reads chunks until the first record has ended or the file does (the fuel is the number of chunks the file can have).</summary>
     internal static HeadScan ReadHeadChunks(Stream handle, HeadScan scan, int fuel)
     {
-        var chunk = new byte[65536];
-        while (fuel > 0 && !scan.Done)
+        for (; fuel > 0; fuel--)
         {
-            fuel--;
-            int read = handle.Read(chunk, 0, chunk.Length);
-            if (read == 0) break;
-            for (int i = 0; i < read; i++) scan = scan.Push(chunk[i]);
+            var step = HeadStep(scan, NextChunk(handle, scan));
+            scan = step.State;
+            if (step.Done) break;
         }
         return scan;
+    }
+
+    /// <summary>One step of a read loop (lean4 ForInStep): whether the loop ends here, and the state it goes on with or ends in.</summary>
+    internal readonly record struct Step<TState>(bool Done, TState State);
+
+    /// <summary>What a chunk does to the scan: no chunk (the scan was over) or an empty one ends it, a chunk is scanned byte by byte.</summary>
+    internal static Step<HeadScan> HeadStep(HeadScan scan, byte[]? chunk)
+    {
+        if (chunk == null || chunk.Length == 0) return new Step<HeadScan>(true, scan);
+        var next = scan.Copy();
+        foreach (byte b in chunk) next.Push(b);
+        return new Step<HeadScan>(false, next);
+    }
+
+    /// <summary>The next chunk of the head, read unless the scan is over.</summary>
+    internal static byte[]? NextChunk(Stream handle, HeadScan scan)
+    {
+        if (scan.Done) return null;
+        var chunk = new byte[65536];
+        int read = handle.Read(chunk, 0, chunk.Length);
+        return chunk[..read];
     }
 
     /// <summary>The lines of a file up to and including its first record (the first line with content), read in chunks so that a
@@ -953,8 +1041,12 @@ class RunJointCostAST
     /// <summary>Directory.Exists.</summary>
     internal static bool DirExists(string path) => Directory.Exists(path);
 
+    /// <summary>Whether a file name is a rollout transcript's.</summary>
+    internal static bool IsRolloutName(string name) => name.StartsWith("rollout-", StringComparison.Ordinal) && name.EndsWith(".jsonl", StringComparison.Ordinal);
+
     /// <summary>The rollout transcripts under a folder, all depths, in no order.</summary>
-    internal static IEnumerable<string> RolloutFiles(string root) => Directory.EnumerateFiles(root, "rollout-*.jsonl", SearchOption.AllDirectories);
+    internal static IEnumerable<string> RolloutFiles(string root) =>
+        Directory.EnumerateFiles(root, "rollout-*.jsonl", SearchOption.AllDirectories).Where(f => IsRolloutName(Path.GetFileName(f).ToLowerInvariant()));
 
     /// <summary>The last write time of a file, UTC.</summary>
     internal static DateTimeOffset LastWrite(string file) => File.GetLastWriteTimeUtc(file);
@@ -973,15 +1065,25 @@ class RunJointCostAST
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-            stream.Write(Encoding.ASCII.GetBytes(pid.ToString(CultureInfo.InvariantCulture)));
+            WriteLockFile(path, pid);
             return true;
         }
-        catch (IOException) when (File.Exists(path))
+        catch (IOException) when (LockHeld(File.Exists(path)) is not null)
         {
             return false;
         }
     }
+
+    /// <summary>Writes this pid into a new lock file (it fails when the file exists).</summary>
+    internal static void WriteLockFile(string path, int pid)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        stream.Write(Encoding.ASCII.GetBytes(pid.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>What a failure to create the lock file means: the file is there already (someone else holds it: false), or the failure is real (null:
+    /// it is thrown).</summary>
+    internal static bool? LockHeld(bool existsNow) => existsNow ? false : null;
 
     /// <summary>Appends text to a log file.</summary>
     internal static void AppendLog(string path, string text) => File.AppendAllText(path, text);
@@ -1002,7 +1104,10 @@ class RunJointCostAST
     internal static string CurrentDir() => Directory.GetCurrentDirectory();
 
     /// <summary>The user's home folder.</summary>
-    internal static string HomeDir() => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    internal static string HomeDir() => Environment.GetEnvironmentVariable(HomeVariable(OperatingSystem.IsWindows())) ?? "";
+
+    /// <summary>The environment variable that names the user's home folder.</summary>
+    internal static string HomeVariable(bool windows) => windows ? "USERPROFILE" : "HOME";
 
     /// <summary>The termination registration, held for the life of the process (a registration that is collected unregisters itself).</summary>
     private static PosixSignalRegistration? termination, hangUp;
@@ -1026,14 +1131,24 @@ class RunJointCostAST
         return false;
     }
 
+    /// <summary>Whether the text a lock file holds is this pid's: the lock is ours to remove.</summary>
+    internal static bool HoldsLock(string text, int pid) => text.Trim() == pid.ToString(CultureInfo.InvariantCulture);
+
     internal static void ReleaseLock(string path, int pid)
     {
-        if (File.Exists(path) && File.ReadAllText(path).Trim() == pid.ToString(CultureInfo.InvariantCulture)) File.Delete(path);
+        if (File.Exists(path) && HoldsLock(File.ReadAllText(path), pid)) File.Delete(path);
     }
 
+    /// <summary>The files that would be the program: the program in each folder of the PATH text, an empty entry naming no folder.</summary>
+    internal static List<string> PathCandidates(bool windows, string path, string program) =>
+        path.Split(windows ? ';' : ':').Where(dir => dir.Length > 0).Select(dir => Combine(dir, program)).ToList();
+
     private static bool OnPath(string program) =>
-        Environment.GetEnvironmentVariable("PATH") is { } path
-        && path.Split(Path.PathSeparator).Any(dir => dir.Length > 0 && File.Exists(Path.Combine(dir, program)));
+        Environment.GetEnvironmentVariable("PATH") is { } path && PathCandidates(OperatingSystem.IsWindows(), path, program).Any(File.Exists);
+
+    /// <summary>The failure of a process that ran: null when it succeeded, otherwise its exit code and what it wrote on standard error.</summary>
+    internal static string? ProcessFailure(string what, int exitCode, string stderr) =>
+        exitCode != 0 ? $"{what} failed with exit code {exitCode}: {stderr.Trim()}" : null;
 
     private static string RunProcess(ProcessStartInfo start, string what)
     {
@@ -1051,7 +1166,7 @@ class RunJointCostAST
             Task<string> err = process.StandardError.ReadToEndAsync();
             string stdout = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
-            if (process.ExitCode != 0) throw new InvalidOperationException($"{what} failed with exit code {process.ExitCode}: {err.Result.Trim()}");
+            if (ProcessFailure(what, process.ExitCode, err.Result) is { } failure) throw new InvalidOperationException(failure);
             return stdout;
         }
     }
@@ -1066,67 +1181,77 @@ class RunJointCostAST
 
     // ---- helpers: they call the utilities ------------------------------------------------------------------------------
 
-    /// <summary>The civil date (year, month, day) of a day count since 1970-01-01, proleptic Gregorian (Hinnant's civil_from_days).</summary>
-    internal static (long Year, int Month, int Day) CivilFromDays(long days)
+    /// <summary>A field of count digits at the head of a timestamp: its value and what follows (lean4 timestampDigits).</summary>
+    internal static (int Value, string After)? TimestampDigits(int count, string cs)
     {
-        long z = days + 719468;
-        long era = FloorDiv(z, 146097);
-        long doe = z - era * 146097;
-        long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-        long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        long mp = (5 * doy + 2) / 153;
-        int day = (int)(doy - (153 * mp + 2) / 5 + 1);
-        int month = (int)(mp < 10 ? mp + 3 : mp - 9);
-        long year = yoe + era * 400 + (month <= 2 ? 1 : 0);
-        return (year, month, day);
-    }
-
-    /// <summary>The days of a month of a year.</summary>
-    internal static int MonthLength(long year, int month) =>
-        month == 2 ? (IsLeapYear(year) ? 29 : 28) : (month == 4 || month == 6 || month == 9 || month == 11) ? 30 : 31;
-
-    /// <summary>t in UTC as yyyy-MM-dd'T'HH:mm:ss.fff'Z': the time cut to milliseconds, the date from CivilFromDays.</summary>
-    private static string Iso(DateTimeOffset t)
-    {
-        const long unixEpochTicks = 621355968000000000L;
-        long milliseconds = FloorDiv(t.UtcTicks - unixEpochTicks, 10000);
-        long seconds = FloorDiv(milliseconds, 1000);
-        long days = FloorDiv(seconds, 86400);
-        int secondOfDay = (int)FloorMod(seconds, 86400);
-        var (year, month, day) = CivilFromDays(days);
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{year:D4}-{month:D2}-{day:D2}T{secondOfDay / 3600:D2}:{secondOfDay % 3600 / 60:D2}:{secondOfDay % 60:D2}.{FloorMod(milliseconds, 1000):D3}Z");
-    }
-
-    /// <summary>The model of a four-decimal text for a finite double given as its sign and mantissa * 2^exponent: the runtime's 15
-    /// significant digits of the exact value, rounded to four decimals half up (Fixed4Rounded). It is the Lean port's text and the
-    /// subject of its laws; the tool prints through Fixed4, which uses the runtime's own "0.0000", and a test holds the two equal.</summary>
-    internal static string Fixed4Core(bool negative, System.Numerics.BigInteger mantissa, int exponent) =>
-        Fixed4Text(negative, Fixed4Rounded(mantissa, exponent));
-
-    /// <summary>x.ToString("0.0000", InvariantCulture). A value that is a whole number of sixteenths below 1e9 has at most four decimals
-    /// and at most 14 digits, so the runtime's 15-digit rounding changes nothing and Fixed4Core prints the same text.</summary>
-    private static string Fixed4(double x)
-    {
-        double sixteenths = x * 16;
-        if (Math.Abs(x) < 1e9 && sixteenths == Math.Floor(sixteenths))
+        if (cs.Length < count) return null;
+        int value = 0;
+        for (int i = 0; i < count; i++)
         {
-            long bits = BitConverter.DoubleToInt64Bits(x);
-            int exponentBits = (int)((bits >> 52) & 0x7FF);
-            long fraction = bits & 0xFFFFFFFFFFFFFL;
-            return exponentBits == 0 ? Fixed4Core(bits < 0, fraction, -1074) : Fixed4Core(bits < 0, fraction + (1L << 52), exponentBits - 1075);
+            if (!char.IsAsciiDigit(cs[i])) return null;
+            value = value * 10 + (cs[i] - '0');
         }
-        return x.ToString("0.0000", CultureInfo.InvariantCulture);
+        return (value, cs[count..]);
+    }
+
+    /// <summary>What follows the character at the head of a timestamp; null when another one, or nothing, is there (lean4 timestampLiteral).</summary>
+    internal static string? TimestampLiteral(char c, string cs) => cs.Length > 0 && cs[0] == c ? cs[1..] : null;
+
+    /// <summary>The fraction of a second at the head, in ticks (digits beyond a tick are cut), and what follows; no point is no fraction, a
+    /// point with no digit is null (lean4 timestampFraction).</summary>
+    internal static (long Fraction, string After)? TimestampFraction(string cs)
+    {
+        if (TimestampLiteral('.', cs) is not { } r) return (0, cs);
+        int count = r.TakeWhile(char.IsAsciiDigit).Count();
+        if (count == 0) return null;
+        long fraction = r[..count].PadRight(7, '0').Take(7).Aggregate(0L, (n, c) => n * 10 + (c - '0'));
+        return (fraction, r[count..]);
+    }
+
+    /// <summary>What ends a timestamp after its time: nothing, Z, or +HH[:mm] / -HH[:mm], as the seconds east of UTC (lean4 timestampOffset).</summary>
+    internal static long? TimestampOffset(string cs)
+    {
+        if (cs.Length == 0 || cs == "Z") return 0;
+        char sign = cs[0];
+        if ((sign != '+' && sign != '-') || TimestampDigits(2, cs[1..]) is not { } hour) return null;
+        (int Value, string After)? minute = TimestampLiteral(':', hour.After) is { } afterColon ? TimestampDigits(2, afterColon) : (0, hour.After);
+        if (minute is not { } m || m.After.Length > 0 || hour.Value >= 24 || m.Value >= 60) return null;
+        return (sign == '-' ? -1 : 1) * (hour.Value * 3600 + m.Value * 60);
+    }
+
+    /// <summary>The time of day at the head, HH:mm[:ss][.digits], as the second of the day, the fraction in ticks and what follows (lean4
+    /// timestampClock).</summary>
+    internal static (long SecondOfDay, long Fraction, string After)? TimestampClock(string cs)
+    {
+        if (TimestampDigits(2, cs) is not { } hour || TimestampLiteral(':', hour.After) is not { } afterColon || TimestampDigits(2, afterColon) is not { } minute) return null;
+        (int Value, string After)? second = TimestampLiteral(':', minute.After) is { } afterSecond ? TimestampDigits(2, afterSecond) : (0, minute.After);
+        if (second is not { } s || TimestampFraction(s.After) is not { } fraction) return null;
+        if (hour.Value >= 24 || minute.Value >= 60 || s.Value >= 60) return null;
+        return (hour.Value * 3600 + minute.Value * 60 + s.Value, fraction.Fraction, fraction.After);
+    }
+
+    /// <summary>A timestamp (ISO 8601, a UTC time unless it carries an offset) as ticks since 1970; null when it is not one. The lean4
+    /// parseTimestamp: no hour 24, and digits of a fraction beyond a tick are cut, not rounded (DateTimeOffset.TryParse does neither).</summary>
+    internal static long? ParseTimestamp(string stamp)
+    {
+        if (TimestampDigits(4, stamp.Trim()) is not { } year || TimestampLiteral('-', year.After) is not { } afterYear) return null;
+        if (TimestampDigits(2, afterYear) is not { } month || TimestampLiteral('-', month.After) is not { } afterMonth) return null;
+        if (TimestampDigits(2, afterMonth) is not { } day) return null;
+        if (year.Value < 1 || month.Value < 1 || month.Value > 12 || day.Value < 1 || day.Value > MonthLength(year.Value, month.Value)) return null;
+        (long SecondOfDay, long Fraction, string After)? time = day.After.Length == 0 ? (0, 0, "")
+            : day.After[0] == 'T' || day.After[0] == ' ' ? TimestampClock(day.After[1..])
+            : null;
+        if (time is not { } t || TimestampOffset(t.After) is not { } offset) return null;
+        return (DaysFromCivil(year.Value, month.Value, day.Value) * 86400 + t.SecondOfDay - offset) * 10000000 + t.Fraction;
     }
 
     private static (Instant? Value, CostError? Error) Time(string stamp, string file, int line)
     {
-        if (!DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind | DateTimeStyles.AssumeUniversal, out var t))
-            return (null, new CostError.NotTimestamp(file, line, stamp));
-        DateTime utc = t.UtcDateTime;
-        if (utc.Day > MonthLength(utc.Year, utc.Month)) return (null, new CostError.NotTimestamp(file, line, stamp));
         const long unixEpochTicks = 621355968000000000L;
-        return (new DateTimeOffset(unixEpochTicks + DaysFromCivil(utc.Year, utc.Month, utc.Day) * TimeSpan.TicksPerDay + utc.TimeOfDay.Ticks, TimeSpan.Zero), null);
+        // A time outside the years DateTimeOffset holds (an offset that leaves year 1 or 9999) is no time here.
+        if (ParseTimestamp(stamp) is not { } t || t < -unixEpochTicks || t > DateTimeOffset.MaxValue.Ticks - unixEpochTicks)
+            return (null, new CostError.NotTimestamp(file, line, stamp));
+        return (new DateTimeOffset(unixEpochTicks + t, TimeSpan.Zero), null);
     }
 
     /// <summary>A row whose tokens are those the store already has keeps the store's cost (ccusage's, after --updatecost, or an
@@ -1212,7 +1337,7 @@ class RunJointCostAST
         return IsSeparator(y[^1]) || IsSeparator(x[y.Length]);
     }
 
-    private static bool IsSeparator(char c) => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar;
+    private static bool IsSeparator(char c) => IsSep(c);
 
     /// <summary>Prices a row nothing else priced. A model in ListPrices is added to a ccusage row (ccusage reports 0 for it)
     /// or set on a pi row that recorded no cost. A model with no price at all is charged the harness's default model
@@ -1263,7 +1388,7 @@ class RunJointCostAST
         if (u.ParentSessionId is { } parent) w.WriteString("parentSessionId", parent);
     };
 
-    private static string NormalizeFolder(string folder) => TrimFolder(Path.GetFullPath(folder));
+    private static string NormalizeFolder(string folder) => TrimFolder(FullPath(Directory.GetCurrentDirectory(), folder));
 
     private static (string? Value, CostError? Error) RequiredText(JsonElement e, string file, int line, params string[] path) =>
         Text(e, path) is { } value ? (value, null) : (null, new CostError.MissingString(file, line, path));
@@ -1307,7 +1432,7 @@ class RunJointCostAST
             {
                 if (Text(b, "modelName") is not { } modelName) return (null, new CostError.BreakdownNoModel(id));
                 if (MemberAt(b, "cost") is not { } cm || JsonDoubleAST.JsonReadDouble(cm) is not { } c) return (null, new CostError.BreakdownNoCost(id));
-                costs[(id, modelName)] = c;
+                SetEntry(costs, (id, modelName), c);
             }
         }
         var priced = new List<Usage>();
@@ -1331,7 +1456,7 @@ class RunJointCostAST
         {
             if (Text(s, "sessionFile") is not { } file) return (null, new CostError.CodexNoFile());
             if (MemberAt(s, "costUSD") is not { } cm || JsonDoubleAST.JsonReadDouble(cm) is not { } c) return (null, new CostError.CodexNoCostUSD(file));
-            costs[file.Length >= 36 ? file[^36..] : file] = c;
+            SetEntry(costs, file.Length >= 36 ? file[^36..] : file, c);
         }
         var result = new List<Usage>();
         foreach (var session in rows.GroupBy(r => r.SessionId))
@@ -1382,7 +1507,7 @@ class RunJointCostAST
         if (cacheWriteError != null) return (null, cacheWriteError);
         var (thinkingTokens, thinkingError) = Number(record, file, line, "message", "usage", "output_tokens_details", "thinking_tokens");
         if (thinkingError != null) return (null, thinkingError);
-        scan.Messages[key] = (model!, inputTokens!.Value, outputTokens!.Value, cacheReadTokens ?? 0, cacheWriteTokens ?? 0, thinkingTokens);
+        SetEntry(scan.Messages, key, (model!, inputTokens!.Value, outputTokens!.Value, cacheReadTokens ?? 0, cacheWriteTokens ?? 0, thinkingTokens));
         return (scan, null);
     }
 
@@ -1688,11 +1813,15 @@ class RunJointCostAST
         var launched = MatchLaunches(rows, launches);
         var own = rows.Select(r => (r.Usage.Harness, r.Usage.SessionId)).Distinct()
             .ToDictionary(k => k, k => launched.TryGetValue(k, out LaunchEntry? l) ? l.Group : DefaultGroup);
-        var parentOf = new Dictionary<(string, string), string>();
-        foreach (Row r in rows)
-            if (r.Usage.ParentSessionId is { } p && !parentOf.ContainsKey((r.Usage.Harness, r.Usage.SessionId))) parentOf[(r.Usage.Harness, r.Usage.SessionId)] = p;
-        return own.ToDictionary(kv => kv.Key,
-            kv => parentOf.TryGetValue(kv.Key, out string? p) && p != kv.Key.Item2 && own.TryGetValue((kv.Key.Item1, p), out string? g) ? g : kv.Value);
+        return own.ToDictionary(kv => kv.Key, kv => ParentGroup(rows, own, kv));
+    }
+
+    /// <summary>A session's group once its parent is looked at: a session that names a parent session (the first row of it that does; same harness)
+    /// that is among the sessions takes the parent's own group (one step, not a chain); else its own group.</summary>
+    internal static string ParentGroup(List<Row> rows, Dictionary<(string, string), string> own, KeyValuePair<(string, string), string> kg)
+    {
+        var parent = rows.FirstOrDefault(r => r.Usage.Harness == kg.Key.Item1 && r.Usage.SessionId == kg.Key.Item2 && r.Usage.ParentSessionId != null)?.Usage.ParentSessionId;
+        return parent != null && parent != kg.Key.Item2 && own.TryGetValue((kg.Key.Item1, parent), out string? g) ? g : kg.Value;
     }
 
     /// <summary>The note a report ends with when transcript records were skipped; nothing when none were.</summary>
@@ -1978,6 +2107,7 @@ class RunJointCostAST
         var parts = new List<Usage>();
         foreach (Window w in windows)
             parts.AddRange(DiffRows(w.Until is { } until ? rowsBefore(until) : full, rowsBefore(w.From)));
+        if (full.Count == 0) return new List<Usage>();
         Usage whole = full[0];
         var counted = SumRows(parts).Where(r => r.Model != NoModel && (r.Tokens != 0 || r.Cost != 0))
             .Select(r => price(r with { First = whole.First, Last = whole.Last })).ToList();
@@ -1995,19 +2125,49 @@ class RunJointCostAST
         return cwd => UnderFolder(NormalizeFolder(cwd), wanted);
     }
 
+    /// <summary>The pid a lock file's text names: digits only and no more than Int32 holds; null otherwise.</summary>
+    internal static int? LockPid(string held) => int.TryParse(held, NumberStyles.None, CultureInfo.InvariantCulture, out int pid) ? pid : null;
+
     /// <summary>One attempt per unit of fuel to take the lock file.</summary>
-    internal static (bool Acquired, int OwnerPid) AcquireLockWith(string path, int pid, int fuel)
+    internal static (bool Acquired, int OwnerPid) AcquireLockWith(string path, int pid, int fuel) =>
+        Enumerable.Range(0, Math.Max(fuel, 0)).Select(_ => LockAttempt(path, pid)).FirstOrDefault(attempt => attempt != null) ?? throw new IOException(StaleText(path));
+
+    /// <summary>The end of an attempt that created the lock file: this pid holds it.</summary>
+    internal static (bool Acquired, int OwnerPid)? LockTaken(int pid, bool created) => created ? (true, pid) : null;
+
+    /// <summary>The pid a lock file's text names, or why it names none.</summary>
+    internal static (int? Pid, string? Error) LockOwner(string path, string held) =>
+        LockPid(held) is { } pid ? (pid, null) : (null, $"{path}: the lock does not hold a pid (\"{held}\")");
+
+    /// <summary>The end of an attempt that found a live owner: the lock stays with it.</summary>
+    internal static (bool Acquired, int OwnerPid)? LockAlive(int owner, bool alive) => alive ? (false, owner) : null;
+
+    /// <summary>Why the attempts ended with no lock: every stale lock they removed was taken again.</summary>
+    internal static string StaleText(string path) => $"{path}: the stale lock could not be replaced";
+
+    /// <summary>Tries to create the lock file: it ends the attempt when it is created.</summary>
+    static (bool Acquired, int OwnerPid)? TakeStage(string path, int pid) => LockTaken(pid, TryCreateLock(path, pid));
+
+    /// <summary>Reads the pid the lock file names: a live owner ends the attempt.</summary>
+    static (bool Acquired, int OwnerPid)? OwnerStage(string path)
     {
-        for (; fuel > 0; fuel--)
-        {
-            if (TryCreateLock(path, pid)) return (true, pid);
-            string text = ReadLockText(path);
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int owner))
-                throw new InvalidDataException($"{path}: the lock does not hold a pid (\"{text}\")");
-            if (PidAlive(owner)) return (false, owner);
-            RemoveFile(path);
-        }
-        throw new IOException($"{path}: the stale lock could not be replaced");
+        var (owner, error) = LockOwner(path, ReadLockText(path));
+        if (owner is not { } pid) throw new InvalidDataException(error);
+        return LockAlive(pid, PidAlive(pid));
+    }
+
+    /// <summary>Removes the stale lock file; the attempt goes on.</summary>
+    static (bool Acquired, int OwnerPid)? StaleStage(string path)
+    {
+        RemoveFile(path);
+        return null;
+    }
+
+    /// <summary>One attempt to take the lock file: the first stage that ends it decides.</summary>
+    static (bool Acquired, int OwnerPid)? LockAttempt(string path, int pid)
+    {
+        var stages = new List<Func<(bool Acquired, int OwnerPid)?>> { () => TakeStage(path, pid), () => OwnerStage(path), () => StaleStage(path) };
+        return stages.Select(stage => stage()).FirstOrDefault(result => result != null);
     }
 
     /// <summary>Takes the lock file (the pid inside). A lock whose pid is not alive is stale and replaced; a live one is
@@ -2018,41 +2178,45 @@ class RunJointCostAST
         return AcquireLockWith(path, pid, 2);
     }
 
+    /// <summary>The transcript files of one source folder's attached sessions whose window of the folder is open (AttachedFiles).</summary>
+    internal static List<string> AttachedFrom(string home, string folder, string harness, List<(string Id, DateTimeOffset First)> sessions, List<LaunchEntry> launches, string source)
+    {
+        var theirs = ReadLaunches(Combine(Combine(source, StoreFolder), LaunchesFile));
+        var opened = OpenAttached(sessions, AttachPool(launches.Concat(theirs), source), harness, folder);
+        var files = SourceFiles(harness, home, source, InFolder(source));
+        return files.Where(f => opened.Exists(id => f.EndsWith(id + ".jsonl", StringComparison.Ordinal))).ToList();
+    }
+
     /// <summary>The transcript files of the harness sessions attached to the folder whose window is still open (the harness works for the folder
     /// now, though its transcript is filed under another folder): the watcher counts their writes as the folder's own activity.</summary>
     internal static List<string> AttachedFiles(string home, string folder, string harness, List<Row> rows)
     {
-        var launches = ReadLaunches(Path.Combine(folder, StoreFolder, LaunchesFile));
+        var launches = ReadLaunches(Combine(Combine(folder, StoreFolder), LaunchesFile));
         var sessions = rows.Where(r => r.Usage.Harness == harness).GroupBy(r => r.Usage.SessionId).Select(g => (g.Key, g.Min(r => r.Usage.First))).ToList();
-        var files = new List<string>();
-        foreach (string source in AttachSources(launches, folder))
-        {
-            var pool = AttachPool(launches.Concat(ReadLaunches(Path.Combine(source, StoreFolder, LaunchesFile))), source);
-            var open = OpenAttached(sessions, pool, harness, folder);
-            files.AddRange(SourceFiles(harness, home, source, InFolder(source)).Where(f => open.Exists(id => f.EndsWith(id + ".jsonl", StringComparison.Ordinal))));
-        }
-        return files;
+        return AttachSources(launches, folder).SelectMany(source => AttachedFrom(home, folder, harness, sessions, launches, source)).ToList();
+    }
+
+    /// <summary>The transcripts among the files that belong to one of the sessions: the file name ends in the session id.</summary>
+    internal static List<string> RolloutsOf(List<string> ids, List<string> files) =>
+        files.Where(f => ids.Exists(id => Path.GetFileName(f).EndsWith(id + ".jsonl", StringComparison.Ordinal))).ToList();
+
+    /// <summary>The newest of the times; null for none.</summary>
+    internal static DateTimeOffset? NewestInstant(List<DateTimeOffset> times)
+    {
+        DateTimeOffset? newest = null;
+        foreach (DateTimeOffset t in times)
+            if (newest == null || t > newest) newest = t;
+        return newest;
     }
 
     /// <summary>The newest write time of the transcripts of the rows' sessions (and of the folder's Claude and pi files).</summary>
     internal static DateTimeOffset? LatestChange(string home, string folder, string harness, List<Row> rows)
     {
-        var ids = rows.Where(r => r.Usage.Harness == harness).Select(r => r.Usage.SessionId).ToHashSet();
-        IEnumerable<string> files = harness switch
-        {
-            "claude" => Jsonl(ClaudeDir(Path.Combine(home, ".claude", "projects"), folder)),
-            "pi" => Jsonl(PiDir(Path.Combine(home, ".pi", "agent", "sessions"), folder)),
-            _ => DirExists(Path.Combine(home, ".codex", "sessions"))
-                ? RolloutFiles(Path.Combine(home, ".codex", "sessions")).Where(f => ids.Any(id => f.EndsWith(id + ".jsonl", StringComparison.Ordinal)))
-                : Array.Empty<string>()
-        };
-        DateTimeOffset? newest = null;
-        foreach (string f in files.Concat(AttachedFiles(home, folder, harness, rows)))
-        {
-            DateTimeOffset t = LastWrite(f);
-            if (newest == null || t > newest) newest = t;
-        }
-        return newest;
+        var ids = rows.Where(r => r.Usage.Harness == harness).Select(r => r.Usage.SessionId).Distinct().ToList();
+        var plain = TranscriptDirs(harness, home, folder).SelectMany(Jsonl).ToList();
+        var rollouts = RolloutRoots(harness, home).Where(DirExists).SelectMany(root => RolloutsOf(ids, RolloutFiles(root).ToList())).ToList();
+        var attached = AttachedFiles(home, folder, harness, rows);
+        return NewestInstant(plain.Concat(rollouts).Concat(attached).Select(LastWrite).ToList());
     }
 
     /// <summary>Sleeps a quarter of a second at a time, as many times as the fuel, and not once more after a cancellation.</summary>
@@ -2065,49 +2229,107 @@ class RunJointCostAST
         }
     }
 
-    /// <summary>The watcher: one per folder and harness (lock file), snapshots every interval, ends (exit 0) once nothing
-    /// changed for the idle time and a snapshot was taken after the last change, or on cancellation after a final snapshot.
-    /// A failing snapshot is logged with its cause and ends the watcher with exit 1.</summary>
-    internal static int Watch(string folder, string harness, TimeSpan interval, TimeSpan idle, Func<List<Row>> snapshot,
-        Func<List<Row>, DateTimeOffset?> latestChange, CancellationToken cancel)
+    /// <summary>The log text of one snapshot of a watched harness: its sessions and total cost, marked when it is the final one.</summary>
+    internal static string SnapshotText(string harness, bool cancelled, List<Row> rows) =>
+        $"snapshot {harness}{(cancelled ? " final" : "")} sessions={rows.Select(r => r.Usage.SessionId).Distinct().Count()} totalCostUsd={Fixed4(rows.Sum(r => r.Usage.Cost))}";
+
+    /// <summary>Whether the watcher is idle: the last change (the start of the watch when there is none later) is not after the snapshot and
+    /// the idle time has passed since it.</summary>
+    internal static bool IdleOver(DateTimeOffset started, DateTimeOffset? latest, DateTimeOffset snapshotAt, DateTimeOffset now, TimeSpan idle)
     {
-        string dir = Path.Combine(folder, StoreFolder);
-        string lockPath = Path.Combine(dir, $"watch-{harness}.lock");
-        string log = Path.Combine(dir, "watch.log");
-        int pid = ProcessId();
-        var (acquired, owner) = AcquireLock(lockPath, pid);
-        if (!acquired)
-        {
-            WriteOut($"already watching, pid {owner}");
-            return 0;
-        }
-        DateTimeOffset started = DateTimeOffset.UtcNow;
+        DateTimeOffset change = latest is { } t && t > started ? t : started;
+        return change <= snapshotAt && now - change >= idle;
+    }
+
+    /// <summary>The lock file and the log of a watch: under the store folder, one lock per harness.</summary>
+    internal static (string Lock, string Log) WatchPaths(string folder, string harness) =>
+        (Combine(Combine(folder, StoreFolder), $"watch-{harness}.lock"), Combine(Combine(folder, StoreFolder), "watch.log"));
+
+    /// <summary>What a watch that did not get the lock says: another watcher holds it.</summary>
+    internal static string? AlreadyWatching(bool acquired, int owner) => acquired ? null : $"already watching, pid {owner}";
+
+    /// <summary>The end of a round of a cancelled watch: the exit code 0 after its final snapshot.</summary>
+    internal static int? CancelExit(bool cancelled) => cancelled ? 0 : null;
+
+    /// <summary>The log line of a watch that ended idle, none while it is not idle.</summary>
+    internal static string? IdleEnd(string harness, bool idle) => idle ? $"watch {harness} ended: idle" : null;
+
+    /// <summary>How many quarter seconds a watch sleeps between its snapshots.</summary>
+    internal static int SleepFuel(TimeSpan interval) => (int)((interval.Ticks / 10000 + 249) / 250);
+
+    /// <summary>Whether the loop goes on: while no round ended the watch.</summary>
+    internal static bool LoopStep(int? round) => round == null;
+
+    /// <summary>What a watch runs on: its log, its harness, its intervals, when it started and the three effects it calls (the snapshot, the newest
+    /// change and the cancellation).</summary>
+    private sealed record WatchRun(string Log, string Harness, TimeSpan Interval, TimeSpan Idle, DateTimeOffset Started, Func<List<Row>> Snapshot,
+        Func<List<Row>, DateTimeOffset?> LatestChange, Func<bool> IsCancelled);
+
+    /// <summary>Appends one line to the watch log.</summary>
+    private static void WatchAppend(WatchRun w, string text) => AppendLog(w.Log, LogLine(DateTimeOffset.UtcNow, text));
+
+    /// <summary>Takes one snapshot of the harness's rows and logs it.</summary>
+    private static (bool Cancelled, DateTimeOffset SnapshotAt, List<Row> Rows) SnapshotStage(WatchRun w)
+    {
+        bool cancelled = w.IsCancelled();
+        DateTimeOffset snapshotAt = DateTimeOffset.UtcNow;
+        var rows = w.Snapshot().Where(r => r.Usage.Harness == w.Harness).ToList();
+        WatchAppend(w, SnapshotText(w.Harness, cancelled, rows));
+        return (cancelled, snapshotAt, rows);
+    }
+
+    /// <summary>Ends the watch when nothing changed since the snapshot for the idle time.</summary>
+    private static int? IdleStage(WatchRun w, DateTimeOffset snapshotAt, List<Row> rows)
+    {
+        bool idle = IdleOver(w.Started, w.LatestChange(rows), snapshotAt, DateTimeOffset.UtcNow, w.Idle);
+        string? ending = IdleEnd(w.Harness, idle);
+        if (ending != null) WatchAppend(w, ending);
+        return ending == null ? null : 0;
+    }
+
+    /// <summary>Sleeps until the next snapshot; the watch goes on.</summary>
+    private static int? WaitStage(WatchRun w)
+    {
+        WaitFor(w.IsCancelled, SleepFuel(w.Interval));
+        return null;
+    }
+
+    /// <summary>One round of the watch: a snapshot, then the first of the cancellation, the idle end and the sleep that decides.</summary>
+    private static int? WatchRound(WatchRun w)
+    {
+        var (cancelled, snapshotAt, rows) = SnapshotStage(w);
+        var stages = new List<Func<int?>> { () => CancelExit(cancelled), () => IdleStage(w, snapshotAt, rows), () => WaitStage(w) };
+        return stages.Select(stage => stage()).FirstOrDefault(round => round != null);
+    }
+
+    /// <summary>Rounds until one ends the watch; its exit code.</summary>
+    private static int WatchLoop(WatchRun w)
+    {
+        int? ended;
+        do ended = WatchRound(w);
+        while (LoopStep(ended));
+        return ended ?? 0;
+    }
+
+    /// <summary>A failing snapshot is logged with its cause and ends the watcher with exit 1.</summary>
+    private static int WatchFailed(WatchRun w, Exception e)
+    {
+        WatchAppend(w, $"ERROR {w.Harness}: {e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}");
+        WriteErr("ArshuCostAST: " + e.Message);
+        return 1;
+    }
+
+    /// <summary>The watch that holds the lock: logs its start, loops, and gives the lock back however it ends.</summary>
+    private static int Watching(WatchRun w, string lockPath, int pid)
+    {
         try
         {
-            AppendLog(log, LogLine(DateTimeOffset.UtcNow, $"watch {harness} started pid={pid} interval={interval} idle={idle}"));
-            while (true)
-            {
-                bool cancelled = cancel.IsCancellationRequested;
-                DateTimeOffset snapshotAt = DateTimeOffset.UtcNow;
-                var rows = snapshot().Where(r => r.Usage.Harness == harness).ToList();
-                AppendLog(log, LogLine(DateTimeOffset.UtcNow, $"snapshot {harness}{(cancelled ? " final" : "")} sessions={rows.Select(r => r.Usage.SessionId).Distinct().Count()} totalCostUsd={Fixed4(rows.Sum(r => r.Usage.Cost))}"));
-                if (cancelled) break;
-                DateTimeOffset change = latestChange(rows) ?? started;
-                if (change < started) change = started;
-                if (change <= snapshotAt && DateTimeOffset.UtcNow - change >= idle)
-                {
-                    AppendLog(log, LogLine(DateTimeOffset.UtcNow, $"watch {harness} ended: idle"));
-                    break;
-                }
-                WaitFor(() => cancel.IsCancellationRequested, (int)((interval.Ticks / 10000 + 249) / 250));
-            }
-            return 0;
+            WatchAppend(w, $"watch {w.Harness} started pid={pid} interval={w.Interval} idle={w.Idle}");
+            return WatchLoop(w);
         }
         catch (Exception e)
         {
-            AppendLog(log, LogLine(DateTimeOffset.UtcNow, $"ERROR {harness}: {e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}"));
-            WriteErr("runJointCostAST: " + e.Message);
-            return 1;
+            return WatchFailed(w, e);
         }
         finally
         {
@@ -2115,26 +2337,50 @@ class RunJointCostAST
         }
     }
 
-    /// <summary>bunx where it is installed and runs, otherwise npx, which every machine with Node has.</summary>
-    private static bool BunxAvailable()
+    /// <summary>Says another watcher holds the lock; the exit code is 0.</summary>
+    private static int ReportWatching(string text)
     {
-        if (!OperatingSystem.IsWindows() && !OnPath("bunx")) return false;
-        return BunxProbe();
+        WriteOut(text);
+        return 0;
     }
+
+    /// <summary>Ctrl-C and termination cancel the token (InstallCancel); the loop looks at it wherever it waits (lean4 cancelSeen, which folds the native flag into the token).</summary>
+    internal static bool CancelSeen(CancellationToken cancel) => cancel.IsCancellationRequested;
+
+    /// <summary>Starts the watch that holds the lock.</summary>
+    private static int WatchSession(string lockPath, string log, string harness, TimeSpan interval, TimeSpan idle, Func<List<Row>> snapshot,
+        Func<List<Row>, DateTimeOffset?> latestChange, CancellationToken cancel, int pid) =>
+        Watching(new WatchRun(log, harness, interval, idle, DateTimeOffset.UtcNow, snapshot, latestChange, () => CancelSeen(cancel)), lockPath, pid);
+
+    /// <summary>The watcher: one per folder and harness (lock file), snapshots every interval, ends (exit 0) once nothing
+    /// changed for the idle time and a snapshot was taken after the last change, or on cancellation after a final snapshot.
+    /// A failing snapshot is logged with its cause and ends the watcher with exit 1.</summary>
+    internal static int Watch(string folder, string harness, TimeSpan interval, TimeSpan idle, Func<List<Row>> snapshot,
+        Func<List<Row>, DateTimeOffset?> latestChange, CancellationToken cancel)
+    {
+        var (lockPath, log) = WatchPaths(folder, harness);
+        int pid = ProcessId();
+        var (acquired, owner) = AcquireLock(lockPath, pid);
+        return AlreadyWatching(acquired, owner) is { } text ? ReportWatching(text) : WatchSession(lockPath, log, harness, interval, idle, snapshot, latestChange, cancel, pid);
+    }
+
+    /// <summary>The programs that must be on the PATH before bunx is probed: none on Windows, where the shell finds it.</summary>
+    internal static List<string> BunxLookups(bool windows) => windows ? new List<string>() : new List<string> { "bunx" };
+
+    /// <summary>bunx where it is installed and runs, otherwise npx, which every machine with Node has.</summary>
+    private static bool BunxAvailable() => BunxLookups(OperatingSystem.IsWindows()).All(OnPath) && BunxProbe();
+
+    /// <summary>How a command is started: through cmd.exe on Windows (a script such as npx.cmd is no program of its own), directly elsewhere.</summary>
+    internal static (string Command, string[] Args) ShellCommand(bool windows, string command, IEnumerable<string> args) =>
+        windows ? ("cmd.exe", new[] { "/c", command }.Concat(args).ToArray()) : (command, args.ToArray());
 
     /// <summary>Whether `bunx --version` runs and succeeds.</summary>
     internal static bool BunxProbe()
     {
-        var probe = new ProcessStartInfo
-        {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "bunx",
-            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
-        };
-        if (OperatingSystem.IsWindows()) { probe.ArgumentList.Add("/c"); probe.ArgumentList.Add("bunx"); }
-        probe.ArgumentList.Add("--version");
         try
         {
-            using var p = Process.Start(probe)!;
+            var (file, args) = ShellCommand(OperatingSystem.IsWindows(), "bunx", new[] { "--version" });
+            using var p = Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!;
             p.StandardOutput.ReadToEnd();
             p.StandardError.ReadToEnd();
             p.WaitForExit();
@@ -2146,20 +2392,17 @@ class RunJointCostAST
         }
     }
 
-    private static (string Command, string[] Prefix) Runner() =>
-        BunxAvailable() ? ("bunx", Array.Empty<string>()) : ("npx", new[] { "-y" });
+    /// <summary>The runner of ccusage and the arguments it takes before the package.</summary>
+    internal static (string Command, string[] Prefix) RunnerOf(bool bunx) =>
+        bunx ? ("bunx", Array.Empty<string>()) : ("npx", new[] { "-y" });
+
+    private static (string Command, string[] Prefix) Runner() => RunnerOf(BunxAvailable());
 
     private static string Ccusage(string tool)
     {
-        var (command, prefix) = Runner();
-        var start = new ProcessStartInfo
-        {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : command,
-            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
-        };
-        if (OperatingSystem.IsWindows()) { start.ArgumentList.Add("/c"); start.ArgumentList.Add(command); }
-        foreach (string a in prefix) start.ArgumentList.Add(a);
-        foreach (string a in CcusageArgs(tool)) start.ArgumentList.Add(a);
+        var (command, runnerArgs) = Runner();
+        var (file, args) = ShellCommand(OperatingSystem.IsWindows(), command, runnerArgs.Concat(CcusageArgs(tool)));
+        var start = new ProcessStartInfo(file, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         var (json, error) = CcusageJson(tool, RunProcess(start, $"ccusage {tool} session"));
         Raise(error);
         return json!;
@@ -2184,12 +2427,50 @@ class RunJointCostAST
         return result;
     }
 
+    /// <summary>The folders whose rollout transcripts a harness files: codex's sessions folder; none for the others.</summary>
+    internal static List<string> RolloutRoots(string harness, string home) =>
+        harness == "codex" ? new List<string> { Combine(Combine(home, ".codex"), "sessions") } : new List<string>();
+
+    /// <summary>The folders whose transcripts are listed for a harness and the folder it works in: Claude's and pi's folder for it; none for
+    /// codex, which files by date (RolloutRoots).</summary>
+    internal static List<string> TranscriptDirs(string harness, string home, string folder) =>
+        harness == "codex" ? new List<string>()
+        : new List<string> { harness == "claude" ? ClaudeDir(Combine(Combine(home, ".claude"), "projects"), folder) : PiDir(Combine(Combine(Combine(home, ".pi"), "agent"), "sessions"), folder) };
+
     internal static List<Usage> ReadClaude(string projectsRoot, string folder, DateTimeOffset now)
     {
         string dir = ClaudeDir(projectsRoot, folder);
         if (!DirExists(dir)) return new List<Usage>();
         Func<string, bool> inFolder = InFolder(folder);
         return ReadSessions(Jsonl(dir).OrderBy(f => f, StringComparer.Ordinal), (file, lines) => ClaudeSession(file, lines, folder, inFolder, now));
+    }
+
+    /// <summary>The file itself when it is a rollout of the folder, decided from its first lines alone; nothing for a directory or a rollout
+    /// of another folder.</summary>
+    internal static List<string> RolloutsInside(Func<string, bool> inside, string file)
+    {
+        if (DirExists(file)) return new List<string>();
+        var (member, error) = CodexInFolder(file, ReadHeadLines(file), inside);
+        Raise(error);
+        return member == true ? new List<string> { file } : new List<string>();
+    }
+
+    /// <summary>The rows and the skipped records of several reads, each in the order of the reads.</summary>
+    internal static (List<Usage> Rows, List<string> Skipped) JoinShares(IEnumerable<(List<Usage> Rows, List<string> Skipped)> shares)
+    {
+        var all = shares.ToList();
+        return (all.SelectMany(s => s.Rows).ToList(), all.SelectMany(s => s.Skipped).ToList());
+    }
+
+    /// <summary>The rows and skipped records of one rollout file: none for one that is not the folder's (RolloutsInside).</summary>
+    internal static (List<Usage> Rows, List<string> Skipped) ReadRollout(string folder, Func<string, bool> inside, DateTimeOffset now, string file)
+    {
+        return JoinShares(RolloutsInside(inside, file).Select(wanted =>
+        {
+            var (session, error) = CodexSession(wanted, ReadLines(wanted), folder, inside, now);
+            Raise(error);
+            return session!.Value;
+        }));
     }
 
     internal static (List<Usage> Rows, List<string> Skipped) ReadCodex(string sessionsRoot, string folder, DateTimeOffset now)
@@ -2200,13 +2481,9 @@ class RunJointCostAST
         Func<string, bool> inFolder = InFolder(folder);
         foreach (string file in RolloutFiles(sessionsRoot).OrderBy(f => f, StringComparer.Ordinal))
         {
-            var (inside, insideError) = CodexInFolder(file, ReadHeadLines(file), inFolder);
-            Raise(insideError);
-            if (inside != true) continue;
-            var (session, sessionError) = CodexSession(file, ReadLines(file), folder, inFolder, now);
-            Raise(sessionError);
-            result.AddRange(session!.Value.Rows);
-            skipped.AddRange(session.Value.Skipped);
+            var (rows, skips) = ReadRollout(folder, inFolder, now, file);
+            result.AddRange(rows);
+            skipped.AddRange(skips);
         }
         return (result, skipped);
     }
@@ -2219,33 +2496,42 @@ class RunJointCostAST
         return ReadSessions(Jsonl(dir).OrderBy(f => f, StringComparer.Ordinal), (file, lines) => PiSession(file, lines, folder, inFolder, now));
     }
 
+    /// <summary>The ccusage tool that prices the rows: the harness's, when ccusage is asked for and there is a row to price.</summary>
+    internal static string? PricingTool(List<Usage> rows, bool updateCost, string tool) => updateCost && rows.Count > 0 ? tool : null;
+
     /// <summary>The rows of one harness, priced: from their tokens with the built-in table, or with the pinned ccusage's numbers
     /// (<paramref name="updateCost"/>); none when there are none.</summary>
     internal static List<Usage> PriceLive(List<Usage> rows, bool updateCost, string tool, Func<List<Usage>, string, (List<Usage>? Rows, CostError? Error)> applyCost)
     {
-        if (rows.Count == 0) return new List<Usage>();
-        if (!updateCost) return rows.Select(r => PlainPrice(r)).ToList();
-        var (priced, error) = applyCost(rows, Ccusage(tool));
+        if (PricingTool(rows, updateCost, tool) is not { } name) return rows.Select(r => PlainPrice(r)).ToList();
+        var (priced, error) = applyCost(rows, Ccusage(name));
         Raise(error);
         return priced!;
+    }
+
+    /// <summary>The transcript root of a harness as a list: itself when the harness is asked for, nothing otherwise.</summary>
+    internal static List<string> HarnessRoots(List<string> harnesses, string name, string root) =>
+        harnesses.Contains(name) ? new List<string> { root } : new List<string>();
+
+    /// <summary>Claude's live rows under its projects root, priced.</summary>
+    internal static List<Usage> ClaudeLive(string folder, DateTimeOffset now, bool updateCost, string root) =>
+        PriceLive(ReadClaude(root, folder, now), updateCost, "claude", ApplyClaudeCost);
+
+    /// <summary>codex's live rows under its sessions root, priced, and the records skipped.</summary>
+    internal static (List<Usage> Rows, List<string> Skipped) CodexLive(string folder, DateTimeOffset now, bool updateCost, string root)
+    {
+        var (read, skips) = ReadCodex(root, folder, now);
+        return (PriceLive(read, updateCost, "codex", ApplyCodexCost), skips);
     }
 
     /// <summary>The live rows of the harnesses' transcripts, priced: Claude and codex from their tokens with the built-in table
     /// (<see cref="ListPrices"/>), or with the pinned ccusage's numbers (<paramref name="updateCost"/>); pi's own cost.</summary>
     private static (List<Usage> Rows, List<string> Skipped) ReadLive(string folder, List<string> harnesses, string home, DateTimeOffset now, bool updateCost)
     {
-        var live = new List<Usage>();
-        var skipped = new List<string>();
-        if (harnesses.Contains("claude"))
-            live.AddRange(PriceLive(ReadClaude(Path.Combine(home, ".claude", "projects"), folder, now), updateCost, "claude", ApplyClaudeCost));
-        if (harnesses.Contains("codex"))
-        {
-            var (codex, skips) = ReadCodex(Path.Combine(home, ".codex", "sessions"), folder, now);
-            live.AddRange(PriceLive(codex, updateCost, "codex", ApplyCodexCost));
-            skipped.AddRange(skips);
-        }
-        if (harnesses.Contains("pi")) live.AddRange(ReadPi(Path.Combine(home, ".pi", "agent", "sessions"), folder, now));
-        return (live, skipped);
+        var claude = HarnessRoots(harnesses, "claude", Combine(Combine(home, ".claude"), "projects")).SelectMany(root => ClaudeLive(folder, now, updateCost, root)).ToList();
+        var codex = HarnessRoots(harnesses, "codex", Combine(Combine(home, ".codex"), "sessions")).Select(root => CodexLive(folder, now, updateCost, root)).ToList();
+        var pi = HarnessRoots(harnesses, "pi", Combine(Combine(Combine(home, ".pi"), "agent"), "sessions")).SelectMany(root => ReadPi(root, folder, now)).ToList();
+        return (claude.Concat(codex.SelectMany(c => c.Rows)).Concat(pi).ToList(), codex.SelectMany(c => c.Skipped).ToList());
     }
 
     internal static List<Usage> ReadStore(string path, string folder)
@@ -2264,14 +2550,15 @@ class RunJointCostAST
         return entries!.Select(l => l with { Folder = NormalizeFolder(l.Folder), SourceFolder = l.SourceFolder == null ? null : NormalizeFolder(l.SourceFolder) }).ToList();
     }
 
-    /// <summary>Writes a temp file beside the store, then renames it over it: the store is never half written.</summary>
-    internal static void WriteStore(string path, List<Usage> rows)
+    /// <summary>The temp file a store is written to, beside it: its name carries the random bytes in hex.</summary>
+    internal static string TempName(string path, byte[] random) => path + "." + string.Concat(random.Select(b => b.ToString("x2", CultureInfo.InvariantCulture))) + ".tmp";
+
+    /// <summary>Writes the text to the temp file and renames it over the path; a failure removes the temp file and is thrown.</summary>
+    internal static void ReplaceFile(string path, string temp, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(temp, StoreText(rows), new UTF8Encoding(false));
+            File.WriteAllText(temp, text, new UTF8Encoding(false));
             File.Move(temp, path, overwrite: true);
         }
         catch
@@ -2281,51 +2568,63 @@ class RunJointCostAST
         }
     }
 
+    /// <summary>Writes a temp file beside the store, then renames it over it: the store is never half written.</summary>
+    internal static void WriteStore(string path, List<Usage> rows)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        ReplaceFile(path, TempName(path, Guid.NewGuid().ToByteArray()), StoreText(rows));
+    }
+
     /// <summary>One transcript scan of an attached session: the session's rows and skipped records for the lines it is given, or the refusal
     /// (the rows carry <paramref name="folder"/>, the attach target).</summary>
-    private static ((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error) AttachScan(string harness, string file, string folder, Func<string, bool> inSource, DateTimeOffset now, IEnumerable<string> lines)
+    private static ((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error) AttachScan(string harness, string file, string folder, Func<string, bool> inside, DateTimeOffset now, IEnumerable<string> lines)
     {
-        if (harness == "codex") return CodexSession(file, lines, folder, inSource, now);
-        var (rows, error) = harness == "claude" ? ClaudeSession(file, lines, folder, inSource, now) : PiSession(file, lines, folder, inSource, now);
+        if (harness == "codex") return CodexSession(file, lines, folder, inside, now);
+        var (rows, error) = harness == "claude" ? ClaudeSession(file, lines, folder, inside, now) : PiSession(file, lines, folder, inside, now);
         return (rows == null ? null : (rows, new List<string>()), error);
     }
+
+    /// <summary>A scan of a transcript's earlier records, an empty prefix (it has no timestamps to make a session of) being none.</summary>
+    internal static ((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error) EmptyBefore(((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error) scanned) =>
+        scanned.Error is CostError.NoTimestamps ? ((new List<Usage>(), new List<string>()), null) : scanned;
 
     /// <summary>The rows and skipped records of the transcript's records before a time: none for an empty prefix, which has no timestamps to
     /// make a session of.</summary>
     internal static (List<Usage> Rows, List<string> Skipped) AttachBefore(Func<IEnumerable<string>, ((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error)> scan, IEnumerable<string> lines, DateTimeOffset t)
     {
-        var (result, error) = scan(LinesBefore(lines, t));
-        if (error is CostError.NoTimestamps) return (new List<Usage>(), new List<string>());
+        var (result, error) = EmptyBefore(scan(LinesBefore(lines, t)));
         Raise(error);
         return result!.Value;
     }
 
     /// <summary>The transcript files of <paramref name="harness"/> that belong to the source folder, in file-name order.</summary>
-    private static IEnumerable<string> SourceFiles(string harness, string home, string source, Func<string, bool> inSource)
+    private static List<string> SourceFiles(string harness, string home, string source, Func<string, bool> inside)
     {
-        if (harness == "codex")
-        {
-            string root = Path.Combine(home, ".codex", "sessions");
-            if (!DirExists(root)) return Array.Empty<string>();
-            return RolloutFiles(root).OrderBy(f => f, StringComparer.Ordinal).Where(f =>
-            {
-                var (inside, error) = CodexInFolder(f, ReadHeadLines(f), inSource);
-                Raise(error);
-                return inside == true;
-            }).ToList();
-        }
-        string dir = harness == "claude" ? ClaudeDir(Path.Combine(home, ".claude", "projects"), source) : PiDir(Path.Combine(home, ".pi", "agent", "sessions"), source);
-        return DirExists(dir) ? Jsonl(dir).OrderBy(f => f, StringComparer.Ordinal).ToList() : new List<string>();
+        var rollouts = RolloutRoots(harness, home).Where(DirExists).SelectMany(root => RolloutFiles(root).OrderBy(f => f, StringComparer.Ordinal).SelectMany(f => RolloutsInside(inside, f))).ToList();
+        var plain = TranscriptDirs(harness, home, source).Where(DirExists).SelectMany(dir => Jsonl(dir).OrderBy(f => f, StringComparer.Ordinal)).ToList();
+        return rollouts.Concat(plain).ToList();
     }
 
+    /// <summary>The ccusage that prices a harness's windows: the one given, and none for pi, whose rows keep the cost they recorded.</summary>
+    internal static T? CcusageFor<T>(string harness, T? ccusageOf) where T : class => harness == "pi" ? null : ccusageOf;
+
+    /// <summary>A row's price when no ccusage prices the windows: pi keeps the cost it recorded, the others are priced from their tokens.</summary>
+    internal static Usage UnwindowedPrice(string harness, Usage u) => harness == "pi" ? u : PlainPrice(u);
+
+    /// <summary>The ccusage tool of a priced harness.</summary>
+    internal static string CcusageName(string harness) => harness == "claude" ? "claude" : "codex";
+
+    /// <summary>The rows of a priced harness with ccusage's cost, read from its output.</summary>
+    internal static (List<Usage>? Rows, CostError? Error) ApplyWindowCost(string harness, List<Usage> rows, string json) =>
+        harness == "claude" ? ApplyClaudeCost(rows, json) : ApplyCodexCost(rows, json);
+
     /// <summary>How to price the rows of a session's windows: pi rows keep the cost they recorded; Claude and codex rows are priced from their
-    /// tokens with the built-in table, or, when <paramref name="ccusage"/> is given (--updatecost), at the share of the session's whole-session
+    /// tokens with the built-in table, or, when <paramref name="ccusageOf"/> is given (--updatecost), at the share of the session's whole-session
     /// ccusage price over its list price (ScaledPrice), since ccusage prices a whole session.</summary>
-    private static Func<Usage, Usage> WindowPrice(string harness, List<Usage> full, Func<string, string>? ccusage)
+    private static Func<Usage, Usage> WindowPrice(string harness, List<Usage> full, Func<string, string>? ccusageOf)
     {
-        if (harness == "pi") return u => u;
-        if (ccusage == null) return u => PlainPrice(u);
-        var (priced, error) = harness == "claude" ? ApplyClaudeCost(full, ccusage("claude")) : ApplyCodexCost(full, ccusage("codex"));
+        if (CcusageFor(harness, ccusageOf) is not { } run) return u => UnwindowedPrice(harness, u);
+        var (priced, error) = ApplyWindowCost(harness, full, run(CcusageName(harness)));
         Raise(error);
         return ScaledPrice(full, priced!);
     }
@@ -2333,84 +2632,143 @@ class RunJointCostAST
     /// <summary>The windows of each session of a harness, from the sessions (id and first time) and the Attach entries.</summary>
     private delegate Dictionary<string, List<Window>> WindowsOf(List<(string Id, DateTimeOffset First)> sessions, List<LaunchEntry> pool, string harness);
 
-    /// <summary>One session of the source folder cut to its windows: its rows (priced), and the records its scan skipped inside the windows.</summary>
-    private static (List<Usage> Rows, List<string> Skipped) ReadWindow(string harness, string file, string folder, Func<string, bool> inSource, DateTimeOffset now,
-        List<Usage> full, List<string> fullSkipped, List<Window> own, Func<string, string>? ccusage)
+    /// <summary>A session cut to its windows from its scans before each time of them (<paramref name="table"/>): the rows of the windows,
+    /// priced, and the records skipped after the first window starts.</summary>
+    internal static (List<Usage> Rows, List<string> Skipped) WindowRead(List<Usage> full, List<string> fullSkipped, List<Window> own,
+        List<(DateTimeOffset At, (List<Usage> Rows, List<string> Skipped) Read)> table, Func<Usage, Usage> price)
     {
-        Func<IEnumerable<string>, ((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error)> scan = lines => AttachScan(harness, file, folder, inSource, now, lines);
-        (List<Usage> Rows, List<string> Skipped) Before(DateTimeOffset t) => AttachBefore(scan, ReadLines(file), t);
-        var rows = WindowedRows(full, own, t => Before(t).Rows, WindowPrice(harness, full, ccusage));
-        return (rows, fullSkipped.Skip(Before(own.Min(w => w.From)).Skipped.Count).ToList());
+        (List<Usage> Rows, List<string> Skipped) Before(DateTimeOffset t)
+        {
+            int found = table.FindIndex(e => e.At == t);
+            return found < 0 ? (new List<Usage>(), new List<string>()) : table[found].Read;
+        }
+        DateTimeOffset minFrom = own.Select(w => w.From).DefaultIfEmpty(DateTimeOffset.UnixEpoch).Min();
+        var rows = WindowedRows(full, own, t => Before(t).Rows, price);
+        return (rows, fullSkipped.Skip(Before(minFrom).Skipped.Count).ToList());
+    }
+
+    /// <summary>One session of the source folder cut to its windows: its rows (priced), and the records its scan skipped inside the windows.</summary>
+    private static (List<Usage> Rows, List<string> Skipped) ReadWindow(string harness, string file, string folder, Func<string, bool> inside, DateTimeOffset now,
+        List<Usage> full, List<string> fullSkipped, List<Window> own, Func<string, string>? ccusageOf)
+    {
+        var lines = ReadLines(file).ToList();
+        Func<IEnumerable<string>, ((List<Usage> Rows, List<string> Skipped)? Result, CostError? Error)> scan = part => AttachScan(harness, file, folder, inside, now, part);
+        var table = own.SelectMany(w => w.Until is { } until ? new[] { w.From, until } : new[] { w.From }).Select(t => (t, AttachBefore(scan, lines, t))).ToList();
+        return WindowRead(full, fullSkipped, own, table, WindowPrice(harness, full, ccusageOf));
+    }
+
+    /// <summary>One session of a source folder as its whole transcript tells it: its id, its first time, its file, its rows and skipped records.</summary>
+    internal sealed record ScannedSession(string SessionId, DateTimeOffset First, string File, List<Usage> Rows, List<string> Skipped);
+
+    /// <summary>The session of a transcript's scan; null for a transcript with no rows.</summary>
+    internal static ScannedSession? SessionOfScan(string file, (List<Usage> Rows, List<string> Skipped) scan) =>
+        scan.Rows.Count > 0 ? new ScannedSession(scan.Rows[0].SessionId, scan.Rows.Min(r => r.First), file, scan.Rows, scan.Skipped) : null;
+
+    /// <summary>The sessions that have windows, each with them, in their order.</summary>
+    internal static List<(ScannedSession Session, List<Window> Own)> OwnedSessions(List<ScannedSession> sessions, Dictionary<string, List<Window>> windows) =>
+        sessions.Where(s => windows.ContainsKey(s.SessionId)).Select(s => (s, windows[s.SessionId])).ToList();
+
+    /// <summary>The whole-transcript scan of one file as a session (rows carry <paramref name="folder"/>).</summary>
+    internal static ScannedSession? ScanSession(string harness, string folder, Func<string, bool> inside, DateTimeOffset now, string file)
+    {
+        var (full, error) = AttachScan(harness, file, folder, inside, now, ReadLines(file));
+        Raise(error);
+        return SessionOfScan(file, full!.Value);
     }
 
     /// <summary>The sessions of <paramref name="harness"/> in the source folder cut to the windows <paramref name="windowsOf"/> gives them (rows carry
     /// <paramref name="folder"/>): only the sessions that have windows are read again.</summary>
     private static (List<Usage> Rows, List<string> Skipped) ReadWindowedHarness(string harness, string folder, string source, List<LaunchEntry> pool, string home,
-        DateTimeOffset now, WindowsOf windowsOf, Func<string, string>? ccusage)
+        DateTimeOffset now, WindowsOf windowsOf, Func<string, string>? ccusageOf)
     {
-        Func<string, bool> inSource = InFolder(source);
-        var sessions = new List<(string Id, DateTimeOffset First, string File, List<Usage> Full, List<string> Skipped)>();
-        foreach (string file in SourceFiles(harness, home, source, inSource))
-        {
-            var (full, fullError) = AttachScan(harness, file, folder, inSource, now, ReadLines(file));
-            Raise(fullError);
-            if (full!.Value.Rows.Count > 0) sessions.Add((full.Value.Rows[0].SessionId, full.Value.Rows.Min(r => r.First), file, full.Value.Rows, full.Value.Skipped));
-        }
-        var windows = windowsOf(sessions.Select(s => (s.Id, s.First)).ToList(), pool, harness);
-        var rows = new List<Usage>();
-        var skipped = new List<string>();
-        foreach (var s in sessions.Where(s => windows.ContainsKey(s.Id)))
-        {
-            var (sessionRows, sessionSkipped) = ReadWindow(harness, s.File, folder, inSource, now, s.Full, s.Skipped, windows[s.Id], ccusage);
-            rows.AddRange(sessionRows);
-            skipped.AddRange(sessionSkipped);
-        }
-        return (rows, skipped);
+        Func<string, bool> inside = InFolder(source);
+        var sessions = SourceFiles(harness, home, source, inside).Select(file => ScanSession(harness, folder, inside, now, file)).OfType<ScannedSession>().ToList();
+        var windows = windowsOf(sessions.Select(s => (s.SessionId, s.First)).ToList(), pool, harness);
+        return JoinShares(OwnedSessions(sessions, windows).Select(o => ReadWindow(harness, o.Session.File, folder, inside, now, o.Session.Rows, o.Session.Skipped, o.Own, ccusageOf)));
+    }
+
+    /// <summary>What one source folder's attached sessions give <paramref name="folder"/> (ReadAttached).</summary>
+    internal static (List<Usage> Rows, List<string> Skipped) ReadSourceAttached(string folder, List<string> harnesses, string home, DateTimeOffset now, List<LaunchEntry> launches, Func<string, string>? ccusageOf, string source)
+    {
+        var theirs = ReadLaunches(Combine(Combine(source, StoreFolder), LaunchesFile));
+        var pool = AttachPool(launches.Concat(theirs), source);
+        return JoinShares(harnesses.Where(h => pool.Exists(e => e.Harness == h))
+            .Select(harness => ReadWindowedHarness(harness, folder, source, pool, home, now, (sessions, p, h) => AttachWindows(sessions, p, h, folder), ccusageOf)));
     }
 
     /// <summary>The rows of the harnesses' sessions that run in another folder and were attached to <paramref name="folder"/> (an Attach entry of
     /// its ledger with a SourceFolder): only what each session spent inside the windows its entries open (AttachWindows), as the folder's
-    /// own rows. Claude and codex rows are priced from their tokens with the built-in table, or with --updatecost (<paramref name="ccusage"/> given)
+    /// own rows. Claude and codex rows are priced from their tokens with the built-in table, or with --updatecost (<paramref name="ccusageOf"/> given)
     /// at the ccusage share of their whole session (ScaledPrice). Also the codex records skipped inside the windows.</summary>
-    internal static (List<Usage> Rows, List<string> Skipped) ReadAttached(string folder, List<string> harnesses, string home, DateTimeOffset now, List<LaunchEntry> launches, Func<string, string>? ccusage = null)
+    internal static (List<Usage> Rows, List<string> Skipped) ReadAttached(string folder, List<string> harnesses, string home, DateTimeOffset now, List<LaunchEntry> launches, Func<string, string>? ccusageOf = null)
     {
-        var rows = new List<Usage>();
-        var skipped = new List<string>();
-        foreach (string source in AttachSources(launches, folder))
-        {
-            var pool = AttachPool(launches.Concat(ReadLaunches(Path.Combine(source, StoreFolder, LaunchesFile))), source);
-            foreach (string harness in harnesses.Where(h => pool.Exists(e => e.Harness == h)))
-            {
-                var (harnessRows, harnessSkipped) = ReadWindowedHarness(harness, folder, source, pool, home, now, (sessions, p, h) => AttachWindows(sessions, p, h, folder), ccusage);
-                rows.AddRange(harnessRows);
-                skipped.AddRange(harnessSkipped);
-            }
-        }
-        return (rows, skipped);
+        return JoinShares(AttachSources(launches, folder).Select(source => ReadSourceAttached(folder, harnesses, home, now, launches, ccusageOf, source)));
+    }
+
+    /// <summary>The folder's own attach entries, when one of them moved a session to another folder; none otherwise: nothing was attached away.</summary>
+    internal static List<LaunchEntry> DetachPool(List<LaunchEntry> launches, string folder)
+    {
+        var pool = AttachPool(launches, folder);
+        return pool.Exists(e => !SameFolder(e.Folder, folder)) ? pool : new List<LaunchEntry>();
     }
 
     /// <summary>The rows of the folder's own sessions that were attached away (an Attach entry in the folder's ledger that names it as the source
     /// and another folder as the target): only what the session spent outside the windows of the other folders (OwnWindows), priced as
     /// ReadAttached does. They replace the whole-session rows of those sessions (CollectAndMerge); a folder with no such entry has none.</summary>
-    internal static List<Usage> ReadDetached(string folder, List<string> harnesses, string home, DateTimeOffset now, List<LaunchEntry> launches, Func<string, string>? ccusage = null)
+    internal static List<Usage> ReadDetached(string folder, List<string> harnesses, string home, DateTimeOffset now, List<LaunchEntry> launches, Func<string, string>? ccusageOf = null)
     {
-        var pool = AttachPool(launches, folder);
-        var rows = new List<Usage>();
-        if (!pool.Exists(e => !SameFolder(e.Folder, folder))) return rows;
-        foreach (string harness in harnesses.Where(h => pool.Exists(e => e.Harness == h)))
-            rows.AddRange(ReadWindowedHarness(harness, folder, folder, pool, home, now, (sessions, p, h) => OwnWindows(sessions, p, h, folder), ccusage).Rows);
-        return rows;
+        var pool = DetachPool(launches, folder);
+        return harnesses.Where(h => pool.Exists(e => e.Harness == h))
+            .SelectMany(harness => ReadWindowedHarness(harness, folder, folder, pool, home, now, (sessions, p, h) => OwnWindows(sessions, p, h, folder), ccusageOf).Rows).ToList();
     }
 
     /// <summary>ccusage's output per tool, run once each however often it is asked for.</summary>
     private static Func<string, string> CachedCcusage()
     {
-        var cache = new Dictionary<string, string>();
+        var cache = new StrongBox<List<(string Tool, string Json)>>(new List<(string Tool, string Json)>());
         return tool =>
         {
-            if (!cache.TryGetValue(tool, out string? json)) cache[tool] = json = Ccusage(tool);
+            string? hit = cache.Value!.Where(entry => entry.Tool == tool).Select(entry => entry.Json).FirstOrDefault();
+            if (hit != null) return hit;
+            string json = Ccusage(tool);
+            cache.Value = CacheWith(cache.Value!, tool, json);
             return json;
         };
+    }
+
+    /// <summary>The cache with one more tool's output, after the others.</summary>
+    internal static List<(string Tool, string Json)> CacheWith(List<(string Tool, string Json)> cache, string tool, string json) => cache.Append((tool, json)).ToList();
+
+    /// <summary>Whether ccusage prices this run, as a list: the one given, or null (the real one is then cached); empty when it does not.</summary>
+    internal static List<T?> Pricers<T>(bool updateCost, T? ccusageOf) where T : class => updateCost ? new List<T?> { ccusageOf } : new List<T?>();
+
+    /// <summary>The folder's merged rows: the sessions the attach windows cut (<paramref name="detached"/>, <paramref name="attached"/>) replace
+    /// their live and stored rows.</summary>
+    internal static List<Row> MergeFolder(List<Usage> live, List<Usage> attached, List<Usage> detached, List<Usage> stored, bool updateCost)
+    {
+        var replaced = detached.Concat(attached).ToList();
+        return MergeLive(WithoutSessions(live, replaced).Concat(replaced).ToList(), WithoutSessions(stored, replaced), updateCost);
+    }
+
+    /// <summary>What a run writes to the store: the merged rows when it snapshots and there are any; nothing otherwise.</summary>
+    internal static List<List<Usage>> StoreWrites(bool snapshot, List<Row> merged) =>
+        snapshot && merged.Count > 0 ? new List<List<Usage>> { merged.Select(r => r.Usage).ToList() } : new List<List<Usage>>();
+
+    /// <summary>The shares the attach windows cut: the rows (and skipped records) attached to the folder, and the folder's own rows attached away.</summary>
+    internal static ((List<Usage> Rows, List<string> Skipped) Attached, List<Usage> Detached) ReadShares(string folder, List<string> harnesses, string home, DateTimeOffset now, List<LaunchEntry> launches, bool updateCost, Func<string, string>? ccusageOf)
+    {
+        var priceBy = Pricers(updateCost, ccusageOf).Select(given => given ?? CachedCcusage()).ToList();
+        var attached = ReadAttached(folder, harnesses, home, now, launches, priceBy.FirstOrDefault());
+        return (attached, ReadDetached(folder, harnesses, home, now, launches, priceBy.FirstOrDefault()));
+    }
+
+    /// <summary>Merges the rows into the folder's usage.jsonl (MergeFolder) and, when the run snapshots, writes it back.</summary>
+    internal static List<Row> MergeStore(string folder, List<Usage> live, List<Usage> attached, List<Usage> detached, bool snapshot, bool updateCost)
+    {
+        string usage = Combine(Combine(folder, StoreFolder), UsageFile);
+        List<Row> merged = MergeFolder(live, attached, detached, ReadStore(usage, folder), updateCost);
+        foreach (var rows in StoreWrites(snapshot, merged)) WriteStore(usage, rows);
+        return merged;
     }
 
     /// <summary>Reads the live transcripts of the harnesses, merges them into the folder's usage.jsonl and (unless read-only)
@@ -2422,23 +2780,16 @@ class RunJointCostAST
     internal static (List<Row> Rows, List<string> Skipped) CollectAndMerge(string folder, List<string> harnesses, string home, bool snapshot, DateTimeOffset now, bool updateCost = false, Func<string, string>? ccusageOf = null)
     {
         var (live, skipped) = ReadLive(folder, harnesses, home, now, updateCost);
-        var launches = ReadLaunches(Path.Combine(folder, StoreFolder, LaunchesFile));
-        Func<string, string>? ccusage = updateCost ? ccusageOf ?? CachedCcusage() : null;
-        var (attached, attachedSkipped) = ReadAttached(folder, harnesses, home, now, launches, ccusage);
-        var detached = ReadDetached(folder, harnesses, home, now, launches, ccusage);
-        var replaced = detached.Concat(attached).ToList();
-        string usage = Path.Combine(folder, StoreFolder, UsageFile);
-        var counted = WithoutSessions(live, replaced).Concat(replaced).ToList();
-        List<Row> merged = MergeLive(counted, WithoutSessions(ReadStore(usage, folder), replaced), updateCost);
-        skipped.AddRange(attachedSkipped);
-        if (snapshot && merged.Count > 0) WriteStore(usage, merged.Select(r => r.Usage).ToList());
-        return (merged, skipped);
+        var launches = ReadLaunches(Combine(Combine(folder, StoreFolder), LaunchesFile));
+        var ((attached, attachedSkipped), detached) = ReadShares(folder, harnesses, home, now, launches, updateCost, ccusageOf);
+        List<Row> merged = MergeStore(folder, live, attached, detached, snapshot, updateCost);
+        return (merged, skipped.Concat(attachedSkipped).ToList());
     }
 
     /// <summary>The skipped records on stderr, one line each (file:line and why).</summary>
     private static void ReportSkipped(List<string> skipped)
     {
-        foreach (string s in skipped) Console.Error.WriteLine("runJointCostAST: skipped " + s);
+        foreach (string s in skipped) Console.Error.WriteLine("ArshuCostAST: skipped " + s);
     }
 
     /// <summary>What a run does once its command line is read: watch one harness, or print the report of the folder's usage.</summary>
@@ -2457,8 +2808,52 @@ class RunJointCostAST
         : a.Watch && a.Harnesses.Count == 1 ? (new WatchCommand(a.Harnesses[0], new TimeSpan(Ticks(a.IntervalMinutes)), new TimeSpan(Ticks(a.IdleMinutes))), null)
         : (new ReportCommand(a), null);
 
+    /// <summary>Why --strict refuses a report: the number of transcript records it would skip and the first; null without --strict or with none
+    /// skipped.</summary>
+    internal static string? StrictRefusal(bool strict, List<string> skipped) =>
+        strict && skipped.Count > 0 ? $"--strict: {skipped.Count} transcript records would be skipped, the first is {skipped[0]}" : null;
+
     /// <summary>The exit status of a report: 0 when every record was counted, 2 when records were skipped (the report is complete for the rest).</summary>
     internal static int SkipExit(int skipped) => skipped == 0 ? 0 : 2;
+
+    /// <summary>The watch a command asks for: its harness and its two intervals; none for a report.</summary>
+    internal static (string Harness, TimeSpan Interval, TimeSpan Idle)? WatchTarget(Command command) =>
+        command is WatchCommand w ? (w.Harness, w.Interval, w.Idle) : null;
+
+    /// <summary>The rows of one run of a report: those of the harnesses asked for, and the records skipped.</summary>
+    private static (List<Row> Rows, List<string> Skipped) ReportRows(CostArgs a, string folder, string home)
+    {
+        var (collected, skipped) = CollectAndMerge(folder, a.Harnesses, home, a.Snapshot, DateTimeOffset.UtcNow, a.UpdateCost);
+        return (collected.Where(r => a.Harnesses.Contains(r.Usage.Harness)).ToList(), skipped);
+    }
+
+    /// <summary>The report: its text on the output, and the exit status (--strict refuses when records were skipped).</summary>
+    private static int RunReport(TextWriter output, CostArgs a, string folder, string home)
+    {
+        var (merged, skipped) = ReportRows(a, folder, home);
+        var launches = ReadLaunches(Combine(Combine(folder, StoreFolder), LaunchesFile));
+        ReportSkipped(skipped);
+        if (StrictRefusal(a.Strict, skipped) is { } why) throw new InvalidDataException(why);
+        output.Write(RenderReport(a.Groups, a.Json, merged, launches, skipped.Count));
+        return SkipExit(skipped.Count);
+    }
+
+    /// <summary>The rows a watch snapshots: every harness of the folder, the skipped records reported.</summary>
+    private static List<Row> WatchSnapshot(CostArgs a, string folder, string home)
+    {
+        var (rows, skipped) = CollectAndMerge(folder, a.Harnesses, home, true, DateTimeOffset.UtcNow);
+        ReportSkipped(skipped);
+        return rows;
+    }
+
+    /// <summary>The watcher of one harness until it ends.</summary>
+    private static int RunWatch(CostArgs a, string folder, string home, (string Harness, TimeSpan Interval, TimeSpan Idle) target)
+    {
+        using var cancel = new CancellationTokenSource();
+        InstallCancel(cancel);
+        try { return Watch(folder, target.Harness, target.Interval, target.Idle, () => WatchSnapshot(a, folder, home), rows => LatestChange(home, folder, target.Harness, rows), cancel.Token); }
+        finally { WatchEnded.Set(); }
+    }
 
     private static int Run(string[] args, TextWriter output)
     {
@@ -2469,21 +2864,7 @@ class RunJointCostAST
         string home = HomeDir();
         var (command, refusedCommand) = Decide(a);
         if (refusedCommand != null) throw ToException(refusedCommand);
-        if (command is WatchCommand w)
-        {
-            using var cancel = new CancellationTokenSource();
-            InstallCancel(cancel);
-            try { return Watch(folder, w.Harness, w.Interval, w.Idle,
-                () => { var (rows, skipped) = CollectAndMerge(folder, a.Harnesses, home, true, DateTimeOffset.UtcNow); ReportSkipped(skipped); return rows; }, rows => LatestChange(home, folder, w.Harness, rows), cancel.Token); }
-            finally { WatchEnded.Set(); }
-        }
-        var (collected, skipped) = CollectAndMerge(folder, a.Harnesses, home, a.Snapshot, DateTimeOffset.UtcNow, a.UpdateCost);
-        var merged = collected.Where(r => a.Harnesses.Contains(r.Usage.Harness)).ToList();
-        var launches = ReadLaunches(Path.Combine(folder, StoreFolder, LaunchesFile));
-        ReportSkipped(skipped);
-        if (a.Strict && skipped.Count > 0) throw new InvalidDataException($"--strict: {skipped.Count} transcript records would be skipped, the first is {skipped[0]}");
-        output.Write(RenderReport(a.Groups, a.Json, merged, launches, skipped.Count));
-        return SkipExit(skipped.Count);
+        return WatchTarget(command!) is { } target ? RunWatch(a, folder, home, target) : RunReport(output, a, folder, home);
     }
 
     /// <summary>The command line of the reader: the script's Main.</summary>
@@ -2495,7 +2876,7 @@ class RunJointCostAST
         }
         catch (Exception e) when (e is InvalidDataException or IOException or InvalidOperationException or ArgumentException)
         {
-            WriteErr("runJointCostAST: " + e.Message);
+            WriteErr("ArshuCostAST: " + e.Message);
             return 1;
         }
     }
@@ -2504,26 +2885,23 @@ class RunJointCostAST
 }
 
 /// <summary>
-/// ArshuCore.Json's `jsonReadDouble`, the csharp side of lean4/ArshuCore/ArshuCore/Json.lean: a JSON number read as a double. Its own core file for
+/// ArshuCore.Json's `jsonReadDouble`, the csharp side of lean4/ArshuCore/ArshuCore/JsonDoubleAST.lean: a JSON number read as a double. Its own core file for
 /// `#:include ../ArshuCore/JsonDoubleAST.cs` (only the cost reader reads numbers this way); a tool says `JsonDoubleAST.JsonReadDouble(e)`.
 /// </summary>
 static class JsonDoubleAST
 {
     /// <summary>A number read as a double (the csharp side of `jsonReadDouble`); null for any other value, or a number a double cannot hold.</summary>
-    internal static double? JsonReadDouble(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out double d) ? d : null;
+    internal static double? JsonReadDouble(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double d) ? d : null;
 }
 
 /// <summary>
-/// ArshuCore.Json's compact object writer, the csharp side of `jsonText` in lean4/ArshuCore/ArshuCore/Json.lean: a JSON object written compactly by
+/// ArshuCore.Json's compact object writer, the csharp side of `jsonText` in lean4/ArshuCore/ArshuCore/JsonTextAST.lean: a JSON object written compactly by
 /// Utf8JsonWriter (its default encoder's escapes), the members written by the callback in order. lean4 has no .NET writer, so its `jsonText` takes the
 /// members as (name, value text) pairs already written; the pair is declared in csharp/ToolsStructure/bclSubstitutes.json. A core file for
 /// `#:include ../ArshuCore/JsonTextAST.cs`: a pure static member, no Main; a tool says `using static JsonTextAST;`.
 /// </summary>
 static class JsonTextAST
 {
-    /// <summary>A member of a JSON object; an element that is none when the object has none.</summary>
-    internal static JsonElement Member(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) ? v : default;
-
     /// <summary>The compact JSON object whose members the callback writes.</summary>
     public static string JsonText(Action<Utf8JsonWriter> write)
     {
@@ -2539,6 +2917,223 @@ static class JsonTextAST
 }
 
 /// <summary>
+/// ArshuCore.Json, the csharp side of lean4/ArshuCore/ArshuCore/JsonAST.lean: a member of a JSON object. lean4 parses JSON with its own reader
+/// and writers (`parse`, `JsonValue.member?`, `jsonString` and the rest); csharp reads with System.Text.Json, so those defs are declared in
+/// csharp/ToolsStructure/bclSubstitutes.json and only `Member` is code here. A core file for `#:include ../ArshuCore/JsonAST.cs`: a pure static
+/// member, no Main; a tool says `using static JsonAST;`.
+/// </summary>
+static class JsonAST
+{
+    /// <summary>A member of a JSON object; an element that is none when the object has none.</summary>
+    internal static JsonElement Member(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) ? v : default;
+}
+
+/// <summary>
+/// ArshuCore.Calendar, the csharp side of lean4/ArshuCore/ArshuCore/CalendarAST.lean: the proleptic Gregorian calendar of the cost reader, the
+/// floor division the day arithmetic needs, the day count of a civil date and back (Hinnant's algorithms), the month lengths and the time text
+/// yyyy-MM-dd'T'HH:mm:ss.fff'Z'. lean4's `roundTripUtc` is .NET's own "o" format here (csharp/ToolsStructure/bclSubstitutes.json). A core file
+/// for `#:include ../ArshuCore/CalendarAST.cs`: pure static members, no Main; a tool says `using static CalendarAST;`.
+/// </summary>
+static class CalendarAST
+{
+    /// <summary>The quotient of a division that rounds toward negative infinity (Lean's Int.ediv for a positive divisor).</summary>
+    internal static long FloorDiv(long a, long b)
+    {
+        long q = a / b;
+        return a % b != 0 && (a < 0) != (b < 0) ? q - 1 : q;
+    }
+
+    /// <summary>The remainder that goes with FloorDiv: never negative for a positive divisor.</summary>
+    internal static long FloorMod(long a, long b) => (a % b + b) % b;
+
+    /// <summary>The day count since 1970-01-01 of a civil date (Hinnant's days_from_civil); the year is at least 1.</summary>
+    internal static long DaysFromCivil(long year, int month, int day)
+    {
+        long y = month <= 2 ? year - 1 : year;
+        long era = y / 400;
+        long yoe = y - era * 400;
+        long doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+        long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        return era * 146097 + doe - 719468;
+    }
+
+    /// <summary>Whether the year is a leap year of the Gregorian calendar.</summary>
+    internal static bool IsLeapYear(long year) => (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+
+    /// <summary>The civil date (year, month, day) of a day count since 1970-01-01, proleptic Gregorian (Hinnant's civil_from_days).</summary>
+    internal static (long Year, int Month, int Day) CivilFromDays(long days)
+    {
+        long z = days + 719468;
+        long era = FloorDiv(z, 146097);
+        long doe = z - era * 146097;
+        long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+        long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        long mp = (5 * doy + 2) / 153;
+        int day = (int)(doy - (153 * mp + 2) / 5 + 1);
+        int month = (int)(mp < 10 ? mp + 3 : mp - 9);
+        long year = yoe + era * 400 + (month <= 2 ? 1 : 0);
+        return (year, month, day);
+    }
+
+    /// <summary>The days of a month of a year.</summary>
+    internal static int MonthLength(long year, int month) =>
+        month == 2 ? (IsLeapYear(year) ? 29 : 28) : (month == 4 || month == 6 || month == 9 || month == 11) ? 30 : 31;
+
+    /// <summary>t in UTC as yyyy-MM-dd'T'HH:mm:ss.fff'Z': the time cut to milliseconds, the date from CivilFromDays.</summary>
+    internal static string Iso(DateTimeOffset t)
+    {
+        const long unixEpochTicks = 621355968000000000L;
+        long milliseconds = FloorDiv(t.UtcTicks - unixEpochTicks, 10000);
+        long seconds = FloorDiv(milliseconds, 1000);
+        long days = FloorDiv(seconds, 86400);
+        int secondOfDay = (int)FloorMod(seconds, 86400);
+        var (year, month, day) = CivilFromDays(days);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{year:D4}-{month:D2}-{day:D2}T{secondOfDay / 3600:D2}:{secondOfDay % 3600 / 60:D2}:{secondOfDay % 60:D2}.{FloorMod(milliseconds, 1000):D3}Z");
+    }
+}
+
+/// <summary>
+/// ArshuCore.Fixed4, the csharp side of lean4/ArshuCore/ArshuCore/Fixed4AST.lean: the four-decimal text of a double, exactly, from its sign,
+/// mantissa and exponent by whole-number arithmetic, so the text does not depend on the platform's floating-point printing. lean4's
+/// `shortestDigits` and its helpers are the runtime's "R" round trip here (csharp/ToolsStructure/bclSubstitutes.json). A core file for
+/// `#:include ../ArshuCore/Fixed4AST.cs`: pure static members, no Main; a tool says `using static Fixed4AST;`.
+/// </summary>
+static class Fixed4AST
+{
+    /// <summary>The four-decimal text of a whole number of ten-thousandths.</summary>
+    internal static string Fixed4Text(bool negative, System.Numerics.BigInteger scaled)
+    {
+        string shown = string.Create(CultureInfo.InvariantCulture, $"{scaled / 10000}.{(int)(scaled % 10000):D4}");
+        return negative ? "-" + shown : shown;
+    }
+
+    /// <summary>Whether 10^k is at most the positive number num / den.</summary>
+    internal static bool PowerOfTenWithin(int k, System.Numerics.BigInteger num, System.Numerics.BigInteger den) =>
+        k >= 0 ? System.Numerics.BigInteger.Pow(10, k) * den <= num : den <= num * System.Numerics.BigInteger.Pow(10, -k);
+
+    /// <summary>k lowered by one for each of the next `steps` rounds in which 10^k is above num / den.</summary>
+    internal static int ExponentDown(System.Numerics.BigInteger num, System.Numerics.BigInteger den, int steps, int k)
+    {
+        for (int i = 0; i < steps; i++) k = PowerOfTenWithin(k, num, den) ? k : k - 1;
+        return k;
+    }
+
+    /// <summary>k raised by one for each of the next `steps` rounds in which 10^(k+1) is still within num / den.</summary>
+    internal static int ExponentUp(System.Numerics.BigInteger num, System.Numerics.BigInteger den, int steps, int k)
+    {
+        for (int i = 0; i < steps; i++) k = PowerOfTenWithin(k + 1, num, den) ? k + 1 : k;
+        return k;
+    }
+
+    /// <summary>The k with 10^k &lt;= num / den &lt; 10^(k+1), for positive num and den: estimated from the bit lengths, then corrected (down four times, up four times).</summary>
+    internal static int DecimalExponent(System.Numerics.BigInteger num, System.Numerics.BigInteger den)
+    {
+        int estimate = (int)(((long)num.GetBitLength() - (long)den.GetBitLength()) * 30103 / 100000);
+        return ExponentUp(num, den, 4, ExponentDown(num, den, 4, estimate));
+    }
+
+    /// <summary>The numerator of the double mantissa * 2^exponent as the fraction NumOf / DenOf.</summary>
+    internal static System.Numerics.BigInteger NumOf(System.Numerics.BigInteger mantissa, int exponent) =>
+        exponent >= 0 ? mantissa * System.Numerics.BigInteger.Pow(2, exponent) : mantissa;
+
+    /// <summary>The denominator of the double mantissa * 2^exponent as the fraction NumOf / DenOf.</summary>
+    internal static System.Numerics.BigInteger DenOf(int exponent) =>
+        exponent >= 0 ? 1 : System.Numerics.BigInteger.Pow(2, -exponent);
+
+    /// <summary>The value mantissa * 2^exponent in ten-thousandths as the runtime's "0.0000" prints it: the runtime first rounds a double
+    /// to its 15 significant digits (exactly, a tie to the even digit), then rounds that decimal to four places, half up. This differs
+    /// from the exact value rounded half up on a value such as 0.00015 (the double is a little below the tie, its 15 digits are exactly it).</summary>
+    internal static System.Numerics.BigInteger Fixed4Rounded(System.Numerics.BigInteger mantissa, int exponent)
+    {
+        if (mantissa.IsZero) return 0;
+        System.Numerics.BigInteger num = NumOf(mantissa, exponent), den = DenOf(exponent);
+        int k = DecimalExponent(num, den);
+        int shift = 14 - k;
+        System.Numerics.BigInteger n = shift >= 0 ? num * System.Numerics.BigInteger.Pow(10, shift) : num;
+        System.Numerics.BigInteger d = shift >= 0 ? den : den * System.Numerics.BigInteger.Pow(10, -shift);
+        System.Numerics.BigInteger q = System.Numerics.BigInteger.DivRem(n, d, out System.Numerics.BigInteger r);
+        System.Numerics.BigInteger twice = 2 * r;
+        if (twice > d || (twice == d && !q.IsEven)) q += 1;
+        // q * 10^(k-14) in ten-thousandths is q * 10^(k-10)
+        if (k >= 10) return q * System.Numerics.BigInteger.Pow(10, k - 10);
+        System.Numerics.BigInteger unit = System.Numerics.BigInteger.Pow(10, 10 - k);
+        return (q + unit / 2) / unit;
+    }
+
+    /// <summary>The model of a four-decimal text for a finite double given as its sign and mantissa * 2^exponent: the runtime's 15
+    /// significant digits of the exact value, rounded to four decimals half up (Fixed4Rounded). It is the Lean port's text and the
+    /// subject of its laws; the tool prints through Fixed4, which uses the runtime's own "0.0000", and a test holds the two equal.</summary>
+    internal static string Fixed4Core(bool negative, System.Numerics.BigInteger mantissa, int exponent) =>
+        Fixed4Text(negative, Fixed4Rounded(mantissa, exponent));
+
+    /// <summary>x.ToString("0.0000", InvariantCulture). A value that is a whole number of sixteenths below 1e9 has at most four decimals
+    /// and at most 14 digits, so the runtime's 15-digit rounding changes nothing and Fixed4Core prints the same text.</summary>
+    internal static string Fixed4(double x)
+    {
+        double sixteenths = x * 16;
+        if (Math.Abs(x) < 1e9 && sixteenths == Math.Floor(sixteenths))
+        {
+            long bits = BitConverter.DoubleToInt64Bits(x);
+            int exponentBits = (int)((bits >> 52) & 0x7FF);
+            long fraction = bits & 0xFFFFFFFFFFFFFL;
+            return exponentBits == 0 ? Fixed4Core(bits < 0, fraction, -1074) : Fixed4Core(bits < 0, fraction + (1L << 52), exponentBits - 1075);
+        }
+        return x.ToString("0.0000", CultureInfo.InvariantCulture);
+    }
+}
+
+/// <summary>
+/// ArshuCore.Path, the length of a path's root and Path.GetFullPath for a given working folder (the one-argument form, the working folder as the
+/// base): the csharp side of lean4/ArshuCore/ArshuCore/PathFullAST.lean, ported from the lean4 text. Pure static members, no Main; a tool says
+/// `using static PathFullAST;` after `#:include ../ArshuCore/PathFullAST.cs` (beside PathAST.cs).
+/// </summary>
+static class PathFullAST
+{
+    /// <summary>Path.GetPathRoot(path).Length under the rule of one operating system (windows: the Windows rule, with drives, network roots and the
+    /// backslash; else the slash alone). The system is an argument, so either rule is reachable on any build.</summary>
+    internal static int PathRootLengthOn(bool windows, string path)
+    {
+        if (!windows) return path.Length > 0 && path[0] == '/' ? 1 : 0;
+        if (path.Length >= 2 && path[1] == ':') return !char.IsAsciiLetter(path[0]) ? 0 : path.Length >= 3 && path[2] is '/' or '\\' ? 3 : 2;
+        if (path.Length >= 2 && path[0] is '/' or '\\' && path[1] is '/' or '\\')
+        {
+            int server = 0;
+            while (2 + server < path.Length && path[2 + server] is not ('/' or '\\')) server++;
+            int afterServer = 2 + server;
+            int share = 0;
+            while (afterServer + 1 + share < path.Length && path[afterServer + 1 + share] is not ('/' or '\\')) share++;
+            return 2 + server + (afterServer >= path.Length ? 0 : 1) + share;
+        }
+        return path.Length > 0 && path[0] is '/' or '\\' ? 1 : 0;
+    }
+
+    /// <summary>Path.GetPathRoot(path).Length: the rule of the operating system of the build.</summary>
+    internal static int PathRootLength(string path) => PathRootLengthOn(PathAST.IsWindows, path);
+
+    /// <summary>Path.GetFullPath(path) for a working folder cwd: a relative path under it, "." and ".." resolved, the OS's separator.</summary>
+    internal static string FullPath(string cwd, string path)
+    {
+        bool rooted = path.Length > 0 && PathAST.IsSep(path[0]);
+        string joined =
+            PathAST.HasDrive(path) ? path
+            : rooted ? (PathAST.IsWindows && PathAST.HasDrive(cwd) && (path.Length < 2 || !PathAST.IsSep(path[1])) ? cwd[..2] + path : path)
+            : PathAST.Combine(cwd, path);
+        int rootLength = PathRootLength(joined);
+        string root = new string(joined[..rootLength].Select(c => PathAST.IsSep(c) ? PathAST.Sep[0] : c).ToArray());
+        var kept = new List<string>();
+        foreach (string segment in joined[rootLength..].Split(PathAST.IsWindows ? new[] { '/', '\\' } : new[] { '/' }))
+        {
+            if (segment == "" || segment == ".") continue;
+            if (segment == "..") { if (kept.Count > 0) kept.RemoveAt(kept.Count - 1); continue; }
+            kept.Add(segment);
+        }
+        string separator = root.Length > 0 && !(PathAST.IsSep(root[^1]) || kept.Count == 0) ? PathAST.Sep : "";
+        return root + separator + string.Join(PathAST.Sep, kept);
+    }
+}
+
+/// <summary>
 /// A one-shot, command-line launcher for a joint session: a terminal running an AI harness (claude, codex or pi) and a
 /// shared Chromium-based browser splitting the primary monitor's work area (side by side or stacked, in a chosen
 /// ratio), with the DevTools protocol on 127.0.0.1:9222 so the harness's browser tools act on the window the user
@@ -2546,10 +3141,10 @@ static class JsonTextAST
 /// The terminal starts the
 /// harness on a skill (--skill, else DefaultSkill, else joint-launcher, which asks what to do; --skillargs is the
 /// skill's own arguments). --group names the session group the launch is tracked in (default Default): the cost
-/// reader (runJointCostAST.cs) totals every session of a group, whatever launch started it.
+/// reader (ArshuCostAST.cs) totals every session of a group, whatever launch started it.
 ///
 /// Repository-independent: copy this file and the skills folder into any folder (a repository or not) on Windows,
-/// macOS or Linux and run it from there with .NET 10+. It needs no package. runJointBuild.cs compiles it to the
+/// macOS or Linux and run it from there with .NET 10+. It needs no package. ArshuBuild.cs compiles it to the
 /// NativeAOT single file runJointLauncher-&lt;os&gt;-&lt;arch&gt; (e.g. runJointLauncher-win-x64.exe), which runs the
 /// same way without .NET; the help, the doctor and the skills name whichever was run (LaunchCommand). It embeds the skills joint-launcher-install and joint-launcher-doctor (EmbeddedSkills), takes joint-launcher
 /// and joint-browser (FolderSkills) from the nearest skills folder at or above it (absent, the install skill downloads them from
@@ -2601,7 +3196,7 @@ class RunJointLauncher
     private const string DefaultsFileName = "runJointLauncher.json";
     // This file by its path from the workspace (the current folder), as `dotnet run` takes it from there.
     private static string LauncherSourcePath => Path.GetRelativePath(Directory.GetCurrentDirectory(), (string)AppContext.GetData("EntryPointFilePath")!).Replace('\\', '/');
-    // Run from source, the SDK sets EntryPointFilePath; the published single-file binary (runJointBuild.cs) has none.
+    // Run from source, the SDK sets EntryPointFilePath; the published single-file binary (ArshuBuild.cs) has none.
     private static readonly bool FromSource = AppContext.GetData("EntryPointFilePath") is string;
 
     /// <summary>
@@ -2669,9 +3264,9 @@ class RunJointLauncher
             return 1;
         }
 #if EMBEDDED_COST
-        // The NativeAOT binary carries the cost reader (runJointBuildAST.cs compiles runJointCostAST.cs into it): --cost runs it, so the
+        // The NativeAOT binary carries the cost reader (ArshuBuildAST.cs compiles ArshuCostAST.cs into it): --cost runs it, so the
         // watcher and the joint skills need no script and no .NET. The script form of this tool has no such mode.
-        if (args.Length > 0 && args[0] == "--cost") return RunJointCostAST.Launch(args[1..]);
+        if (args.Length > 0 && args[0] == "--cost") return ArshuCostAST.Launch(args[1..]);
 #endif
         string? harnessName = null, skillName = null, skillArgs = null, position = null, ratio = null, groupName = null;
         bool doctor = false, newTerminal = false;
@@ -2728,7 +3323,7 @@ class RunJointLauncher
 
         var workspaceDir = Directory.GetCurrentDirectory();
         // The harness and the joint skills it runs (the browser's cost bar) find the cost reader through this variable (the script
-        // runJointCostAST.cs, or this binary when it carries the reader): they run in the user's folder, which seldom holds it, while
+        // ArshuCostAST.cs, or this binary when it carries the reader): they run in the user's folder, which seldom holds it, while
         // the launcher knows where it is.
         if (FindCostReader() is string costReader) Environment.SetEnvironmentVariable("JOINT_COST_READER", costReader);
         string defaultsFile = Path.Combine(workspaceDir, DefaultsFileName);
@@ -3179,7 +3774,7 @@ class RunJointLauncher
         return null;
     }
 
-    /// <summary>How the reader runs: "dotnet run runJointCostAST.cs -- args" for the script, "&lt;binary&gt; --cost args" for the reader
+    /// <summary>How the reader runs: "dotnet run ArshuCostAST.cs -- args" for the script, "&lt;binary&gt; --cost args" for the reader
     /// a binary carries. The two ways to ship this tool stay independent: the script needs the .cs beside it (or in ../ArshuCost)
     /// and the binary needs nothing.</summary>
     static (string File, List<string> Args) CostCommand(string reader, params string[] args)
@@ -3188,7 +3783,7 @@ class RunJointLauncher
         var list = script ? new List<string> { "run", reader, "--" } : new List<string> { "--cost" };
         // A tool script that carries the reader (the inlined single file, run with dotnet) takes it behind --cost, as the binary does;
         // the reader's own script takes the arguments directly.
-        if (script && !Path.GetFileName(reader).Equals("runJointCostAST.cs", StringComparison.OrdinalIgnoreCase)) list.Add("--cost");
+        if (script && !Path.GetFileName(reader).Equals("ArshuCostAST.cs", StringComparison.OrdinalIgnoreCase)) list.Add("--cost");
         list.AddRange(args);
         return (script ? "dotnet" : reader, list);
     }
@@ -3197,7 +3792,7 @@ class RunJointLauncher
     /// <summary>This tool itself: the cost reader is compiled into the binary, or inlined into the single file run with dotnet (then its path is the entry file's).</summary>
     static string? FindCostReader() => AppContext.GetData("EntryPointFilePath") as string ?? Environment.ProcessPath;
 #else
-    /// <summary>The cost reader (runJointCostAST.cs) beside this tool, else in ../ArshuCost; null when neither has it.</summary>
+    /// <summary>The cost reader (ArshuCostAST.cs) beside this tool, else in ../ArshuCost; null when neither has it.</summary>
     static string? FindCostReader()
     {
         foreach (var candidate in CostReaderAST.CostReaderCandidates(ToolDir()))
@@ -3257,6 +3852,7 @@ class RunJointLauncher
 
     private const int MaxParents = 32;
     private static readonly string[] Multiplexers = { "herdr", "tmux", "psmux", "screen", "zellij" };
+    private static readonly string[] Ides = { "code", "code - insiders", "cursor", "devenv", "idea64", "rider64" };
     private const uint Th32csSnapProcess = 2;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -3277,6 +3873,34 @@ class RunJointLauncher
     [DllImport("kernel32.dll", EntryPoint = "CloseHandle")]
     static extern bool CloseToolhelpSnapshot(IntPtr handle);
 
+    /// <summary>What moves the Windows Terminal tab of the shell: the whole window when it is the only tab, else the tab alone, into a new window.</summary>
+    static Func<Rect, string?>? CallerTab(int shell, out string why)
+    {
+        why = "";
+        string[] tab = TerminalTab("find", shell);
+        if (tab[0] != "window")
+        {
+            why = string.Join(" ", tab.Skip(1));
+            return null;
+        }
+        var window = (IntPtr)long.Parse(tab[1]);
+        if (tab[2] == "1") return area => { Place(window, area); return null; };
+        return area =>
+        {
+            // A refusal over the focus or the palette leaves the tab as it was, and the focus is often only taken for a
+            // moment (the browser that just opened, Explorer), so those are tried again; the others are final.
+            string[] moved = TerminalTab("move", shell);
+            for (int attempt = 1; attempt < 4 && moved[0] != "moved" && (moved[1].Contains("focus") || moved[1].Contains("palette") || moved[1].Contains("could not be selected")); attempt++)
+            {
+                Thread.Sleep(500);
+                moved = TerminalTab("move", shell);
+            }
+            if (moved[0] != "moved") return $"this tab stays in its window: {moved[1]}";
+            Place((IntPtr)long.Parse(moved[1]), area);
+            return null;
+        };
+    }
+
     /// <summary>
     /// What moves the terminal this launch runs in (a second terminal is what the session avoids); null, with why, when
     /// that window cannot be told for certain: an IDE's or an app's terminal, a Windows Terminal tab it cannot find, a
@@ -3296,38 +3920,22 @@ class RunJointLauncher
             }
             // The process under Windows Terminal is the shell in this tab, and shares its console.
             int terminal = chain.FindIndex(p => p.Name == "windowsterminal");
-            if (terminal > 0)
-            {
-                int shell = chain[terminal - 1].Pid;
-                string[] tab = TerminalTab("find", shell);
-                if (tab[0] != "window")
-                {
-                    why = string.Join(" ", tab.Skip(1));
-                    return null;
-                }
-                var window = (IntPtr)long.Parse(tab[1]);
-                if (tab[2] == "1") return area => { Place(window, area); return null; };
-                return area =>
-                {
-                    // A refusal over the focus or the palette leaves the tab as it was, and the focus is often only taken for a
-                    // moment (the browser that just opened, Explorer), so those are tried again; the others are final.
-                    string[] moved = TerminalTab("move", shell);
-                    for (int attempt = 1; attempt < 4 && moved[0] != "moved" && (moved[1].Contains("focus") || moved[1].Contains("palette") || moved[1].Contains("could not be selected")); attempt++)
-                    {
-                        Thread.Sleep(500);
-                        moved = TerminalTab("move", shell);
-                    }
-                    if (moved[0] != "moved") return $"this tab stays in its window: {moved[1]}";
-                    Place((IntPtr)long.Parse(moved[1]), area);
-                    return null;
-                };
-            }
+            if (terminal > 0) return CallerTab(chain[terminal - 1].Pid, out why);
             if (TopLevelWindows(ConsoleWindowClass).Contains(GetConsoleWindow()))
             {
                 IntPtr console = GetConsoleWindow();
                 return area => { Place(console, area); return null; };
             }
-            why = "this runs in no terminal window it can move (an IDE's or an app's)";
+            // Started from Explorer (a harness typed into its cmd, a double-clicked batch file) no parent is a terminal, and a harness's shell tool
+            // gives the launcher no console at all: the consoles of the processes below the first IDE still name the window.
+            string[] answer = CallerLookup(chain.TakeWhile(p => !Ides.Contains(p.Name)).Select(p => p.Pid));
+            if (answer[0] == "tab" && int.TryParse(answer[1], out int tabShell)) return CallerTab(tabShell, out why);
+            if (answer[0] == "console" && long.TryParse(answer[1], out long handle))
+            {
+                var window = (IntPtr)handle;
+                return area => { Place(window, area); return null; };
+            }
+            why = answer[0] == "refused" ? answer[1] : "this runs in no terminal window it can move (an IDE's or an app's)";
             return null;
         }
         if (OperatingSystem.IsMacOS())
@@ -3356,6 +3964,12 @@ class RunJointLauncher
             why = "Wayland lets no app place windows";
             return null;
         }
+        // A multiplexer's panes inherit WINDOWID from the client that started its server, which may be another window.
+        if (chain.Find(p => Multiplexers.Contains(p.Name)).Name is string server)
+        {
+            why = $"this runs inside {server}, whose window cannot be told from the process chain";
+            return null;
+        }
         if (long.TryParse(Environment.GetEnvironmentVariable("WINDOWID"), out long x11Window))
             return area => { X11.Place((IntPtr)x11Window, area); return null; };
         // gnome-terminal sets none, but a launch runs in the window just typed in.
@@ -3379,6 +3993,58 @@ class RunJointLauncher
         string[] answer = output.Split(' ', action == "find" ? 3 : 2);
         return exit == 0 && answer.Length > 1 ? answer : new[] { "refused", $"PowerShell failed ({exit}): {output}" };
     }
+
+    /// <summary>Windows: the first of the processes whose console names a window (CallerLookupScript): "tab id", "console handle" or "none 0"; else "refused" with why.</summary>
+    static string[] CallerLookup(IEnumerable<int> ids)
+    {
+        string script = $"$ids = @({string.Join(",", ids)})\n{CallerLookupScript}";
+        (string output, int exit) = RunTool("powershell.exe", new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) });
+        output = output.Trim();
+        string[] answer = output.Split(' ', 2);
+        return exit == 0 && answer.Length > 1 ? answer : new[] { "refused", $"PowerShell failed ({exit}): {output}" };
+    }
+
+    /// <summary>
+    /// Asks each process of `$ids`, in order, for the console it is attached to: "tab id" when Windows Terminal hosts it (the console window is a
+    /// hidden pseudo window the terminal window owns), "console handle" for a visible classic console window, else "none 0".
+    /// </summary>
+    private const string CallerLookupScript = """
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class Caller
+{
+    [DllImport("kernel32")] public static extern bool FreeConsole();
+    [DllImport("kernel32")] public static extern bool AttachConsole(int pid);
+    [DllImport("kernel32")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int size);
+    public static string Class(IntPtr window)
+    {
+        var name = new StringBuilder(256);
+        GetClassNameW(window, name, 256);
+        return name.ToString();
+    }
+}
+'@
+function Answer($text) { [Console]::Out.WriteLine($text); exit 0 }
+foreach ($id in $ids)
+{
+    [Caller]::FreeConsole() | Out-Null
+    if (-not [Caller]::AttachConsole($id)) { continue }
+    $console = [Caller]::GetConsoleWindow()
+    if ($console -eq [IntPtr]::Zero) { continue }
+    if ([Caller]::Class($console) -ceq 'ConsoleWindowClass')
+    {
+        if ([Caller]::IsWindowVisible($console)) { Answer "console $console" }
+        continue
+    }
+    $owner = [Caller]::GetAncestor($console, 3)
+    if ($owner -ne $console -and [Caller]::Class($owner) -ceq 'CASCADIA_HOSTING_WINDOW_CLASS') { Answer "tab $id" }
+}
+Answer 'none 0'
+""";
 
     private const string TerminalTabScript = """
 $ErrorActionPreference = 'Stop'
@@ -3919,7 +4585,7 @@ Answer 'refused no new window appeared'
         string remote = defaults?.SkillsRemote ?? InitialDefaults.SkillsRemote;
         Check(true, $"skills folder {FindSkillsFolder()}, SkillsRemote {(remote.Length == 0 ? "(none)" : remote)}", "");
         string? costReader = FindCostReader();
-        Check(costReader != null, costReader != null ? $"cost reader {costReader}" : CostReaderAST.CostReaderMissing, "copy runJointCostAST.cs beside the tool", required: false);
+        Check(costReader != null, costReader != null ? $"cost reader {costReader}" : CostReaderAST.CostReaderMissing, "copy ArshuCostAST.cs beside the tool", required: false);
         if (defaults != null)
         {
             foreach (var (name, path) in defaults.Skills)
@@ -4499,7 +5165,7 @@ is needed; runJointLauncher.json is created there on the first session.
   --group <name>         the session group this launch is tracked in (default: Default; for this run only, never saved).
                          A group is made by using its name: 1-40 ASCII letters, digits, spaces or . _ & + -. The joint cost
                          bar shows the current session's cost and its group's total over every launch in the group
-                         (runJointCostAST.cs --groups lists them).
+                         (ArshuCostAST.cs --groups lists them).
   --position <t:b>       where the terminal and the browser go: left:right, right:left (side by side) or
                          top:bottom, bottom:top (stacked); the terminal is the first named side.
   --ratio <t>:<b>        the terminal's share against the browser's along the split, e.g. 1:2, 1:1. Side by side the
@@ -4833,6 +5499,11 @@ description: Install or update what the joint-session launcher (runJointLauncher
 
 # joint-launcher-install
 
+**First output.** Before anything else, print one line, so the user can tell which browser this terminal belongs to:
+`Joint session browser: CDP 127.0.0.1:<port>`, the port taken from `cdp` in
+`<working folder>/.joint/joint-launcher/session.json` (no such file: `Joint session browser: no session file`).
+Skip it when this conversation already shows that line.
+
 The joint-session launcher (run from this folder with `{{launch}}`) opens
 a terminal running this harness beside a shared Chromium-based browser. When it started you here with the arguments
 `missing <items>`, those items stopped the session from opening (`terminal`, `desktop`, `browser`): start with them.
@@ -4876,6 +5547,11 @@ description: Troubleshoot the joint-session launcher (runJointLauncher.cs) - run
 ---
 
 # joint-launcher-doctor
+
+**First output.** Before anything else, print one line, so the user can tell which browser this terminal belongs to:
+`Joint session browser: CDP 127.0.0.1:<port>`, the port taken from `cdp` in
+`<working folder>/.joint/joint-launcher/session.json` (no such file: `Joint session browser: no session file`).
+Skip it when this conversation already shows that line.
 
 The joint-session launcher (run from this folder with `{{launch}}`) opens a
 terminal running this harness beside a shared browser on DevTools port 127.0.0.1:9222, then exits.
