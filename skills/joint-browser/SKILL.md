@@ -63,6 +63,12 @@ Do what the user asks, at human pace, in the shared window: they watch every ste
 | `wait <selector> [state]` / `console` | wait for an element / listen for console output |
 | `newtab [url]` / `closetab` | tabs (the last tab, the shared window, is never closed) |
 
+**The first page stays in its tab.** The session's browser opens on its first page (`desk.html` under `.joint/`): what the
+session is, and the skills at hand in four groups, embedded, folder, local and remote, each with its kind and how to get it. Never
+navigate that tab away and never close it: open what a task needs with `newtab <url>` and work in the new tab (`goto` only
+in a tab you opened). When the first page's tab is gone, the launcher that started the session opens it again in a new tab,
+with the skills as they are now: `<launcher> --status-page`.
+
 Selectors are Playwright's: prefer role and text (`"role=button[name='Sign in']"`, `"text=Forgot password"`) over
 CSS, as a user names things; take the names from `snapshot`. Quote each argument for your shell.
 

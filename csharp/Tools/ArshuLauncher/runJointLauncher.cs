@@ -23,6 +23,11 @@ using static ProcessAST;
 using static SkillCoreAST;
 using static SkillRecordAST;
 using static SkillFetchAST;
+using static SkillFetchFileAST;
+using static SkillCatalogAST;
+using static SkillCatalogIOAST;
+using static FeedbackAST;
+using static LauncherLogAST;
 using static HostLayoutAST;
 using static PathAST;
 using static PathCombineAllAST;
@@ -260,7 +265,7 @@ static class SkillRecordAST
 /// <summary>
 /// ArshuCore.SkillFetch, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetchAST.lean: what a launcher downloads when the skills folder lacks a
 /// folder skill (a binary-only install has no skills/ folder beside it): where the list of skills comes from (a manifest skills.json beside the
-/// skills at SkillsRemote), the address of each file, and which files are still missing. The download itself is each tool's. A core file for
+/// skills at SkillsRemote), and which files are still missing (the address of each file is in SkillFetchFileAST.cs). The download itself is each tool's. A core file for
 /// `#:include ../ArshuCore/SkillFetchAST.cs` (after SkillCoreAST.cs and SkillRecordAST.cs): no Main; a tool says `using static SkillFetchAST;`.
 /// </summary>
 static class SkillFetchAST
@@ -287,9 +292,6 @@ static class SkillFetchAST
 
         /// <summary>The address of the manifest.</summary>
         public static string ManifestUrl(string remote) => Base(remote) + "/" + ManifestName;
-
-        /// <summary>The address of one file of one skill.</summary>
-        public static string FileUrl(string remote, string name, string file) => Base(remote) + "/" + name + "/" + file;
 
         /// <summary>A file name a manifest may name: letters, digits, dot, underscore and hyphen only, so it is never a path (no separator, no drive).</summary>
         public static bool PlainFile(string file) =>
@@ -330,6 +332,1316 @@ static class SkillFetchAST
         /// <summary>The files of the listed skills that `present` says are not there yet, as (skill, file), in order.</summary>
         public static List<(string Skill, string File)> Missing(FolderSkill[] skills, Func<string, string, bool> present) =>
             skills.SelectMany(skill => skill.Files.Where(file => !present(skill.Name, file)).Select(file => (skill.Name, file))).ToList();
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillFetchFile, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetchFileAST.lean: the address a launcher downloads one file of a
+/// skill from. A file of its own: a tool that only lists the remote skills (the Launcher Web's first page) takes SkillFetchAST.cs without it. A core
+/// file for `#:include ../ArshuCore/SkillFetchFileAST.cs` (after SkillFetchAST.cs): no Main; a tool says `using static SkillFetchFileAST;`.
+/// </summary>
+static class SkillFetchFileAST
+{
+    internal static class SkillFetchFile
+    {
+        /// <summary>The address of one file of one skill.</summary>
+        public static string Url(string remote, string name, string file) => SkillFetch.Base(remote) + "/" + name + "/" + file;
+    }
+}
+
+/// <summary>
+/// ArshuCore.Json, the csharp side of lean4/ArshuCore/ArshuCore/JsonAST.lean: a member of a JSON object. lean4 parses JSON with its own reader
+/// and writers (`parse`, `JsonValue.member?`, `jsonString` and the rest); csharp reads with System.Text.Json, so those defs are declared in
+/// csharp/ToolsStructure/bclSubstitutes.json and only `Member` is code here. A core file for `#:include ../ArshuCore/JsonAST.cs`: a pure static
+/// member, no Main; a tool says `using static JsonAST;`.
+/// </summary>
+static class JsonAST
+{
+    /// <summary>A member of a JSON object; an element that is none when the object has none.</summary>
+    internal static JsonElement Member(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) ? v : default;
+}
+
+/// <summary>
+/// ArshuCore.Path, Path.GetDirectoryName of a full path: the csharp side of lean4/ArshuCore/ArshuCore/PathDirectoryAST.lean, ported from the
+/// lean4 text. Unlike the BCL's it answers "" (never null) for a path with no separator and keeps the separators the path has. A pure static
+/// member, no Main; a tool says `using static PathDirectoryAST;` after `#:include ../ArshuCore/PathDirectoryAST.cs` (beside PathAST.cs).
+/// </summary>
+static class PathDirectoryAST
+{
+    /// <summary>The path without its last component (Path.GetDirectoryName of a full path).</summary>
+    internal static string DirectoryName(string path)
+    {
+        int end = path.Length;
+        while (end > 0 && !PathAST.IsSep(path[end - 1])) end--;
+        string rest = path[..end];
+        return rest.Length > 1 && !(PathAST.HasDrive(rest) && rest.Length == 3) ? rest[..^1] : rest;
+    }
+}
+
+/// <summary>
+/// ArshuCore.Path, a rooted path's components with "." and ".." resolved, and the rooted path in canonical form: the csharp side of
+/// lean4/ArshuCore/ArshuCore/PathNormalAST.lean, ported from the lean4 text. Pure static members, no Main; a tool says
+/// `using static PathNormalAST;` after `#:include ../ArshuCore/PathNormalAST.cs` (beside PathAST.cs).
+/// </summary>
+static class PathNormalAST
+{
+    /// <summary>The components of a rooted path with "." and ".." resolved (never above the root).</summary>
+    internal static List<string> ResolveComponents(IEnumerable<string> components)
+    {
+        var kept = new List<string>();
+        foreach (string c in components)
+        {
+            if (c.Length == 0 || c == ".") continue;
+            if (c == "..") { if (kept.Count > 0) kept.RemoveAt(kept.Count - 1); continue; }
+            kept.Add(c);
+        }
+        return kept;
+    }
+
+    /// <summary>A rooted path in canonical form: the root, then the resolved components joined by the separator.</summary>
+    internal static string NormalizeRooted(string path)
+    {
+        bool drive = PathAST.HasDrive(path);
+        string root = drive ? path[..2] : "";
+        string rest = drive ? path[2..] : path;
+        var components = ResolveComponents(rest.Split(PathAST.IsWindows ? new[] { '/', '\\' } : new[] { '/' }));
+        bool trailing = path.Length > 0 && PathAST.IsSep(path[^1]) && components.Count > 0;
+        // A UNC path (Windows, two leading separators) keeps both of them as its root.
+        bool unc = !drive && PathAST.IsWindows && path.Length >= 2 && PathAST.IsSep(path[0]) && PathAST.IsSep(path[1]);
+        return (unc ? PathAST.Sep : root) + PathAST.Sep + string.Join(PathAST.Sep, components) + (trailing ? PathAST.Sep : "");
+    }
+}
+
+/// <summary>
+/// ArshuCore.Path, Path.GetFullPath(path, basePath): the csharp side of lean4/ArshuCore/ArshuCore/PathFromAST.lean, ported from the lean4 text.
+/// A pure static member, no Main; a tool says `using static PathFromAST;` after `#:include ../ArshuCore/PathFromAST.cs` (beside PathNormalAST.cs
+/// and PathAST.cs).
+/// </summary>
+static class PathFromAST
+{
+    /// <summary>Path.GetFullPath(path, basePath): the path made absolute against basePath (an absolute path) and normalised, a trailing
+    /// separator kept and a UNC path (Windows) taking no root. Not PathFullAST.FullPath(cwd, path), the one-argument form.</summary>
+    internal static string FullPathFrom(string path, string basePath)
+    {
+        if (PathAST.HasDrive(path)) return PathNormalAST.NormalizeRooted(path);
+        if (!PathAST.IsRooted(path)) return PathNormalAST.NormalizeRooted(PathAST.Combine(basePath, path));
+        // A UNC path (Windows, two leading separators) already names its machine: it takes no root. Any other rooted path
+        // takes its base's root: the drive, or the \server\share of a UNC base.
+        static bool IsUnc(string cs) => PathAST.IsWindows && cs.Length >= 2 && PathAST.IsSep(cs[0]) && PathAST.IsSep(cs[1]);
+        string baseRoot = "";
+        if (PathAST.HasDrive(basePath)) baseRoot = basePath[..2];
+        else if (IsUnc(basePath))
+        {
+            var parts = PathNormalAST.ResolveComponents(basePath.Split(PathAST.IsWindows ? new[] { '/', '\\' } : new[] { '/' }));
+            if (parts.Count >= 2) baseRoot = PathAST.Sep + PathAST.Sep + parts[0] + PathAST.Sep + parts[1];
+        }
+        return PathNormalAST.NormalizeRooted((IsUnc(path) ? "" : baseRoot) + path);
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillCatalog, the csharp side of lean4/ArshuCore/ArshuCore/SkillCatalogAST.lean: the catalog of skills a launcher shows on its first
+/// page (PLAN_SKILLS_DOWNLOAD.md): the `"catalog"` object of a `skills.json` (version 2: pointers only, a description, a kind, how the skill is
+/// obtained and links, never the skill's files), the rules each field keeps, the four groups (embedded, folder, local, remote), and the section of the
+/// page that lists them. Functions of their arguments only: reading the files and the remote address is each tool's (SkillCatalogIOAST.cs). A core
+/// file for `#:include ../ArshuCore/SkillCatalogAST.cs` (after JsonAST.cs, TextAST.cs, SkillCoreAST.cs, SkillRecordAST.cs, SkillFetchAST.cs and
+/// CalendarAST.cs): no Main; a tool says `using static SkillCatalogAST;`. lean4's `htmlEncode` is WebUtility.HtmlEncode and `roundTripUtc` is
+/// .NET's "o" format here (csharp/ToolsStructure/bclSubstitutes.json); lean4's String.length, take and drop count code points, so the length
+/// rules count runes.
+/// </summary>
+static class SkillCatalogAST
+{
+    internal static class SkillCatalog
+    {
+        /// <summary>What a skill runs on the user's PC. Unknown is every word the catalog does not define: it is never read as markdown.</summary>
+        public enum SkillKind { Markdown, Node, Native, Mixed, Unknown }
+
+        /// <summary>How a skill is obtained.</summary>
+        public enum SkillAccess { Free, Email, Paid }
+
+        /// <summary>The kind a catalog's word names; any other word, and no word, is Unknown.</summary>
+        public static SkillKind KindOf(string word) => word switch
+        {
+            "markdown" => SkillKind.Markdown,
+            "node" => SkillKind.Node,
+            "native" => SkillKind.Native,
+            "mixed" => SkillKind.Mixed,
+            _ => SkillKind.Unknown,
+        };
+
+        /// <summary>What the page says of a kind: its word, and what it warns of ("" for markdown, which the harness only reads).</summary>
+        public static (string Word, string Warning) KindTexts(SkillKind kind) => kind switch
+        {
+            SkillKind.Markdown => ("markdown", ""),
+            SkillKind.Node => ("node", "It ships JavaScript that Node.js runs on this PC."),
+            SkillKind.Native => ("native", "It ships a program that runs on this PC."),
+            SkillKind.Mixed => ("mixed", "It ships JavaScript and a program that run on this PC."),
+            _ => ("unknown kind", "Its kind is not stated: treat it as a program that runs on this PC."),
+        };
+
+        /// <summary>The kind's word on the page.</summary>
+        public static string KindWord(SkillKind kind) => KindTexts(kind).Word;
+
+        /// <summary>What the page warns of for a kind; "" for markdown, which the harness only reads.</summary>
+        public static string KindWarning(SkillKind kind) => KindTexts(kind).Warning;
+
+        /// <summary>The access's word on the page.</summary>
+        public static string AccessWord(SkillAccess access) => access switch
+        {
+            SkillAccess.Free => "free",
+            SkillAccess.Email => "by email",
+            _ => "paid",
+        };
+
+        /// <summary>The lower-case extension of a file name, without its dot; "" when the name has none.</summary>
+        public static string Extension(string file)
+        {
+            string[] parts = file.Split(".");
+            return parts.Length >= 2 ? TextAST.AsciiLower(parts[^1]) : "";
+        }
+
+        /// <summary>A file the harness only reads.</summary>
+        public static bool TextFile(string file) => Extension(file) is "md" or "txt";
+
+        /// <summary>A file Node.js runs.</summary>
+        public static bool ScriptFile(string file) => Extension(file) is "mjs" or "js" or "cjs";
+
+        /// <summary>The kind the names of a skill's files show: markdown when every file is text, node when the others are all JavaScript, else
+        /// unknown (no file at all is unknown too). The statement on the page for a skill no catalog describes.</summary>
+        public static SkillKind KindOfFiles(IReadOnlyList<string> files) =>
+            files.Count == 0 ? SkillKind.Unknown
+            : files.All(TextFile) ? SkillKind.Markdown
+            : files.All(file => TextFile(file) || ScriptFile(file)) ? SkillKind.Node
+            : SkillKind.Unknown;
+
+        /// <summary>One skill of a catalog. Source, Request, Payment and Price are "" when the entry has none.</summary>
+        public sealed record CatalogEntry(string Name)
+        {
+            public string Description { get; init; } = "";
+            public SkillKind Kind { get; init; } = SkillKind.Unknown;
+            public SkillAccess Access { get; init; } = SkillAccess.Free;
+            public bool IsDefault { get; init; }
+            public string Source { get; init; } = "";
+            public string Request { get; init; } = "";
+            public string Payment { get; init; } = "";
+            public string Price { get; init; } = "";
+            public IReadOnlyList<string> Requires { get; init; } = Array.Empty<string>();
+            public IReadOnlyList<string> Platforms { get; init; } = Array.Empty<string>();
+            public IReadOnlyList<(string Name, string Url)> Links { get; init; } = Array.Empty<(string, string)>();
+
+            /// <summary>Field by field, the lists by their items (lean4's derived BEq).</summary>
+            public bool Equals(CatalogEntry? other) =>
+                other is not null && Name == other.Name && Description == other.Description && Kind == other.Kind && Access == other.Access && IsDefault == other.IsDefault
+                && Source == other.Source && Request == other.Request && Payment == other.Payment && Price == other.Price
+                && Requires.SequenceEqual(other.Requires) && Platforms.SequenceEqual(other.Platforms) && Links.SequenceEqual(other.Links);
+
+            public override int GetHashCode() => HashCode.Combine(Name, Description, Kind, Access, IsDefault, Source, Request, HashCode.Combine(Payment, Price, Requires.Count, Platforms.Count, Links.Count));
+        }
+
+        /// <summary>The longest description.</summary>
+        public const int DescriptionMax = 300;
+
+        /// <summary>The longest price, requirement or platform word.</summary>
+        public const int WordMax = 40;
+
+        private static int CodePoints(string text) => text.EnumerateRunes().Count();
+
+        /// <summary>Text of one line: no control character (per code point).</summary>
+        public static bool PlainText(string text) => text.EnumerateRunes().All(rune => 32 <= rune.Value && rune.Value != 127);
+
+        /// <summary>A short word of one line (a price, a requirement, a platform).</summary>
+        public static bool Word(string text) => PlainText(text) && CodePoints(text) <= WordMax;
+
+        /// <summary>A character a link may hold: ASCII letters and digits, and - . _ ~ / ? = &amp; % # : + , @ (no quote, no angle bracket, no space).</summary>
+        public static bool IsLinkChar(char c) => char.IsAsciiLetterOrDigit(c) || "-._~/?=&%#:+,@".Contains(c);
+
+        /// <summary>A link the page may show: https, then at least one link character and nothing else.</summary>
+        public static bool HttpsLink(string text) =>
+            text.StartsWith("https://", StringComparison.Ordinal) && text.Length > 8 && text[8..].All(IsLinkChar);
+
+        /// <summary>A character of a mail address's two halves.</summary>
+        public static bool IsMailChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' or '+';
+
+        /// <summary>Where an email request goes: `mailto:`, a name, one `@` and a host, and nothing else (no subject, no second address).</summary>
+        public static bool Mailto(string text)
+        {
+            if (!text.StartsWith("mailto:", StringComparison.Ordinal)) return false;
+            string address = text[7..];
+            int at = address.IndexOf('@');
+            string user = at < 0 ? address : address[..at];
+            string host = at < 0 ? "" : address[(at + 1)..];
+            return user.Length > 0 && host.Length > 0 && user.All(IsMailChar) && host.All(IsMailChar);
+        }
+
+        /// <summary>The names a catalog's links may have, in the page's order.</summary>
+        public static readonly string[] LinkNames = { "site", "repo", "video", "docs" };
+
+        /// <summary>The rules of an entry, each with the field it is about. A free skill alone may have a Source (a pointer to paid files must not be
+        /// public) and be a default; an email skill has a Request, a paid one a Payment, and no other entry has either.</summary>
+        public static List<(string Field, bool Ok)> EntryRules(CatalogEntry entry) => new()
+        {
+            ("name", SkillCore.IsSkillName(entry.Name)),
+            ("description", PlainText(entry.Description) && CodePoints(entry.Description) <= DescriptionMax),
+            ("source", entry.Source.Length == 0 || (entry.Access == SkillAccess.Free && SkillCore.ValidSkillsRemote(entry.Source))),
+            ("default", !entry.IsDefault || entry.Access == SkillAccess.Free),
+            ("request", entry.Access == SkillAccess.Email ? Mailto(entry.Request) : entry.Request.Length == 0),
+            ("payment", entry.Access == SkillAccess.Paid ? HttpsLink(entry.Payment) : entry.Payment.Length == 0),
+            ("price", Word(entry.Price) && (entry.Access == SkillAccess.Paid || entry.Price.Length == 0)),
+            ("requires", entry.Requires.All(Word)),
+            ("platforms", entry.Platforms.All(Word)),
+            ("links", entry.Links.All(link => LinkNames.Contains(link.Name) && HttpsLink(link.Url))),
+        };
+
+        /// <summary>The field of the first rule an entry breaks; null when it keeps them all.</summary>
+        public static string? EntryProblem(CatalogEntry entry) => EntryRules(entry).Where(rule => !rule.Ok).Select(rule => rule.Field).FirstOrDefault();
+
+        /// <summary>A text member that may be absent: "" then; null when it is there and no string.</summary>
+        public static string? Text(JsonElement value, string key)
+        {
+            var member = JsonAST.Member(value, key);
+            return member.ValueKind == JsonValueKind.Undefined ? "" : member.ValueKind == JsonValueKind.String ? member.GetString()! : null;
+        }
+
+        /// <summary>A true/false member that may be absent: false then; null when it is there and neither.</summary>
+        public static bool? Flag(JsonElement value, string key)
+        {
+            var member = JsonAST.Member(value, key);
+            return member.ValueKind switch
+            {
+                JsonValueKind.Undefined => false,
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => null,
+            };
+        }
+
+        /// <summary>A list-of-strings member that may be absent: empty then; null when it is there and no array of strings.</summary>
+        public static List<string>? Texts(JsonElement value, string key)
+        {
+            var member = JsonAST.Member(value, key);
+            if (member.ValueKind == JsonValueKind.Undefined) return new List<string>();
+            if (member.ValueKind != JsonValueKind.Array) return null;
+            var items = new List<string>();
+            foreach (var item in member.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String) return null;
+                items.Add(item.GetString()!);
+            }
+            return items;
+        }
+
+        /// <summary>One named link of a `links` object: none listed when absent; null when it is there and no string.</summary>
+        public static List<(string Name, string Url)>? Link(JsonElement links, string name)
+        {
+            var member = JsonAST.Member(links, name);
+            return member.ValueKind == JsonValueKind.Undefined ? new List<(string, string)>()
+                : member.ValueKind == JsonValueKind.String ? new List<(string, string)> { (name, member.GetString()!) } : null;
+        }
+
+        /// <summary>The links of an entry, in the page's order; a name the catalog does not define is not read. Null when `links` is no object or a link no string.</summary>
+        public static List<(string Name, string Url)>? Links(JsonElement value)
+        {
+            var links = JsonAST.Member(value, "links");
+            if (links.ValueKind == JsonValueKind.Undefined) return new List<(string, string)>();
+            if (links.ValueKind != JsonValueKind.Object) return null;
+            var all = new List<(string Name, string Url)>();
+            foreach (string name in LinkNames)
+            {
+                var link = Link(links, name);
+                if (link == null) return null;
+                all.AddRange(link);
+            }
+            return all;
+        }
+
+        /// <summary>The access a catalog's word names. No word means free only when the entry has a source; null otherwise.</summary>
+        public static SkillAccess? AccessOf(string word, string source) => word switch
+        {
+            "free" => SkillAccess.Free,
+            "email" => SkillAccess.Email,
+            "paid" => SkillAccess.Paid,
+            "" => source.Length == 0 ? null : SkillAccess.Free,
+            _ => null,
+        };
+
+        /// <summary>The kind of reason a catalog is refused for.</summary>
+        public enum ProblemKind { NotJson, NotObject, Entry, Twice }
+
+        /// <summary>Why a catalog is refused.</summary>
+        public sealed record CatalogProblem(ProblemKind Kind, string Name = "", string Field = "")
+        {
+            public static CatalogProblem NotJson() => new(ProblemKind.NotJson);
+            public static CatalogProblem NotObject() => new(ProblemKind.NotObject);
+            public static CatalogProblem OfEntry(string name, string field) => new(ProblemKind.Entry, name, field);
+            public static CatalogProblem OfTwice(string name) => new(ProblemKind.Twice, name);
+        }
+
+        /// <summary>The reason in words, as a launch and the page say it after the catalog's address.</summary>
+        public static string ProblemMessage(CatalogProblem problem) => problem.Kind switch
+        {
+            ProblemKind.NotJson => "it is not JSON",
+            ProblemKind.NotObject => "its \"catalog\" is not an object",
+            ProblemKind.Entry => $"the entry '{problem.Name}' has a wrong {problem.Field}",
+            _ => $"the entry '{problem.Name}' is there twice",
+        };
+
+        /// <summary>An entry as written, before its rules are checked; the problem names the field of the wrong JSON kind.</summary>
+        public static (CatalogEntry? Entry, CatalogProblem? Problem) Read(string name, JsonElement value)
+        {
+            if (Text(value, "description") is not { } description) return (null, CatalogProblem.OfEntry(name, "description"));
+            if (Text(value, "kind") is not { } kind) return (null, CatalogProblem.OfEntry(name, "kind"));
+            if (Text(value, "source") is not { } source) return (null, CatalogProblem.OfEntry(name, "source"));
+            if ((Text(value, "access") is { } word ? AccessOf(word, source) : null) is not { } access) return (null, CatalogProblem.OfEntry(name, "access"));
+            if (Flag(value, "default") is not { } isDefault) return (null, CatalogProblem.OfEntry(name, "default"));
+            if (Text(value, "request") is not { } request) return (null, CatalogProblem.OfEntry(name, "request"));
+            if (Text(value, "payment") is not { } payment) return (null, CatalogProblem.OfEntry(name, "payment"));
+            if (Text(value, "price") is not { } price) return (null, CatalogProblem.OfEntry(name, "price"));
+            if (Texts(value, "requires") is not { } requires) return (null, CatalogProblem.OfEntry(name, "requires"));
+            if (Texts(value, "platforms") is not { } platforms) return (null, CatalogProblem.OfEntry(name, "platforms"));
+            if (Links(value) is not { } links) return (null, CatalogProblem.OfEntry(name, "links"));
+            return (new CatalogEntry(name)
+            {
+                Description = description, Kind = KindOf(kind), Access = access, IsDefault = isDefault, Source = source, Request = request, Payment = payment,
+                Price = price, Requires = requires, Platforms = platforms, Links = links,
+            }, null);
+        }
+
+        /// <summary>One entry of a catalog, read and checked; the problem names the field it is refused for.</summary>
+        public static (CatalogEntry? Entry, CatalogProblem? Problem) Entry(string name, JsonElement value)
+        {
+            var (entry, problem) = Read(name, value);
+            if (problem != null) return (null, problem);
+            string? field = EntryProblem(entry!);
+            return field != null ? (null, CatalogProblem.OfEntry(name, field)) : (entry, null);
+        }
+
+        /// <summary>The first name a list of entries has twice; null when none.</summary>
+        public static string? Twice(IReadOnlyList<CatalogEntry> entries)
+        {
+            for (int i = 0; i < entries.Count; i++)
+                for (int j = i + 1; j < entries.Count; j++)
+                    if (entries[j].Name == entries[i].Name) return entries[i].Name;
+            return null;
+        }
+
+        /// <summary>Reads every string of a parsed document once: lean4's reader refuses an escape that is half a surrogate pair, while
+        /// JsonDocument.Parse takes it and fails only when the string is read (InvalidOperationException, which Parse answers as not JSON).</summary>
+        private static void ReadStrings(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.String) _ = element.GetString();
+            else if (element.ValueKind == JsonValueKind.Array) foreach (var item in element.EnumerateArray()) ReadStrings(item);
+            else if (element.ValueKind == JsonValueKind.Object) foreach (var property in element.EnumerateObject()) { _ = property.Name; ReadStrings(property.Value); }
+        }
+
+        /// <summary>The entries of a catalog, {"catalog": {"&lt;name&gt;": {...}}}, in its order. A text with no `catalog` lists nothing (an old
+        /// `skills.json` has only its `skills` map); a catalog is taken whole or not at all, so one wrong entry refuses it with the entry's name and field.</summary>
+        public static (List<CatalogEntry>? Entries, CatalogProblem? Problem) Parse(string text)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                ReadStrings(doc.RootElement);
+                var catalog = JsonAST.Member(doc.RootElement, "catalog");
+                if (catalog.ValueKind == JsonValueKind.Undefined) return (new List<CatalogEntry>(), null);
+                if (catalog.ValueKind != JsonValueKind.Object) return (null, CatalogProblem.NotObject());
+                var entries = new List<CatalogEntry>();
+                foreach (var member in catalog.EnumerateObject())
+                {
+                    var (entry, problem) = Entry(member.Name, member.Value);
+                    if (problem != null) return (null, problem);
+                    entries.Add(entry!);
+                }
+                string? twice = Twice(entries);
+                return twice != null ? (null, CatalogProblem.OfTwice(twice)) : (entries, null);
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException)
+            {
+                return (null, CatalogProblem.NotJson());
+            }
+        }
+
+        /// <summary>A description cut to the longest the page shows, control characters dropped.</summary>
+        public static string Short(string text)
+        {
+            var plain = text.EnumerateRunes().Where(rune => 32 <= rune.Value && rune.Value != 127).ToList();
+            if (plain.Count <= DescriptionMax) return string.Concat(plain.Select(rune => rune.ToString()));
+            return string.Concat(plain.Take(DescriptionMax - 3).Select(rune => rune.ToString())) + "...";
+        }
+
+        /// <summary>The lines of a SKILL.md's frontmatter: those between a first line `---` and the next one; none when the text does not start with one.</summary>
+        public static List<string> Frontmatter(string text)
+        {
+            var lines = text.Split("\n").Select(TextAST.AsciiTrim).ToList();
+            return lines.Count > 0 && lines[0] == "---" ? lines.Skip(1).TakeWhile(line => line != "---").ToList() : new List<string>();
+        }
+
+        /// <summary>The `description:` of a SKILL.md's frontmatter, as written on its line; "" when it has none.</summary>
+        public static string DescriptionOf(string text)
+        {
+            string? line = Frontmatter(text).FirstOrDefault(l => l.StartsWith("description:", StringComparison.Ordinal));
+            return line == null ? "" : TextAST.AsciiTrim(line["description:".Length..]);
+        }
+
+        /// <summary>The entry of a skill no catalog describes: its description from its SKILL.md, its kind from the names of its files.</summary>
+        public static CatalogEntry OfFiles(string name, string skillText, IReadOnlyList<string> files) =>
+            new(name) { Description = Short(DescriptionOf(skillText)), Kind = KindOfFiles(files) };
+
+        /// <summary>The entry of a skill the tool carries.</summary>
+        public static CatalogEntry OfEmbedded(JointSkill skill) => OfFiles(skill.Name, skill.Text, SkillRecordAST.Files(skill).Select(file => file.Name).ToList());
+
+        /// <summary>The entry of a skill an old manifest lists: a default free download.</summary>
+        public static CatalogEntry OfListed(FolderSkill skill) => new(skill.Name) { Kind = KindOfFiles(skill.Files), IsDefault = true };
+
+        /// <summary>A skill found on this PC besides the embedded ones: named in Skills of the defaults file or found in the skills folder. Present: its
+        /// SKILL.md is there; SkillText its text and Files the names of the files beside it (both empty when it is not).</summary>
+        public sealed record LocalSkill(string Name, bool Present, string SkillText, IReadOnlyList<string> Files);
+
+        /// <summary>A row of the page: a skill in one group. Usable: a launch can start on it now.</summary>
+        public sealed record SkillRow(CatalogEntry Entry, bool Usable);
+
+        /// <summary>The embedded group: the skills the tool carries, always usable.</summary>
+        public static List<SkillRow> EmbeddedRows(IReadOnlyList<JointSkill> embedded) => embedded.Select(skill => new SkillRow(OfEmbedded(skill), true)).ToList();
+
+        /// <summary>The skills found on this PC besides the embedded ones, each with the path of its SKILL.md: those the defaults name (`known`, a
+        /// path being read from the working folder), then the tool's folder skills that the skills folder holds (`held`).</summary>
+        public static List<(string Name, string Path)> Found(IEnumerable<(string Name, string Path)> known, string workspaceDir, string skillsFolder, IEnumerable<string> held) =>
+            known.Select(skill => (skill.Name, PathFromAST.FullPathFrom(skill.Path, workspaceDir)))
+                .Concat(held.Select(name => (name, PathCombineAllAST.CombineAll(skillsFolder, name, "SKILL.md")))).ToList();
+
+        /// <summary>The local group: the entries of the folder's own `skills.json` catalog alone, in its order, each usable when the skill is found in
+        /// the folder (owner 2026-12-10). A folder without one lists none.</summary>
+        public static List<SkillRow> LocalRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<LocalSkill> found) =>
+            catalog.Select(entry => new SkillRow(entry, found.Any(skill => skill.Name == entry.Name && skill.Present))).ToList();
+
+        /// <summary>The folder group: the skills found in the folder (the Skills of the defaults file and the skills folder) that the folder's
+        /// `skills.json` does not list, in the order found (owner 2026-12-10: no skill is shown twice). A skill whose file is missing is listed as
+        /// not usable, never hidden.</summary>
+        public static List<SkillRow> FolderRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<LocalSkill> found) =>
+            found.Where(skill => !catalog.Any(entry => entry.Name == skill.Name))
+                .Select(skill => new SkillRow(OfFiles(skill.Name, skill.SkillText, skill.Files), skill.Present)).ToList();
+
+        /// <summary>What the folder group says under its heading.</summary>
+        public const string FolderNote = "Found in this folder: the Skills of the defaults file and the skills folder that skills.json does not list.";
+
+        /// <summary>What the local group says under its heading: why the folder's `skills.json` is not used, else where its rows come from.</summary>
+        public static string LocalNote(string problem) =>
+            problem.Length != 0 ? problem : "Listed in skills.json of this folder.";
+
+        /// <summary>The remote group: the catalog's entries in its order, then the skills of the old `skills` map that the catalog does not describe.
+        /// Usable when the skill is embedded or found on this PC (`usable` holds those names).</summary>
+        public static List<SkillRow> RemoteRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<FolderSkill> listed, IReadOnlyList<string> usable)
+        {
+            var others = listed.Where(skill => !catalog.Any(entry => entry.Name == skill.Name)).Select(OfListed);
+            return catalog.Concat(others).Select(entry => new SkillRow(entry, usable.Contains(entry.Name))).ToList();
+        }
+
+        /// <summary>The names a launch can start on now: the embedded skills and the skills found on this PC whose file is there.</summary>
+        public static List<string> Usable(IReadOnlyList<JointSkill> embedded, IReadOnlyList<LocalSkill> found) =>
+            embedded.Select(skill => skill.Name).Concat(found.Where(skill => skill.Present).Select(skill => skill.Name)).ToList();
+
+        /// <summary>The second address of the default catalog, tried when the first does not answer (owner decision 9: GitHub first).</summary>
+        public const string SiteUrl = "https://launcher.arshucs.com/skills/skills.json";
+
+        /// <summary>A catalog address a test may name: a local http address on 127.0.0.1 with a port, of link characters only.</summary>
+        public static bool LocalUrl(string text) =>
+            text.StartsWith("http://127.0.0.1:", StringComparison.Ordinal) && text.Length > 17 && text[17..].All(IsLinkChar);
+
+        /// <summary>The addresses the remote catalog is read from, in order. `named` is the value of JOINT_SKILLS_CATALOG: `off` reads none, an https
+        /// address or a 127.0.0.1 one is the only address, and any other value is not used. With no name: none when SkillsRemote is empty, the manifest
+        /// beside the skills at SkillsRemote, and after it the launcher's site while SkillsRemote is the built-in one.</summary>
+        public static List<string> Urls(string named, string remote, string builtInRemote) =>
+            named == "off" ? new List<string>()
+            : HttpsLink(named) || LocalUrl(named) ? new List<string> { named }
+            : remote.Length == 0 ? new List<string>()
+            : remote == builtInRemote ? new List<string> { SkillFetch.ManifestUrl(remote), SiteUrl }
+            : new List<string> { SkillFetch.ManifestUrl(remote) };
+
+        /// <summary>How long a read catalog is used without asking again, in 100 ns ticks: 24 hours. A launch asks the remote address at most once in
+        /// that time, so it does not wait on the network every time.</summary>
+        public const long CacheTicks = 24L * 3600 * 10000000;
+
+        /// <summary>How long an address that did not answer is left alone, in 100 ns ticks: one hour.</summary>
+        public const long RetryTicks = 3600L * 10000000;
+
+        /// <summary>What the cache file holds: when the address was last asked and when it last answered with a catalog (ticks; Read 0: never), the
+        /// address, and the catalog as it was read ("" when never).</summary>
+        public sealed record CatalogCache(long Asked, long Read, string Url, string Text);
+
+        /// <summary>The cache file's text: the two times and the address on a line each, then the catalog as it was read.</summary>
+        public static string CacheText(CatalogCache cache) => string.Create(CultureInfo.InvariantCulture, $"{cache.Asked}\n{cache.Read}\n{cache.Url}\n{cache.Text}");
+
+        /// <summary>ASCII digits of any length as a number (lean4's digitsNat?, long.Parse here); null when the text is no digits or too long for a long.</summary>
+        private static long? DigitsNat(string source) =>
+            source.Length > 0 && source.All(char.IsAsciiDigit) && long.TryParse(source, NumberStyles.None, CultureInfo.InvariantCulture, out long value) ? value : null;
+
+        /// <summary>What a cache file holds; null when it is no cache file.</summary>
+        public static CatalogCache? CacheRead(string text)
+        {
+            string[] parts = text.Split("\n");
+            if (parts.Length < 3) return null;
+            long? asked = DigitsNat(parts[0]);
+            long? read = DigitsNat(parts[1]);
+            return asked is { } a && read is { } r ? new CatalogCache(a, r, parts[2], string.Join("\n", parts.Skip(3))) : null;
+        }
+
+        /// <summary>Whether a cache stands in for asking now: its address is one asked now, and it was asked less than a day ago when it answered
+        /// then, less than an hour ago when it did not.</summary>
+        public static bool CacheUsed(long now, IReadOnlyList<string> urls, CatalogCache cache) =>
+            cache.Asked <= now && now - cache.Asked < (cache.Asked == cache.Read ? CacheTicks : RetryTicks) && urls.Contains(cache.Url);
+
+        /// <summary>The kind of thing the page says of the remote catalog under its heading.</summary>
+        public enum RemoteKind { Off, Read, Old, Unread, Refused }
+
+        /// <summary>What the page says of the remote catalog under its heading.</summary>
+        public sealed record RemoteState(RemoteKind Kind, string Url = "", string Date = "", string Why = "")
+        {
+            public static RemoteState Off() => new(RemoteKind.Off);
+            public static RemoteState OfRead(string url, string date) => new(RemoteKind.Read, url, date);
+            public static RemoteState OfOld(string url, string date, string why) => new(RemoteKind.Old, url, date, why);
+            public static RemoteState OfUnread(string url, string why) => new(RemoteKind.Unread, url, "", why);
+            public static RemoteState OfRefused(string url, string why) => new(RemoteKind.Refused, url, "", why);
+        }
+
+        /// <summary>The sentence of a remote state.</summary>
+        public static string RemoteText(RemoteState state) => state.Kind switch
+        {
+            RemoteKind.Off => "The remote catalog is not read (SkillsRemote is empty or JOINT_SKILLS_CATALOG is off).",
+            RemoteKind.Read => $"Read from {state.Url} on {state.Date}.",
+            RemoteKind.Old => $"The remote catalog could not be read now ({state.Why}): this is the list read from {state.Url} on {state.Date}.",
+            RemoteKind.Unread => $"The remote catalog could not be read: {state.Url} ({state.Why}).",
+            _ => $"The remote catalog at {state.Url} is not used: {state.Why}.",
+        };
+
+        /// <summary>Why the value of JOINT_SKILLS_CATALOG is not used; null when it is empty, `off` or an address that may be read.</summary>
+        public static string? NamedProblem(string named) =>
+            named.Length == 0 || named == "off" || HttpsLink(named) || LocalUrl(named) ? null
+            : $"JOINT_SKILLS_CATALOG '{named}' is neither off, an https address nor an http://127.0.0.1:<port>/ address: it is not used.";
+
+        /// <summary>Whether the remote address is asked now: there is one, and no cache that stands in for it.</summary>
+        public static bool Asks(long now, CatalogCache? cache, IReadOnlyList<string> urls) =>
+            urls.Count > 0 && !(cache != null && CacheUsed(now, urls, cache));
+
+        /// <summary>The entries of a catalog text with the skills its old `skills` map lists (none when it has no such map).</summary>
+        public static (List<CatalogEntry>? Entries, List<FolderSkill>? Listed, CatalogProblem? Problem) Listing(string text)
+        {
+            var (entries, problem) = Parse(text);
+            if (problem != null) return (null, null, problem);
+            var (skills, _) = SkillFetch.ParseManifest(text);
+            return (entries, skills != null ? skills.ToList() : new List<FolderSkill>(), null);
+        }
+
+        /// <summary>Whether an answer is a catalog: only such an answer is kept.</summary>
+        public static bool Keeps((string Url, string Text)? answer) => answer is { } a && Parse(a.Text).Problem == null;
+
+        /// <summary>The cache file when the address did not answer with a catalog at `now`: what was read before for these addresses with the new time of
+        /// asking, and with nothing read before, the first address with nothing read.</summary>
+        public static CatalogCache CacheKept(long now, CatalogCache? cache, IReadOnlyList<string> urls) =>
+            cache != null && urls.Contains(cache.Url) ? cache with { Asked = now } : new CatalogCache(now, 0, urls.Count > 0 ? urls[0] : "", "");
+
+        /// <summary>The cache file after the address was asked at `now`: the answer when it is a catalog, else what was kept (CacheKept).</summary>
+        public static CatalogCache CacheAfter(long now, (string Url, string Text)? answer, CatalogCache? cache, IReadOnlyList<string> urls) =>
+            answer is { } a && Keeps(answer) ? new CatalogCache(now, now, a.Url, a.Text) : CacheKept(now, cache, urls);
+
+        /// <summary>lean4's roundTripUtc: DateTime.UtcNow.ToString("o") of a time in 100 ns ticks since 1970-01-01 UTC.</summary>
+        private static string RoundTripUtc(long ticks) => new DateTime(DateTime.UnixEpoch.Ticks + ticks, DateTimeKind.Utc).ToString("o", CultureInfo.InvariantCulture);
+
+        /// <summary>Why nothing newer was read: the reason given now, else when the address was last asked without an answer.</summary>
+        public static string Why(string why, CatalogCache cache) => why.Length == 0 ? $"no answer when asked on {RoundTripUtc(cache.Asked)}" : why;
+
+        /// <summary>The remote group from the cache: read on its date when the address answered the last time it was asked, the old list with the reason
+        /// when it did not, and nothing but the reason when no catalog was ever read.</summary>
+        public static (RemoteState State, List<CatalogEntry> Entries, List<FolderSkill> Listed) FromCache(string why, CatalogCache cache)
+        {
+            var (entries, listed, problem) = Listing(cache.Text);
+            if (problem != null || cache.Read == 0) return (RemoteState.OfUnread(cache.Url, Why(why, cache)), new List<CatalogEntry>(), new List<FolderSkill>());
+            if (cache.Asked == cache.Read) return (RemoteState.OfRead(cache.Url, RoundTripUtc(cache.Read)), entries!, listed!);
+            return (RemoteState.OfOld(cache.Url, RoundTripUtc(cache.Read), Why(why, cache)), entries!, listed!);
+        }
+
+        /// <summary>What the remote group shows: its state, the catalog's entries and the skills of the old map. `answer` is the address that answered
+        /// now with its text (null: none was asked, or none answered, with `why`), `cache` what the cache file holds. An answer that is no catalog is
+        /// said, not replaced by the cache; with no answer the cache for these addresses is shown, and with neither the first address and why.</summary>
+        public static (RemoteState State, List<CatalogEntry> Entries, List<FolderSkill> Listed) RemoteOf(
+            long now, (string Url, string Text)? answer, string why, CatalogCache? cache, IReadOnlyList<string> urls)
+        {
+            if (urls.Count == 0) return (RemoteState.Off(), new List<CatalogEntry>(), new List<FolderSkill>());
+            if (answer is { } a)
+            {
+                var (entries, listed, problem) = Listing(a.Text);
+                return problem != null
+                    ? (RemoteState.OfRefused(a.Url, ProblemMessage(problem)), new List<CatalogEntry>(), new List<FolderSkill>())
+                    : (RemoteState.OfRead(a.Url, RoundTripUtc(now)), entries!, listed!);
+            }
+            return cache != null && urls.Contains(cache.Url)
+                ? FromCache(why, cache)
+                : (RemoteState.OfUnread(urls[0], why), new List<CatalogEntry>(), new List<FolderSkill>());
+        }
+
+        /// <summary>The folder's own catalog (`text`: the content of its `skills.json`, null when it has none): its entries, and why it is not used ("" when
+        /// it is, or there is none).</summary>
+        public static (List<CatalogEntry> Entries, string Why) LocalOf(string file, string? text)
+        {
+            if (text == null) return (new List<CatalogEntry>(), "");
+            var (entries, problem) = Parse(text);
+            return problem == null ? (entries!, "") : (new List<CatalogEntry>(), $"{file} is not used: {ProblemMessage(problem)}.");
+        }
+
+        /// <summary>The mail a request for a skill opens: the catalog's address with the subject filled in (a skill name needs no encoding).</summary>
+        public static string RequestLink(CatalogEntry entry) => $"{entry.Request}?subject=Skill%20request:%20{entry.Name}";
+
+        /// <summary>A link of the page that opens in a new tab, so the first page stays in its own.</summary>
+        public static string Anchor(string url, string label) =>
+            $"<a href=\"{WebUtility.HtmlEncode(url)}\" target=\"_blank\" rel=\"noopener\">{WebUtility.HtmlEncode(label)}</a>";
+
+        /// <summary>The skill whose row carries the "Send feedback" link.</summary>
+        public const string FeedbackSkill = "joint-feedback";
+
+        /// <summary>The "Send feedback" link of the joint-feedback row: a short mail without the log, which the skill adds. "" when there is no link.</summary>
+        public static string FeedbackOffer(string feedbackLink) =>
+            feedbackLink.Length == 0 ? ""
+            : "<br>" + Anchor(feedbackLink, "Send feedback") + " now: a short mail with the launcher's facts. To send its log with it, load the skill.";
+
+        /// <summary>What a row offers: the words that load a usable skill and the command that starts on it (and the joint-feedback row's mail link); a
+        /// default download that the next launch fetches; where a free skill's files are; the request mail; the payment page.</summary>
+        public static string Offer(string launch, string feedbackLink, SkillRow row)
+        {
+            var entry = row.Entry;
+            if (row.Usable)
+                return $"Say <code>load {WebUtility.HtmlEncode(entry.Name)}</code> to the harness, or start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code>" +
+                    (entry.Name == FeedbackSkill ? FeedbackOffer(feedbackLink) : "");
+            switch (entry.Access)
+            {
+                case SkillAccess.Email:
+                    return "Not installed. " + Anchor(RequestLink(entry), "Ask for it by email");
+                case SkillAccess.Paid:
+                    return "Not installed. " + Anchor(entry.Payment, "Buy it" + (entry.Price.Length == 0 ? "" : $" ({entry.Price})"));
+                default:
+                    return entry.IsDefault ? "Not installed. A launch downloads it when the harness's skills folder lacks it."
+                        : entry.Source.Length == 0 ? "Not available: its SKILL.md is not on this PC."
+                        : $"Not installed. Its files are at <code>{WebUtility.HtmlEncode(entry.Source)}</code>.";
+            }
+        }
+
+        /// <summary>A small label of a row.</summary>
+        public static string Tag(string text) => $"<span class=\"tag\">{WebUtility.HtmlEncode(text)}</span>";
+
+        /// <summary>A tag with a mark, which colours it: `warn` or `ok`.</summary>
+        public static string MarkedTag(string mark, string text) => $"<span class=\"tag {mark}\">{WebUtility.HtmlEncode(text)}</span>";
+
+        /// <summary>An optional line of a row: nothing when there is no text. `text` is markup already.</summary>
+        public static string Line(string cls, string text) => text.Length == 0 ? "" : $"\n      <div class=\"{cls}\">{text}</div>";
+
+        /// <summary>One row: the name with its kind, access and state, then the description, the kind's warning, what is needed, the offer and the links.</summary>
+        public static string RowHtml(string launch, string feedbackLink, SkillRow row)
+        {
+            var entry = row.Entry;
+            var needs = new List<string>();
+            if (entry.Requires.Count > 0) needs.Add("Needs: " + string.Join(", ", entry.Requires));
+            if (entry.Platforms.Count > 0) needs.Add("Runs on: " + string.Join(", ", entry.Platforms));
+            string links = string.Join(" ", entry.Links.Select(link => Anchor(link.Url, link.Name)));
+            return $"    <li class=\"skill\">\n      <div><strong>{WebUtility.HtmlEncode(entry.Name)}</strong> " +
+                (entry.Kind == SkillKind.Markdown ? Tag(KindWord(entry.Kind)) : MarkedTag("warn", KindWord(entry.Kind))) + " " +
+                Tag(AccessWord(entry.Access)) + " " +
+                (row.Usable ? MarkedTag("ok", "installed") : Tag("not installed")) + "</div>" +
+                Line("desc", WebUtility.HtmlEncode(entry.Description)) +
+                Line("warn", WebUtility.HtmlEncode(KindWarning(entry.Kind))) +
+                Line("desc", WebUtility.HtmlEncode(string.Join("; ", needs))) +
+                Line("get", Offer(launch, feedbackLink, row)) +
+                Line("links", links) + "\n    </li>\n";
+        }
+
+        /// <summary>One group: its heading with the count, its note (plain text) and its rows, or that it lists nothing.</summary>
+        public static string GroupHtml(string launch, string feedbackLink, string title, string note, IReadOnlyList<SkillRow> rows) =>
+            $"  <h2>{WebUtility.HtmlEncode(title)} ({rows.Count})</h2>\n" +
+            (note.Length == 0 ? "" : $"  <p class=\"sub\">{WebUtility.HtmlEncode(note)}</p>\n") +
+            (rows.Count == 0 ? "  <p class=\"sub\">None.</p>\n" : "  <ul class=\"skills\">\n" + string.Concat(rows.Select(row => RowHtml(launch, feedbackLink, row))) + "  </ul>\n");
+
+        /// <summary>Where the section starts in the page.</summary>
+        public const string SectionStart = "<!-- skills -->\n";
+
+        /// <summary>Where the section ends in the page.</summary>
+        public const string SectionEnd = "<!-- /skills -->\n";
+
+        /// <summary>The styles of the section, inside the section so a page of any tool takes them with it.</summary>
+        public const string Style =
+            "  <style>\n" +
+            "    h2 { font-size: 18px; margin: 32px 0 4px; } h3 { font-size: 15px; margin: 22px 0 2px; }\n" +
+            "    ul.skills { list-style: none; padding: 0; margin: 8px 0; } li.skill { margin: 0 0 10px; padding: 10px 12px; background: var(--code); border-radius: 6px; }\n" +
+            "    .tag { font-size: 12px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--muted); color: var(--muted); }\n" +
+            "    .tag.ok { border-color: #2e7d32; color: #2e7d32; } .tag.warn { border-color: #b26a00; color: #b26a00; }\n" +
+            "    .desc { color: var(--muted); font-size: 14px; } .warn { color: #b26a00; font-size: 14px; } .get, .links { font-size: 14px; margin-top: 4px; }\n" +
+            "    li.skill code { background: var(--bg); }\n" +
+            "  </style>\n";
+
+        /// <summary>The section that lists the four groups. `launch` is the command that runs the tool; `feedbackLink` the mail link of the
+        /// joint-feedback row ("" for none); `localNote` what the local group says under its heading (LocalNote).</summary>
+        public static string Section(string launch, string feedbackLink, IReadOnlyList<SkillRow> embedded, IReadOnlyList<SkillRow> folders, IReadOnlyList<SkillRow> locals, IReadOnlyList<SkillRow> remotes, string localNote, RemoteState remote) =>
+            SectionStart + Style +
+            GroupHtml(launch, feedbackLink, "Embedded Skills", "Carried by this launcher.", embedded) +
+            GroupHtml(launch, feedbackLink, "Folder Skills", FolderNote, folders) +
+            GroupHtml(launch, feedbackLink, "Local Skills", localNote, locals) +
+            GroupHtml(launch, feedbackLink, "Remote Skills", RemoteText(remote), remotes) +
+            SectionEnd;
+
+        /// <summary>The section from what a tool gathered: the skills it carries, the folder's own catalog (its file and content), the skills found on
+        /// this PC, and what the remote group shows.</summary>
+        public static string SectionOf(string launch, string feedbackLink, IReadOnlyList<JointSkill> embedded, string localFile, string? localText,
+            IReadOnlyList<LocalSkill> found, (RemoteState State, List<CatalogEntry> Entries, List<FolderSkill> Listed) remote)
+        {
+            var localCatalog = LocalOf(localFile, localText);
+            return Section(launch, feedbackLink, EmbeddedRows(embedded), FolderRows(localCatalog.Entries, found), LocalRows(localCatalog.Entries, found),
+                RemoteRows(remote.Entries, remote.Listed, Usable(embedded, found)), LocalNote(localCatalog.Why), remote.State);
+        }
+
+        /// <summary>The end of a page's body, which the section goes before.</summary>
+        public const string BodyEnd = "</body>";
+
+        /// <summary>The page with the section: in place of the section it already has, else before the end of its body; unchanged when it has neither.</summary>
+        public static string WithSection(string page, string listing)
+        {
+            string[] parts = page.Split(SectionStart);
+            if (parts.Length == 2)
+            {
+                string[] rest = parts[1].Split(SectionEnd);
+                return rest.Length == 2 ? parts[0] + listing + rest[1] : page;
+            }
+            if (parts.Length == 1)
+            {
+                string[] body = page.Split(BodyEnd);
+                return body.Length == 2 ? body[0] + listing + BodyEnd + body[1] : page;
+            }
+            return page;
+        }
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillCatalogIO, the csharp side of lean4/ArshuCore/ArshuCore/SkillCatalogIOAST.lean: what a launcher reads to list the skills on its
+/// first page (PLAN_SKILLS_DOWNLOAD.md): the skills found on this PC, the folder's own `skills.json`, and the remote catalog with its cache file.
+/// Every decision is SkillCatalogAST's (which address, whether it is asked, what is kept, what the page says); here are only the reads and the one
+/// write of the cache file. What a tool owns (its tag, its embedded skills, its session folder, its SkillsRemote) comes in as a parameter. A core
+/// file for `#:include ../ArshuCore/SkillCatalogIOAST.cs` (after SkillCatalogAST.cs, SkillFetchAST.cs, TextAST.cs, ProcessAST.cs, PathAST.cs, PathCombineAllAST.cs and
+/// PathDirectoryAST.cs): no Main; a tool says `using static SkillCatalogIOAST;`. lean4's `env` is Environment.GetEnvironmentVariable and `utcTicks`
+/// is DateTime.UtcNow in 100 ns ticks since 1970-01-01 (the epoch of the cache file, as lean4 writes it).
+/// </summary>
+static class SkillCatalogIOAST
+{
+    internal static class SkillCatalogIO
+    {
+        /// <summary>The cache of the remote catalog, in the tool's session folder.</summary>
+        public const string CacheName = "skills-remote.txt";
+
+        private static readonly UTF8Encoding Utf8 = new(false, true);
+
+        /// <summary>Whether a path is a file that is there.</summary>
+        public static bool FileThere(string file) => File.Exists(file) && !Directory.Exists(file);
+
+        /// <summary>A file's text when it is there, null when it is not.</summary>
+        public static string? ReadIf(string file) => FileThere(file) ? Utf8.GetString(File.ReadAllBytes(file)) : null;
+
+        /// <summary>A skill found on this PC with what the first page says of it: its SKILL.md's text and the names of the files beside it.</summary>
+        public static SkillCatalog.LocalSkill LocalAt((string Name, string Path) found)
+        {
+            if (!FileThere(found.Path)) return new SkillCatalog.LocalSkill(found.Name, false, "", new List<string>());
+            var beside = Directory.EnumerateFileSystemEntries(PathDirectoryAST.DirectoryName(found.Path)).Select(entry => Path.GetFileName(entry)).ToList();
+            return new SkillCatalog.LocalSkill(found.Name, true, Utf8.GetString(File.ReadAllBytes(found.Path)), beside);
+        }
+
+        /// <summary>The first address that answers, with its text; else why the last one asked did not (curl, with short waits: 2 s to connect, 3 s in
+        /// all, 1 MB at most).</summary>
+        public static ((string Url, string Text)? Answer, string Why) Ask(IReadOnlyList<string> urls)
+        {
+            string why = "";
+            foreach (string url in urls)
+            {
+                var (output, code) = ProcessAST.RunTool("curl", new[] { "-fsSL", "--connect-timeout", "2", "--max-time", "3", "--max-filesize", "1048576", url });
+                if (code == 0) return ((url, output), "");
+                why = TextAST.AsciiTrim(output);
+            }
+            return (null, why);
+        }
+
+        /// <summary>What the remote group of the first page shows. The address is asked only when no cache stands in for it (SkillCatalog.Asks), and the
+        /// cache file then records the asking, so a launch waits on the network at most once a day, once an hour while the address does not answer.</summary>
+        public static (SkillCatalog.RemoteState State, List<SkillCatalog.CatalogEntry> Entries, List<FolderSkill> Listed) RemoteRead(
+            string tag, string remote, string builtInRemote, string deskDir)
+        {
+            string named = Environment.GetEnvironmentVariable("JOINT_SKILLS_CATALOG") ?? "";
+            if (SkillCatalog.NamedProblem(named) is { } problem) Console.WriteLine($"[{tag}] {problem}");
+            var urls = SkillCatalog.Urls(named, remote, builtInRemote);
+            string cacheFile = PathAST.Combine(deskDir, CacheName);
+            var cache = ReadIf(cacheFile) is { } cacheText ? SkillCatalog.CacheRead(cacheText) : null;
+            long now = DateTime.UtcNow.Ticks - DateTime.UnixEpoch.Ticks;
+            if (!SkillCatalog.Asks(now, cache, urls)) return SkillCatalog.RemoteOf(now, null, "", cache, urls);
+            var (answer, why) = Ask(urls);
+            var kept = SkillCatalog.CacheAfter(now, answer, cache, urls);
+            File.WriteAllText(cacheFile, SkillCatalog.CacheText(kept), new UTF8Encoding(false));
+            return SkillCatalog.RemoteOf(now, answer, why, kept, urls);
+        }
+
+        /// <summary>The section of the first page that lists the skills: embedded, local and remote. `found` are the skills of this PC besides the
+        /// embedded ones, each with the path of its SKILL.md; `feedbackLink` the mail link of the joint-feedback row ("" for none).</summary>
+        public static string SectionRead(string tag, string launch, string feedbackLink, string workspaceDir, string deskDir, string remote, string builtInRemote,
+            IReadOnlyList<JointSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
+        {
+            string localFile = PathAST.Combine(workspaceDir, SkillFetch.ManifestName);
+            return SkillCatalog.SectionOf(launch, feedbackLink, embedded, localFile, ReadIf(localFile), found.Select(LocalAt).ToList(),
+                RemoteRead(tag, remote, builtInRemote, deskDir));
+        }
+
+        /// <summary>The first page with its list of skills. A list that cannot be made does not stop the launch: the page goes without it and the console
+        /// says why.</summary>
+        public static string Page(string tag, string launch, string feedbackLink, string page, string workspaceDir, string deskDir, string remote, string builtInRemote,
+            IReadOnlyList<JointSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
+        {
+            try
+            {
+                return SkillCatalog.WithSection(page, SectionRead(tag, launch, feedbackLink, workspaceDir, deskDir, remote, builtInRemote, embedded, found));
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"[{tag}] the first page lists no skills: {e.Message}");
+                return page;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// ArshuCore.Feedback, the csharp side of lean4/ArshuCore/ArshuCore/FeedbackAST.lean: what the joint-feedback skill and a launcher's `--feedback`
+/// and `--feedback-send` compute (PLAN_SKILLS_DOWNLOAD.md, section "joint-feedback"): the mail link (`mailto:` with the subject and the body
+/// percent-encoded, cut to the length Windows hands to a mail program), the redaction of a log (the home folder, the user's name between two
+/// separators, the value after a secret's marker), the feedback file's text and the mail's body (the first page's "Send feedback" link is on the joint-feedback row,
+/// SkillCatalogAST.cs). The
+/// tool sends nothing: it writes a file and opens a link. A core file for `#:include ../ArshuCore/FeedbackAST.cs` (after TextAST.cs): no Main; a
+/// tool says `using static FeedbackAST;`. lean4's `htmlEncode` is WebUtility.HtmlEncode and `replaceLineEndings` is ReplaceLineEndings("\n")
+/// here (csharp/ToolsStructure/bclSubstitutes.json); lean4's characters are code points, so the body is cut by runes.
+/// </summary>
+static class FeedbackAST
+{
+    internal static class Feedback
+    {
+        // ---- the mail link ----
+
+        /// <summary>Where feedback goes when nothing names another address (owner decision 13, 2026-12-10).</summary>
+        public const string Address = "srid68@gmail.com";
+
+        /// <summary>The longest mail link: Windows hands a link of about 2000 characters to the mail program.</summary>
+        public const int LinkMax = 2000;
+
+        /// <summary>A character a mail link carries as it is: the unreserved characters of RFC 3986.</summary>
+        public static bool Unreserved(int c) =>
+            (65 <= c && c <= 90) || (97 <= c && c <= 122) || (48 <= c && c <= 57) || c == '-' || c == '.' || c == '_' || c == '~';
+
+        /// <summary>A hexadecimal digit in upper case, of a number below 16.</summary>
+        public static char HexUpper(int n) => n < 10 ? (char)(48 + n) : (char)(55 + n);
+
+        /// <summary>One byte in a mail link: an unreserved ASCII character as it is, any other byte as %XX.</summary>
+        public static string PercentByte(byte b) =>
+            b < 128 && Unreserved(b) ? ((char)b).ToString() : new string(new[] { '%', HexUpper(b / 16), HexUpper(b % 16) });
+
+        /// <summary>A text as a mail link carries it: its UTF-8 bytes, an unreserved one as it is and every other one as %XX.</summary>
+        public static string Percent(string text) => string.Concat(Encoding.UTF8.GetBytes(text).Select(PercentByte));
+
+        /// <summary>The start of a mail link: the address and the subject percent-encoded, up to the body.</summary>
+        public static string MailHead(string address, string subject) =>
+            "mailto:" + address + "?subject=" + Percent(subject) + "&body=";
+
+        /// <summary>The mail link: its head, then the body percent-encoded.</summary>
+        public static string MailLink(string address, string subject, string body) =>
+            MailHead(address, subject) + Percent(body);
+
+        /// <summary>How many characters of a link one character (a rune) of the body takes.</summary>
+        public static int Width(Rune c) => Percent(c.ToString()).Length;
+
+        /// <summary>The longest start of a body, in whole characters, that takes at most `room` characters of the link.</summary>
+        public static List<Rune> FitChars(int room, List<Rune> body)
+        {
+            var kept = new List<Rune>();
+            foreach (Rune c in body)
+            {
+                int width = Width(c);
+                if (width > room) break;
+                kept.Add(c);
+                room -= width;
+            }
+            return kept;
+        }
+
+        /// <summary>The mail link with the body cut, at a whole character, so the link stays within LinkMax (the subject and the address are
+        /// never cut).</summary>
+        public static string MailLinkFit(string address, string subject, string body)
+        {
+            int head = MailHead(address, subject).EnumerateRunes().Count();
+            return MailLink(address, subject, string.Concat(FitChars(Math.Max(0, LinkMax - head), body.EnumerateRunes().ToList())));
+        }
+
+        // ---- redaction ----
+
+        /// <summary>What a hidden value reads.</summary>
+        public const string Removed = "[removed]";
+
+        /// <summary>Where a secret's value ends: a space, a tab, a line end, a quote, or a separator of a query, a list or markup.</summary>
+        public static bool Stop(char c) =>
+            c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '"' || c == '\'' || c == '&' || c == ',' || c == ';' || c == '<' || c == '>';
+
+        /// <summary>The text after a secret's marker with its value hidden: the spaces and one opening quote stay, the value up to the next stop
+        /// character becomes [removed], the rest stays; unchanged when there is no value.</summary>
+        public static string HideValue(string after)
+        {
+            int i = 0;
+            while (i < after.Length && after[i] == ' ') i++;
+            int valueStart = i < after.Length && after[i] == '"' ? i + 1 : i;
+            int valueEnd = valueStart;
+            while (valueEnd < after.Length && !Stop(after[valueEnd])) valueEnd++;
+            if (valueEnd == valueStart) return after;
+            return after[..valueStart] + Removed + after[valueEnd..];
+        }
+
+        /// <summary>The markers a secret follows in a log or a settings file, in the order they are applied.</summary>
+        public static readonly string[] SecretMarkers = { "Bearer ", "token=", "key=", "Authorization: ", "\"token\":" };
+
+        /// <summary>A text with the value after every occurrence of one marker hidden.</summary>
+        public static string HideAfter(string text, string marker)
+        {
+            string[] parts = text.Split(marker);
+            return parts[0] + string.Concat(parts.Skip(1).Select(part => marker + HideValue(part)));
+        }
+
+        /// <summary>A text with every occurrence of a pattern replaced; an empty pattern changes nothing.</summary>
+        public static string Replace(string text, string pattern, string replacement) =>
+            pattern.Length == 0 ? text : string.Join(replacement, text.Split(pattern));
+
+        /// <summary>A path with each backslash a slash and each slash a backslash.</summary>
+        public static string SwapSeparators(string path) =>
+            new string(path.Select(c => c == '\\' ? '/' : c == '/' ? '\\' : c).ToArray());
+
+        /// <summary>A text as it may leave the PC: the home folder, written with either separator or with its backslashes doubled as JSON writes
+        /// them, is ~; the user's name between two separators is &lt;user&gt;; the value after every secret's marker is [removed]. An empty home or
+        /// user name hides nothing of its own.</summary>
+        public static string Redact(string home, string user, string text)
+        {
+            string t = Replace(Replace(text, home, "~"), SwapSeparators(home), "~");
+            if (home.Contains('\\')) t = Replace(t, Replace(home, "\\", "\\\\"), "~");
+            if (user.Length != 0) t = Replace(Replace(t, "\\" + user + "\\", "\\<user>\\"), "/" + user + "/", "/<user>/");
+            return SecretMarkers.Aggregate(t, HideAfter);
+        }
+
+        // ---- the feedback file and the mail ----
+
+        /// <summary>The last `count` lines of a text (all of them when it has fewer), each line end made LF.</summary>
+        public static string Tail(int count, string text)
+        {
+            string[] lines = text.ReplaceLineEndings("\n").Split("\n");
+            return string.Join("\n", lines.Skip(Math.Max(0, lines.Length - count)));
+        }
+
+        /// <summary>The first `count` lines of a text, each line end made LF.</summary>
+        public static string Head(int count, string text) => string.Join("\n", text.ReplaceLineEndings("\n").Split("\n").Take(count));
+
+        /// <summary>What `--feedback-send` prints, so a PC with no mail program can send the mail from webmail: the address, the subject and the
+        /// file.</summary>
+        public static string SentLine(string tag, string address, string subject, string file) =>
+            $"[{tag}] a mail to {address} is open in your mail program" +
+            (file.Length == 0 ? "" : $"; attach {file} (its folder is open)") +
+            $". Read it and send it. With no mail program, send it to {address} with the subject \"{subject}\"" +
+            (file.Length == 0 ? "." : " and the file attached.");
+
+        /// <summary>A text that ends with one line end: unchanged when it has one or is empty.</summary>
+        public static string EndLine(string text) => text.Length == 0 || text.EndsWith('\n') ? text : text + "\n";
+
+        /// <summary>The feedback file: its title, one "name: value" line per fact, then each section under its "== title ==" line.</summary>
+        public static string FileText(string tool, IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<(string Title, string Text)> sections) =>
+            $"{tool} feedback\n" + string.Concat(facts.Select(fact => $"{fact.Name}: {fact.Value}\n")) +
+            string.Concat(sections.Select(part => $"\n== {part.Title} ==\n" + EndLine(part.Text.Length == 0 ? "(none)" : part.Text)));
+
+        /// <summary>The mail's subject.</summary>
+        public static string Subject(string tool) => $"Feedback: {tool}";
+
+        /// <summary>The mail's body: the file to attach first (when there is one), then the facts, then what the user said or the question to
+        /// answer; a link that is too long cuts the end, so the user's words go last.</summary>
+        public static string MailBody(string file, IReadOnlyList<(string Name, string Value)> facts, string note) =>
+            (file.Length == 0 ? "" : $"Please attach this file to the mail: {file}\n\n") +
+            string.Concat(facts.Select(fact => $"{fact.Name}: {fact.Value}\n")) +
+            "\nWhat happened, and what did you expect?\n" + TextAST.AsciiTrim(note);
+
+        /// <summary>The words that mark a line of the feedback file as one that reports a problem.</summary>
+        public static readonly string[] ProblemMarkers = { "Error", "error", "FAIL", "missing", "not found", "refused", "did not", "cannot" };
+
+        /// <summary>Whether a line of the feedback file reports a problem: it holds one of ProblemMarkers.</summary>
+        public static bool ProblemLine(string line) => ProblemMarkers.Any(marker => line.Contains(marker, StringComparison.Ordinal));
+
+        /// <summary>The title of the feedback file's section that holds the user's own words.</summary>
+        public const string NoteTitle = "note";
+
+        /// <summary>The lines of the feedback file outside the section titled `skip` (its "== skip ==" line up to the next "== " line), in the
+        /// file's order; `inSkip` says whether the lines start inside it.</summary>
+        public static List<string> Outside(string skip, bool inSkip, IEnumerable<string> lines)
+        {
+            var kept = new List<string>();
+            foreach (string line in lines)
+            {
+                if (line.StartsWith("== ", StringComparison.Ordinal)) inSkip = line == $"== {skip} ==";
+                if (!inSkip) kept.Add(line);
+            }
+            return kept;
+        }
+
+        /// <summary>The lines of the feedback file that report a problem, in the file's order; the user's note is not among them (its words are
+        /// already in the mail).</summary>
+        public static List<string> KeyLines(string text) => Outside(NoteTitle, false, text.Split('\n')).Where(ProblemLine).ToList();
+
+        /// <summary>The end of the mail's body: the lines of the attached file that report a problem, so a mail sent without the file still says what
+        /// went wrong ("" when there are none). It goes after the user's words: a link that is too long cuts these lines first.</summary>
+        public static string ProblemSection(IReadOnlyList<string> keys) =>
+            keys.Count == 0 ? "" : "\n\nLines of the attached file that report a problem:\n" + string.Concat(keys.Select(key => key + "\n"));
+
+        /// <summary>The facts a feedback mail and file carry: the command that runs the launcher, the OS, the runtime, the harness it runs under
+        /// (null: a launcher that has none leaves the line out) and the browser it found.</summary>
+        public static List<(string Name, string Value)> FactsOf(string launch, string os, string runtime, string? harness, string browser)
+        {
+            var facts = new List<(string Name, string Value)> { ("launcher", launch), ("os", os), ("runtime", runtime) };
+            if (harness != null) facts.Add(("harness", harness));
+            facts.Add(("browser", browser.Length == 0 ? "none" : browser));
+            return facts;
+        }
+
+        /// <summary>The facts with the home folder and the user's name hidden.</summary>
+        public static List<(string Name, string Value)> FactsRedacted(string home, string user, IReadOnlyList<(string Name, string Value)> facts) =>
+            facts.Select(fact => (fact.Name, Redact(home, user, fact.Value))).ToList();
+
+        /// <summary>The mail link of the first page's "Send feedback": the facts, no file, no note.</summary>
+        public static string PageLink(string tag, string home, string user, IReadOnlyList<(string Name, string Value)> facts) =>
+            Feedback.MailLinkFit(Feedback.Address, Feedback.Subject(tag), Feedback.MailBody("", Feedback.FactsRedacted(home, user, facts), ""));
+
+        /// <summary>The arguments that open Explorer on the folder of `file` with the file selected (Windows).</summary>
+        public static string[] RevealArgs(string file) => new[] { "/select," + file };
+
+        // ---- the launcher log ----
+
+        /// <summary>The log every launcher keeps of the lines it prints, in its session folder (.joint/&lt;tool&gt;/).</summary>
+        public const string LauncherLogName = "launcher.log";
+
+        /// <summary>The most lines the log holds before it is cut.</summary>
+        public const int LauncherLogLimit = 4000;
+
+        /// <summary>The lines a cut log keeps: the newest.</summary>
+        public const int LauncherLogKeep = 2000;
+
+        /// <summary>How many lines of the log the feedback file carries: the newest.</summary>
+        public const int LauncherLogTailCount = 100;
+
+        /// <summary>One printed line as the log keeps it: its UTC time to the millisecond (ticks of 100 ns since 1970-01-01), a space, the line,
+        /// a line end.</summary>
+        public static string LauncherLogLine(long ticks, string line) =>
+            new DateTime(DateTime.UnixEpoch.Ticks + ticks, DateTimeKind.Utc).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture) +
+            " " + line + "\n";
+
+        /// <summary>A line without the carriage return a CRLF line end leaves on it.</summary>
+        public static string LauncherLogDropCr(string line) => line.EndsWith('\r') ? line[..^1] : line;
+
+        /// <summary>What printing `chunk` after the unended `pending` gives: the lines it ends (without their line ends) and the start of the next
+        /// line.</summary>
+        public static (List<string> Lines, string Next) LauncherLogSplit(string pending, string chunk)
+        {
+            string[] parts = (pending + chunk).Split('\n');
+            return (parts.Take(parts.Length - 1).Select(LauncherLogDropCr).ToList(), parts[^1]);
+        }
+
+        /// <summary>The lines a log keeps: all of them up to LauncherLogLimit, else the newest LauncherLogKeep.</summary>
+        public static List<string> LauncherLogCut(IReadOnlyList<string> lines) =>
+            lines.Count <= LauncherLogLimit ? lines.ToList() : lines.Skip(lines.Count - LauncherLogKeep).ToList();
+
+        /// <summary>The log's lines: each line end made LF, the empty lines left out.</summary>
+        public static List<string> LauncherLogLines(string text) => text.ReplaceLineEndings("\n").Split('\n').Where(line => line.Length != 0).ToList();
+
+        /// <summary>Whether the log has grown past LauncherLogLimit lines and is written again, cut.</summary>
+        public static bool LauncherLogCutNeeded(string text) => LauncherLogLines(text).Count > LauncherLogLimit;
+
+        /// <summary>The log's text after the cut: its kept lines, each ended with LF.</summary>
+        public static string LauncherLogCutText(string text) => string.Concat(LauncherLogCut(LauncherLogLines(text)).Select(line => line + "\n"));
+
+        /// <summary>What a launcher prints when its log cannot be written: the launch goes on, the log stops.</summary>
+        public static string LauncherLogFailedLine(string tag, string file, string why) =>
+            $"[{tag}] the launcher log {file} cannot be written ({why}); the launch goes on without it.";
+    }
+}
+
+/// <summary>
+/// ArshuCore.LauncherLog, the csharp side of lean4/ArshuCore/ArshuCore/LauncherLogAST.lean: the log every launcher keeps of the lines it prints
+/// (PLAN_SKILLS_DOWNLOAD.md, slice 3). The launcher's Console.Out is passed through a writer that prints each text and keeps each line it ends,
+/// with its UTC time, in `.joint/&lt;tool&gt;/launcher.log`. Lines printed before the session folder is known are held and written once it is;
+/// a log grown past its limit is cut when it is opened. The log stays on the PC: it is redacted only when feedback is sent. Every decision
+/// (the line, the split, the cut) is FeedbackAST's; here are only the writer, the reads and the writes. The state sits behind a lock (lean4's
+/// mutex): a launcher prints from more than one thread. A core file for `#:include ../ArshuCore/LauncherLogAST.cs` (after FeedbackAST.cs): no
+/// Main; a tool says `using static LauncherLogAST;`.
+/// </summary>
+static class LauncherLogAST
+{
+    internal static class LauncherLog
+    {
+        /// <summary>What the log holds while the launcher runs: the file once the folder is known, the lines printed before it (each with its
+        /// time and line end), the start of a line not ended yet, and whether the log has stopped (it could not be written).</summary>
+        internal sealed class LauncherLogState
+        {
+            public string? File;
+            public List<string> Held = new();
+            public string Pending = "";
+            public bool Stopped;
+        }
+
+        /// <summary>The log of one launcher run: the real Console.Out (it prints every text and says why the log stopped) and the state, one
+        /// thread at a time.</summary>
+        internal sealed class LauncherLogHandle
+        {
+            public required TextWriter Out;
+            public required LauncherLogState State;
+        }
+
+        /// <summary>Appends a text to a file, creating it when it is not there.</summary>
+        public static void AppendFile(string file, string text) => System.IO.File.AppendAllText(file, text);
+
+        /// <summary>Appends lines to the log: null, or why they could not be written.</summary>
+        public static string? WriteLines(string file, string text)
+        {
+            try
+            {
+                AppendFile(file, text);
+                return null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
+        }
+
+        /// <summary>Readies the log in its folder: cuts it when it has grown past its limit, then appends the lines held until now. null, or why
+        /// it could not.</summary>
+        public static string? Prepare(string file, string heldText)
+        {
+            try
+            {
+                if (System.IO.File.Exists(file))
+                {
+                    string text = System.IO.File.ReadAllText(file);
+                    if (FeedbackAST.Feedback.LauncherLogCutNeeded(text)) System.IO.File.WriteAllText(file, FeedbackAST.Feedback.LauncherLogCutText(text));
+                }
+                if (heldText.Length != 0) AppendFile(file, heldText);
+                return null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
+        }
+
+        /// <summary>Takes a printed text: the lines it ends are written to the log (held while the folder is not known); the rest waits for its
+        /// end. A log that cannot be written stops, and the real Console.Out says why, once.</summary>
+        public static void TakeText(string tag, LauncherLogHandle log, string text)
+        {
+            long ticks = (DateTime.UtcNow - DateTime.UnixEpoch).Ticks;
+            string? failure = null;
+            lock (log.State)
+            {
+                LauncherLogState s = log.State;
+                if (s.Stopped) return;
+                var (lines, rest) = FeedbackAST.Feedback.LauncherLogSplit(s.Pending, text);
+                string kept = string.Concat(lines.Select(line => FeedbackAST.Feedback.LauncherLogLine(ticks, line)));
+                s.Pending = rest;
+                if (s.File is not string file)
+                {
+                    if (lines.Count != 0) s.Held.Add(kept);
+                }
+                else if ((lines.Count == 0 ? null : WriteLines(file, kept)) is string reason)
+                {
+                    s.Pending = "";
+                    s.File = null;
+                    s.Held = new();
+                    s.Stopped = true;
+                    failure = FeedbackAST.Feedback.LauncherLogFailedLine(tag, file, reason);
+                }
+            }
+            if (failure != null) log.Out.Write(failure + "\n");
+        }
+
+        /// <summary>The Console.Out that also keeps each line: the real Console.Out prints the text as before.</summary>
+        internal sealed class LauncherLogStream : TextWriter
+        {
+            private readonly string tag;
+            private readonly LauncherLogHandle log;
+
+            public LauncherLogStream(string tag, LauncherLogHandle log)
+            {
+                this.tag = tag;
+                this.log = log;
+            }
+
+            public override Encoding Encoding => log.Out.Encoding;
+
+            public override void Write(char value) => Write(value.ToString());
+
+            public override void Write(char[] buffer, int index, int count) => Write(new string(buffer, index, count));
+
+            public override void Write(string? value)
+            {
+                if (string.IsNullOrEmpty(value)) return;
+                log.Out.Write(value);
+                TakeText(tag, log, value);
+            }
+
+            public override void Flush() => log.Out.Flush();
+        }
+
+        /// <summary>The Console.Out that also keeps each line: the real Console.Out prints the text as before (lean4 launcherLogStream).</summary>
+        public static TextWriter Stream(string tag, LauncherLogHandle log) => new LauncherLogStream(tag, log);
+
+        /// <summary>Starts the log at the start of Main: Console.Out keeps each line from here on; nothing is written until the folder is
+        /// known.</summary>
+        public static LauncherLogHandle Start(string tag)
+        {
+            var log = new LauncherLogHandle { Out = Console.Out, State = new LauncherLogState() };
+            Console.SetOut(Stream(tag, log));
+            return log;
+        }
+
+        /// <summary>The session folder is known: the log there is cut when it has grown past its limit, then the held lines are written to it
+        /// and every line after them. A log already open stays where it is.</summary>
+        public static void OpenFolder(string tag, LauncherLogHandle log, string dir)
+        {
+            string file = Path.Combine(dir, FeedbackAST.Feedback.LauncherLogName);
+            string? failure = null;
+            lock (log.State)
+            {
+                LauncherLogState s = log.State;
+                if (s.Stopped || s.File != null) return;
+                if (Prepare(file, string.Concat(s.Held)) is string reason)
+                {
+                    s.Held = new();
+                    s.Stopped = true;
+                    failure = FeedbackAST.Feedback.LauncherLogFailedLine(tag, file, reason);
+                }
+                else
+                {
+                    s.File = file;
+                    s.Held = new();
+                }
+            }
+            if (failure != null) log.Out.Write(failure + "\n");
+        }
+
+        /// <summary>Whether the log still waits for its folder: it has not stopped and no folder was given.</summary>
+        public static bool Waiting(LauncherLogHandle log)
+        {
+            lock (log.State) return !log.State.Stopped && log.State.File == null;
+        }
+
+        /// <summary>Whether the last text printed did not end its line.</summary>
+        public static bool Unended(LauncherLogHandle log)
+        {
+            lock (log.State) return log.State.Pending.Length != 0;
+        }
+
+        /// <summary>The launcher ends: a line not ended yet is kept as a line, and a log that never learned its folder is opened in `dir` (a
+        /// launch refused before it knew its folder still leaves its error in the log).</summary>
+        public static void Finish(string tag, LauncherLogHandle log, Func<string> dir)
+        {
+            if (Unended(log)) TakeText(tag, log, "\n");
+            if (Waiting(log)) OpenFolder(tag, log, dir());
+        }
     }
 }
 
@@ -2917,18 +4229,6 @@ static class JsonTextAST
 }
 
 /// <summary>
-/// ArshuCore.Json, the csharp side of lean4/ArshuCore/ArshuCore/JsonAST.lean: a member of a JSON object. lean4 parses JSON with its own reader
-/// and writers (`parse`, `JsonValue.member?`, `jsonString` and the rest); csharp reads with System.Text.Json, so those defs are declared in
-/// csharp/ToolsStructure/bclSubstitutes.json and only `Member` is code here. A core file for `#:include ../ArshuCore/JsonAST.cs`: a pure static
-/// member, no Main; a tool says `using static JsonAST;`.
-/// </summary>
-static class JsonAST
-{
-    /// <summary>A member of a JSON object; an element that is none when the object has none.</summary>
-    internal static JsonElement Member(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) ? v : default;
-}
-
-/// <summary>
 /// ArshuCore.Calendar, the csharp side of lean4/ArshuCore/ArshuCore/CalendarAST.lean: the proleptic Gregorian calendar of the cost reader, the
 /// floor division the day arithmetic needs, the day count of a civil date and back (Hinnant's algorithms), the month lengths and the time text
 /// yyyy-MM-dd'T'HH:mm:ss.fff'Z'. lean4's `roundTripUtc` is .NET's own "o" format here (csharp/ToolsStructure/bclSubstitutes.json). A core file
@@ -3238,6 +4538,8 @@ class RunJointLauncher
     // The session group a launch is tracked in when --group names none (the cost reader's DefaultGroup).
     private const string DefaultGroup = "Default";
     private const string DoctorSkill = "joint-launcher-doctor";
+    // The skill that gathers the launcher's log and opens a mail to the author (--feedback, --feedback-send).
+    private const string FeedbackSkill = "joint-feedback";
     // Drives the shared browser with Playwright (its helper browser.mjs beside SKILL.md); the same skill in runJointSession.cs.
     private const string BrowserSkill = "joint-browser";
     // The skills not embedded: a launch copies them from the tracked skills folder (FindSkillsFolder), one source for every tool.
@@ -3256,412 +4558,432 @@ class RunJointLauncher
     private static readonly JointDefaults InitialDefaults = new("", "", "left:right", "1:2", new Dictionary<string, string>(), "", "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills");
     private static readonly string[] DefaultsKeys = { "DefaultHarness", "DefaultSkill", "DefaultPosition", "DefaultRatio", "DefaultBrowser" };
 
+    /// <summary>Every line the launcher prints is kept, with its UTC time, in .joint/joint-launcher/launcher.log (LauncherLogAST): the log is told the
+    /// session folder once it is known and is finished however Main returns; the cost reader it carries keeps none (the cost bar runs it every few seconds).</summary>
     static int Main(string[] args)
     {
-        if (CdpPortError != null)
-        {
-            Console.WriteLine(CdpPortError);
-            return 1;
-        }
 #if EMBEDDED_COST
         // The NativeAOT binary carries the cost reader (ArshuBuildAST.cs compiles ArshuCostAST.cs into it): --cost runs it, so the
         // watcher and the joint skills need no script and no .NET. The script form of this tool has no such mode.
         if (args.Length > 0 && args[0] == "--cost") return ArshuCostAST.Launch(args[1..]);
 #endif
-        string? harnessName = null, skillName = null, skillArgs = null, position = null, ratio = null, groupName = null;
-        bool doctor = false, newTerminal = false;
-        for (int i = 0; i < args.Length; i++)
+        var log = LauncherLog.Start("joint-launcher");
+        try
         {
-            string a = args[i];
-            if (a is "--help" or "-h") { PrintUsage(); return 0; }
-            if (a == "--doctor") doctor = true;
-            else if (a == "--newterminal") newTerminal = true;
-            else if (a is "--harness" or "--skill" or "--skillargs" or "--position" or "--ratio" or "--group")
+            if (CdpPortError != null)
             {
-                if (++i >= args.Length)
+                Console.WriteLine(CdpPortError);
+                return 1;
+            }
+            string? harnessName = null, skillName = null, skillArgs = null, position = null, ratio = null, groupName = null;
+            bool doctor = false, newTerminal = false, showStatusPage = false, feedback = false, feedbackSend = false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (a is "--help" or "-h") { PrintUsage(); return 0; }
+                if (a == "--doctor") doctor = true;
+                else if (a == "--newterminal") newTerminal = true;
+                else if (a == "--status-page") showStatusPage = true;
+                else if (a == "--feedback") feedback = true;
+                else if (a == "--feedback-send") feedbackSend = true;
+                else if (a is "--harness" or "--skill" or "--skillargs" or "--position" or "--ratio" or "--group")
                 {
-                    Console.WriteLine($"Error: {a} needs a value.");
+                    if (++i >= args.Length)
+                    {
+                        Console.WriteLine($"Error: {a} needs a value.");
+                        PrintUsage();
+                        return 1;
+                    }
+                    if (a == "--harness") harnessName = args[i].ToLowerInvariant();
+                    else if (a == "--skill") skillName = args[i];
+                    else if (a == "--skillargs") skillArgs = args[i].Trim();
+                    else if (a == "--position") position = args[i].ToLowerInvariant();
+                    else if (a == "--group") groupName = args[i].Trim();
+                    else ratio = args[i];
+                }
+                else
+                {
+                    Console.WriteLine($"Error: unknown argument '{a}'.");
                     PrintUsage();
                     return 1;
                 }
-                if (a == "--harness") harnessName = args[i].ToLowerInvariant();
-                else if (a == "--skill") skillName = args[i];
-                else if (a == "--skillargs") skillArgs = args[i].Trim();
-                else if (a == "--position") position = args[i].ToLowerInvariant();
-                else if (a == "--group") groupName = args[i].Trim();
-                else ratio = args[i];
             }
-            else
-            {
-                Console.WriteLine($"Error: unknown argument '{a}'.");
-                PrintUsage();
-                return 1;
-            }
-        }
 
-        // Never a second terminal: a harness, or any program (input that is no console), is the session's own, and a plain terminal runs the harness itself.
-        var chain = ParentChain();
-        Harness? caller = doctor || newTerminal ? null : CallingHarness(chain);
-        // A harness named other than the caller starts in a terminal of its own; the caller's stays where it is.
-        if (caller != null && harnessName != null && harnessName != caller.Name) { newTerminal = true; caller = null; }
-        // Inside a harness nothing needs saying, so no arguments open the session; anywhere else they print the usage.
-        if (args.Length == 0 && caller == null) { PrintUsage(); return 0; }
-        bool skipHarness = !doctor && !newTerminal && (caller != null || Console.IsInputRedirected);
-        if (skipHarness && (skillName != null || skillArgs != null || groupName != null))
-        {
-            Console.WriteLine(caller != null
-                ? $"Error: this runs inside {caller.Name}, which is the session's harness, so --skill, --skillargs and --group have nothing to start or record; load the skill here, or pass --newterminal for a terminal of its own."
-                : "Error: a program started this, so it starts no harness and --skill, --skillargs and --group have nothing to start or record; pass --newterminal for a terminal of its own.");
-            return 1;
-        }
-        if (groupName != null && !Regex.IsMatch(groupName, @"^[A-Za-z0-9 ._&+-]{1,40}\z"))
-        {
-            Console.WriteLine($"Error: --group '{groupName}' is not a session group name: 1-40 ASCII letters, digits, spaces or . _ & + -.");
-            return 1;
-        }
-        groupName ??= DefaultGroup;
+            // Never a second terminal: a harness, or any program (input that is no console), is the session's own, and a plain terminal runs the harness itself.
+            var chain = ParentChain();
+            Harness? caller = doctor || newTerminal ? null : CallingHarness(chain);
+            // A harness named other than the caller starts in a terminal of its own; the caller's stays where it is.
+            if (caller != null && harnessName != null && harnessName != caller.Name) { newTerminal = true; caller = null; }
+            // Inside a harness nothing needs saying, so no arguments open the session; anywhere else they print the usage.
+            if (args.Length == 0 && caller == null) { PrintUsage(); return 0; }
+            // --status-page opens no session: it writes the open session's first page again and opens it in a new tab.
+            if (showStatusPage && !doctor) return ShowStatusPage(Directory.GetCurrentDirectory());
+            bool skipHarness = !doctor && !newTerminal && (caller != null || Console.IsInputRedirected);
+            if (skipHarness && (skillName != null || skillArgs != null || groupName != null))
+            {
+                Console.WriteLine(caller != null
+                    ? $"Error: this runs inside {caller.Name}, which is the session's harness, so --skill, --skillargs and --group have nothing to start or record; load the skill here, or pass --newterminal for a terminal of its own."
+                    : "Error: a program started this, so it starts no harness and --skill, --skillargs and --group have nothing to start or record; pass --newterminal for a terminal of its own.");
+                return 1;
+            }
+            if (groupName != null && !Regex.IsMatch(groupName, @"^[A-Za-z0-9 ._&+-]{1,40}\z"))
+            {
+                Console.WriteLine($"Error: --group '{groupName}' is not a session group name: 1-40 ASCII letters, digits, spaces or . _ & + -.");
+                return 1;
+            }
+            groupName ??= DefaultGroup;
 
-        var workspaceDir = Directory.GetCurrentDirectory();
-        // The harness and the joint skills it runs (the browser's cost bar) find the cost reader through this variable (the script
-        // ArshuCostAST.cs, or this binary when it carries the reader): they run in the user's folder, which seldom holds it, while
-        // the launcher knows where it is.
-        if (FindCostReader() is string costReader) Environment.SetEnvironmentVariable("JOINT_COST_READER", costReader);
-        string defaultsFile = Path.Combine(workspaceDir, DefaultsFileName);
-        if (doctor) return Doctor(workspaceDir, defaultsFile, harnessName);
-        JointDefaults? defaults = ReadDefaults(defaultsFile, out string defaultsError);
-        if (defaults == null)
-        {
-            Console.WriteLine(defaultsError);
-            return 1;
-        }
-        // --harness is for this run only; DefaultHarness is changed by editing the file.
-        bool defaultsChanged = skillName != null || position != null || ratio != null;
-        harnessName ??= caller?.Name ?? defaults.DefaultHarness;
-        position ??= defaults.DefaultPosition;
-        ratio ??= defaults.DefaultRatio;
-        skillName ??= defaults.DefaultSkill;
-        if (Array.IndexOf(HostRouteCoreAST.Positions, position) < 0)
-        {
-            Console.WriteLine($"Error: position '{position}' is not one of {string.Join(", ", HostRouteCoreAST.Positions)} (terminal:browser).");
-            return 1;
-        }
-        if (ParseRatio(ratio) is not (int terminalPart, int browserPart))
-        {
-            Console.WriteLine($"Error: ratio '{ratio}' is not <terminal>:<browser> with whole numbers 1-99, e.g. 1:4.");
-            return 1;
-        }
-        ratio = $"{terminalPart}:{browserPart}";
-        // Side by side a terminal narrower than this falls short of the width it can take (Windows Terminal stopped at 691 px of 2560).
-        if (position is "left:right" or "right:left" && browserPart > 2 * terminalPart)
-        {
-            Console.WriteLine("[joint-launcher] side by side the terminal takes at least 1:2: using 1:2.");
-            (terminalPart, browserPart, ratio, defaultsChanged) = (1, 2, "1:2", true);
-        }
+            var workspaceDir = Directory.GetCurrentDirectory();
+            LauncherLog.OpenFolder("joint-launcher", log, SessionFolder("joint-launcher"));
+            // The harness and the joint skills it runs (the browser's cost bar) find the cost reader through this variable (the script
+            // ArshuCostAST.cs, or this binary when it carries the reader): they run in the user's folder, which seldom holds it, while
+            // the launcher knows where it is.
+            if (FindCostReader() is string costReader) Environment.SetEnvironmentVariable("JOINT_COST_READER", costReader);
+            string defaultsFile = Path.Combine(workspaceDir, DefaultsFileName);
+            if (doctor) return Doctor(workspaceDir, defaultsFile, harnessName);
+            // --feedback and --feedback-send open no session: they write the feedback file, or open a mail for it (joint-feedback).
+            if (feedback) return WriteFeedback(workspaceDir, defaultsFile);
+            if (feedbackSend) return SendFeedback();
+            JointDefaults? defaults = ReadDefaults(defaultsFile, out string defaultsError);
+            if (defaults == null)
+            {
+                Console.WriteLine(defaultsError);
+                return 1;
+            }
+            // --harness is for this run only; DefaultHarness is changed by editing the file.
+            bool defaultsChanged = skillName != null || position != null || ratio != null;
+            harnessName ??= caller?.Name ?? defaults.DefaultHarness;
+            position ??= defaults.DefaultPosition;
+            ratio ??= defaults.DefaultRatio;
+            skillName ??= defaults.DefaultSkill;
+            if (Array.IndexOf(HostRouteCoreAST.Positions, position) < 0)
+            {
+                Console.WriteLine($"Error: position '{position}' is not one of {string.Join(", ", HostRouteCoreAST.Positions)} (terminal:browser).");
+                return 1;
+            }
+            if (ParseRatio(ratio) is not (int terminalPart, int browserPart))
+            {
+                Console.WriteLine($"Error: ratio '{ratio}' is not <terminal>:<browser> with whole numbers 1-99, e.g. 1:4.");
+                return 1;
+            }
+            ratio = $"{terminalPart}:{browserPart}";
+            // Side by side a terminal narrower than this falls short of the width it can take (Windows Terminal stopped at 691 px of 2560).
+            if (position is "left:right" or "right:left" && browserPart > 2 * terminalPart)
+            {
+                Console.WriteLine("[joint-launcher] side by side the terminal takes at least 1:2: using 1:2.");
+                (terminalPart, browserPart, ratio, defaultsChanged) = (1, 2, "1:2", true);
+            }
 
-        bool isWindows = OperatingSystem.IsWindows(), isMac = OperatingSystem.IsMacOS(), isLinux = OperatingSystem.IsLinux();
-        if (!isWindows && !isMac && !isLinux)
-        {
-            Console.WriteLine("Error: runJointLauncher lays out its windows on Windows, macOS and Linux only.");
-            return 1;
-        }
+            bool isWindows = OperatingSystem.IsWindows(), isMac = OperatingSystem.IsMacOS(), isLinux = OperatingSystem.IsLinux();
+            if (!isWindows && !isMac && !isLinux)
+            {
+                Console.WriteLine("Error: runJointLauncher lays out its windows on Windows, macOS and Linux only.");
+                return 1;
+            }
 
-        // 1. The harness: one of the supported ones, named by --harness or DefaultHarness.
-        if (harnessName.Length == 0 && !skipHarness)
-        {
-            Console.WriteLine($"Error: no harness: pass --harness {HarnessNames()} or set DefaultHarness in {defaultsFile}.");
-            return 1;
-        }
-        Harness? harness = harnessName.Length == 0 ? null : FindHarness(harnessName);
-        if (harness == null && harnessName.Length > 0)
-        {
-            Console.WriteLine($"Error: harness '{harnessName}' is not supported; use {HarnessNames()}.");
-            return 1;
-        }
-        // 2. The harness is installed: without it there is nothing to start, so this is the one prerequisite the
-        // launcher cannot hand to the harness. A session inside its caller starts none.
-        string? harnessPath = harness == null ? null : HarnessPath(harness);
-        if (harnessPath == null && !skipHarness)
-        {
-            Console.WriteLine($"Error: {harness!.Name} is not on PATH. Install it with:\n  {(isWindows ? harness.InstallWindows : harness.InstallUnix)}\n" +
-                              $"then sign in once by running {harness.Command} in a NEW terminal, and run the launcher again from there.");
-            return 1;
-        }
-        // The start skill is named before anything is written, so a refused name leaves no skills folder behind.
-        string startSkill = "", skillPrompt = "", title = "", skillNotice = "";
-        string? skillFile = null;
-        if (!skipHarness)
-        {
-            // No skill starts the harness on joint-launcher, which asks the user which skill to load.
-            startSkill = skillName.Length == 0 ? ChooserSkill : skillName;
-            skillFile = SkillFile(workspaceDir, harness!, defaults, startSkill);
-            if (skillFile == null)
+            // 1. The harness: one of the supported ones, named by --harness or DefaultHarness.
+            if (harnessName.Length == 0 && !skipHarness)
             {
-                Console.WriteLine($"Error: {UnknownSkill(startSkill, defaultsFile, defaults)}.");
+                Console.WriteLine($"Error: no harness: pass --harness {HarnessNames()} or set DefaultHarness in {defaultsFile}.");
                 return 1;
             }
-        }
-        // A folder skill neither the harness's skills folder nor the skills folder holds is downloaded (not by --doctor, which changes nothing).
-        if (harness != null && LostSkills(workspaceDir, harness, FindSkillsFolder()).Count > 0) FetchMissingSkills(FindSkillsFolder(), defaults.SkillsRemote);
-        // Only a launch that opens its own harness makes the defaults file, so only that one is a first run; inside a harness it would say so every time.
-        if (!File.Exists(defaultsFile) && !skipHarness) Doctor(workspaceDir, defaultsFile, harnessName, firstRun: true);
-        // 3. The embedded skills in the harness's skills folder (a copy already there is kept).
-        if (harness != null)
-        {
-            string? skillsError = InstallSkills(workspaceDir, harness, FindSkillsFolder());
-            if (skillsError != null)
+            Harness? harness = harnessName.Length == 0 ? null : FindHarness(harnessName);
+            if (harness == null && harnessName.Length > 0)
             {
-                Console.WriteLine(skillsError);
+                Console.WriteLine($"Error: harness '{harnessName}' is not supported; use {HarnessNames()}.");
                 return 1;
             }
-        }
-        else Console.WriteLine($"[joint-launcher] no harness named: the skills step is skipped (--harness {HarnessNames()} installs {BrowserSkill} for the calling session).");
-
-        if (!skipHarness)
-        {
-            if (!IsCarriedSkill(startSkill) && !File.Exists(skillFile!))
+            // 2. The harness is installed: without it there is nothing to start, so this is the one prerequisite the
+            // launcher cannot hand to the harness. A session inside its caller starts none.
+            string? harnessPath = harness == null ? null : HarnessPath(harness);
+            if (harnessPath == null && !skipHarness)
             {
-                Console.WriteLine($"Error: skill '{startSkill}' is configured at {skillFile}, which does not exist; fix its path in Skills of {defaultsFile}.");
+                Console.WriteLine($"Error: {harness!.Name} is not on PATH. Install it with:\n  {(isWindows ? harness.InstallWindows : harness.InstallUnix)}\n" +
+                                  $"then sign in once by running {harness.Command} in a NEW terminal, and run the launcher again from there.");
                 return 1;
             }
-            if (startSkill == ChooserSkill && !string.IsNullOrEmpty(skillArgs))
+            // The start skill is named before anything is written, so a refused name leaves no skills folder behind.
+            string startSkill = "", skillPrompt = "", title = "", skillNotice = "";
+            string? skillFile = null;
+            if (!skipHarness)
             {
-                Console.WriteLine($"Error: --skillargs are a named skill's arguments; pass --skill too, or leave both out for {ChooserSkill}.");
-                return 1;
-            }
-            if (!string.IsNullOrEmpty(skillArgs) && !SkillCore.SafeSkillArgs(skillArgs))
-            {
-                Console.WriteLine("Error: --skillargs takes letters, digits, spaces and - _ , . / = : only (it is typed into the terminal's command line).");
-                return 1;
-            }
-            var lostSkills = LostSkills(workspaceDir, harness!, FindSkillsFolder());
-            if (lostSkills.Contains(startSkill))
-            {
-                // A skill is not required: the terminal and the browser are useful without one, so the harness starts plain.
-                // The harness takes over this terminal at once, so the browser's status page says it too.
-                skillNotice = $"no skill: {LostSkillsWhy(lostSkills, FindSkillsFolder(), defaults.SkillsRemote)}; {harness!.Name} starts without {startSkill}.";
-                Console.WriteLine("[joint-launcher] " + skillNotice);
-                title = "Joint session";
-            }
-            else
-            {
-                string? prompt = SkillPrompt(workspaceDir, harness!, skillFile!, startSkill, skillArgs, out string promptError);
-                if (prompt == null)
+                // No skill starts the harness on joint-launcher, which asks the user which skill to load.
+                startSkill = skillName.Length == 0 ? ChooserSkill : skillName;
+                skillFile = SkillFile(workspaceDir, harness!, defaults, startSkill);
+                if (skillFile == null)
                 {
-                    Console.WriteLine(promptError);
+                    Console.WriteLine($"Error: {UnknownSkill(startSkill, defaultsFile, defaults)}.");
                     return 1;
                 }
-                skillPrompt = prompt;
-                title = $"Joint session - {startSkill}";
             }
-        }
-
-        // A session opens a terminal of its own only on --newterminal.
-        bool hereTerminal = !skipHarness && !newTerminal;
-        bool opensTerminal = newTerminal;
-
-        // 4-5. What the session needs besides the harness. Anything missing is no refusal: the harness starts in this
-        // console on joint-launcher-install (a bootstrap) to set it up, and the next launch opens the session. Inside its caller
-        // this console is the caller's shell, so what is missing is only printed with its fix.
-        var missing = new List<string>();
-        void Missing(string token, string why)
-        {
-            missing.Add(token);
-            Console.WriteLine($"[joint-launcher] missing {token}: {why}");
-        }
-        // Linux places windows through X11; Wayland lets no app place windows, so there both open unplaced.
-        bool placeWindows = !(isLinux && IsWayland());
-        string[]? linuxTerminal = null;
-        if (opensTerminal && isWindows && FindOnPath("wt.exe") == null)
-            Missing("terminal", "Windows Terminal (wt.exe) is not on PATH: winget install --id Microsoft.WindowsTerminal -e");
-        if (opensTerminal && isMac && FindOnPath("osascript") == null)
-            Missing("terminal", "osascript is not on PATH (it opens Terminal.app); it ships with macOS in /usr/bin");
-        if (isLinux)
-        {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
-                Missing("desktop", "no desktop session (DISPLAY and WAYLAND_DISPLAY are empty): run the launcher from a terminal on the desktop, not over ssh");
-            if (opensTerminal)
+            // A folder skill neither the harness's skills folder nor the skills folder holds is downloaded (not by --doctor, which changes nothing).
+            if (harness != null && LostSkills(workspaceDir, harness, FindSkillsFolder()).Count > 0) FetchMissingSkills(FindSkillsFolder(), defaults.SkillsRemote);
+            // Only a launch that opens its own harness makes the defaults file, so only that one is a first run; inside a harness it would say so every time.
+            if (!File.Exists(defaultsFile) && !skipHarness) Doctor(workspaceDir, defaultsFile, harnessName, firstRun: true);
+            // 3. The embedded skills in the harness's skills folder (a copy already there is kept).
+            if (harness != null)
             {
-                linuxTerminal = LinuxTerminalCommand(workspaceDir, title, harness!.Command, skillPrompt);
-                if (linuxTerminal == null)
-                    Missing("terminal", "no supported terminal on PATH (gnome-terminal, konsole, xfce4-terminal or xterm): sudo apt install gnome-terminal");
+                string? skillsError = InstallSkills(workspaceDir, harness, FindSkillsFolder());
+                if (skillsError != null)
+                {
+                    Console.WriteLine(skillsError);
+                    return 1;
+                }
             }
-        }
-        string? foundBrowser = FindBrowser(defaults.DefaultBrowser, out string browserFound);
-        if (foundBrowser == null) Missing("browser", browserFound);
-        else Console.WriteLine($"[joint-launcher] browser: {foundBrowser} ({browserFound})");
+            else Console.WriteLine($"[joint-launcher] no harness named: the skills step is skipped (--harness {HarnessNames()} installs {BrowserSkill} for the calling session).");
 
-        if (missing.Count > 0)
-        {
-            if (skipHarness) return 1;
-            if (RecordLaunch(harness!.Name, InstallSkill, workspaceDir, groupName) is { } bootstrapLedgerError)
+            if (!skipHarness)
             {
-                Console.WriteLine(bootstrapLedgerError);
+                if (!IsCarriedSkill(startSkill) && !File.Exists(skillFile!))
+                {
+                    Console.WriteLine($"Error: skill '{startSkill}' is configured at {skillFile}, which does not exist; fix its path in Skills of {defaultsFile}.");
+                    return 1;
+                }
+                if (startSkill == ChooserSkill && !string.IsNullOrEmpty(skillArgs))
+                {
+                    Console.WriteLine($"Error: --skillargs are a named skill's arguments; pass --skill too, or leave both out for {ChooserSkill}.");
+                    return 1;
+                }
+                if (!string.IsNullOrEmpty(skillArgs) && !SkillCore.SafeSkillArgs(skillArgs))
+                {
+                    Console.WriteLine("Error: --skillargs takes letters, digits, spaces and - _ , . / = : only (it is typed into the terminal's command line).");
+                    return 1;
+                }
+                var lostSkills = LostSkills(workspaceDir, harness!, FindSkillsFolder());
+                if (lostSkills.Contains(startSkill))
+                {
+                    // A skill is not required: the terminal and the browser are useful without one, so the harness starts plain.
+                    // The harness takes over this terminal at once, so the browser's status page says it too.
+                    skillNotice = $"no skill: {LostSkillsWhy(lostSkills, FindSkillsFolder(), defaults.SkillsRemote)}; {harness!.Name} starts without {startSkill}.";
+                    Console.WriteLine("[joint-launcher] " + skillNotice);
+                    title = "Joint session";
+                }
+                else
+                {
+                    string? prompt = SkillPrompt(workspaceDir, harness!, skillFile!, startSkill, skillArgs, out string promptError);
+                    if (prompt == null)
+                    {
+                        Console.WriteLine(promptError);
+                        return 1;
+                    }
+                    skillPrompt = prompt;
+                    title = $"Joint session - {startSkill}";
+                }
+            }
+
+            // A session opens a terminal of its own only on --newterminal.
+            bool hereTerminal = !skipHarness && !newTerminal;
+            bool opensTerminal = newTerminal;
+
+            // 4-5. What the session needs besides the harness. Anything missing is no refusal: the harness starts in this
+            // console on joint-launcher-install (a bootstrap) to set it up, and the next launch opens the session. Inside its caller
+            // this console is the caller's shell, so what is missing is only printed with its fix.
+            var missing = new List<string>();
+            void Missing(string token, string why)
+            {
+                missing.Add(token);
+                Console.WriteLine($"[joint-launcher] missing {token}: {why}");
+            }
+            // Linux places windows through X11; Wayland lets no app place windows, so there both open unplaced.
+            bool placeWindows = !(isLinux && IsWayland());
+            string[]? linuxTerminal = null;
+            if (opensTerminal && isWindows && FindOnPath("wt.exe") == null)
+                Missing("terminal", "Windows Terminal (wt.exe) is not on PATH: winget install --id Microsoft.WindowsTerminal -e");
+            if (opensTerminal && isMac && FindOnPath("osascript") == null)
+                Missing("terminal", "osascript is not on PATH (it opens Terminal.app); it ships with macOS in /usr/bin");
+            if (isLinux)
+            {
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
+                    Missing("desktop", "no desktop session (DISPLAY and WAYLAND_DISPLAY are empty): run the launcher from a terminal on the desktop, not over ssh");
+                if (opensTerminal)
+                {
+                    linuxTerminal = LinuxTerminalCommand(workspaceDir, title, harness!.Command, skillPrompt);
+                    if (linuxTerminal == null)
+                        Missing("terminal", "no supported terminal on PATH (gnome-terminal, konsole, xfce4-terminal or xterm): sudo apt install gnome-terminal");
+                }
+            }
+            string? foundBrowser = FindBrowser(defaults.DefaultBrowser, out string browserFound);
+            if (foundBrowser == null) Missing("browser", browserFound);
+            else Console.WriteLine($"[joint-launcher] browser: {foundBrowser} ({browserFound})");
+
+            if (missing.Count > 0)
+            {
+                if (skipHarness) return 1;
+                if (RecordLaunch(harness!.Name, InstallSkill, workspaceDir, groupName) is { } bootstrapLedgerError)
+                {
+                    Console.WriteLine(bootstrapLedgerError);
+                    return 1;
+                }
+                return Bootstrap(workspaceDir, harness, harnessPath!, missing);
+            }
+            string chrome = foundBrowser!;   // nothing is missing past the bootstrap
+
+            string deskDir = SessionFolder("joint-launcher");
+            string profileDir = Path.Combine(deskDir, "profile");
+            string sessionFile = Path.Combine(deskDir, "session.json");
+            if (isMac) CloseWindowlessBrowser(sessionFile);
+            if (PortAnswers(CdpPort))
+            {
+                Console.WriteLine($"Error: 127.0.0.1:{CdpPort} is already in use (a joint session's browser, or another browser started with " +
+                                  "--remote-debugging-port, is still open). Nothing was started: attach to it, or close it and relaunch.");
                 return 1;
             }
-            return Bootstrap(workspaceDir, harness, harnessPath!, missing);
-        }
-        string chrome = foundBrowser!;   // nothing is missing past the bootstrap
 
-        string deskDir = SessionFolder("joint-launcher");
-        string profileDir = Path.Combine(deskDir, "profile");
-        string sessionFile = Path.Combine(deskDir, "session.json");
-        if (isMac) CloseWindowlessBrowser(sessionFile);
-        if (PortAnswers(CdpPort))
-        {
-            Console.WriteLine($"Error: 127.0.0.1:{CdpPort} is already in use (a joint session's browser, or another browser started with " +
-                              "--remote-debugging-port, is still open). Nothing was started: attach to it, or close it and relaunch.");
-            return 1;
-        }
-
-        string statusPage = Path.Combine(deskDir, "desk.html");
-        // The page says why there is no cost bar, so the user need not have seen a console line the harness took over.
-        string costNote = CostBarLack(workspaceDir) is { } costLack ? $"AI cost bar is not running: {costLack}." : "";
-        string pageNotice = string.Join(" ", new[] { skillNotice, costNote }.Where(note => note.Length > 0));
-        try
-        {
-            // Nothing holds the profile once 9222 is free, so every session starts from an empty one.
-            if (Directory.Exists(profileDir)) Directory.Delete(profileDir, true);
-            Directory.CreateDirectory(profileDir);
-            // Until the harness navigates the window it shows what to do next instead of a blank page.
-            File.WriteAllText(statusPage, WithSkillNotice(StatusPage(harness?.Name ?? "", skillPrompt, skipHarness), pageNotice), new UTF8Encoding(false));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // A browser can hold the profile without answering on 9222: one that lost its DevTools port, or was started without it.
-            Console.WriteLine($"Error: could not prepare the session's browser profile in {deskDir} ({e.Message}); close any browser still using {profileDir} and relaunch.");
-            return 1;
-        }
-
-        Rect work = default;
-        if (isWindows)
-        {
-            // Window placement works in physical pixels across monitors only when this process is per-monitor DPI aware.
-            SetProcessDpiAwarenessContext(DpiAwarenessPerMonitorV2);
-            if (!SystemParametersInfo(SpiGetWorkArea, 0, ref work, 0))
+            string statusPage = Path.Combine(deskDir, "desk.html");
+            // The page says why there is no cost bar, so the user need not have seen a console line the harness took over.
+            string costNote = CostBarLack(workspaceDir) is { } costLack ? $"AI cost bar is not running: {costLack}." : "";
+            string pageNotice = string.Join(" ", new[] { skillNotice, costNote }.Where(note => note.Length > 0));
+            string firstPage = WithSkills(WithSkillNotice(StatusPage(harness?.Name ?? "", skillPrompt, skipHarness), pageNotice), workspaceDir, defaults, deskDir);
+            try
             {
-                Console.WriteLine($"Error: SystemParametersInfo(SPI_GETWORKAREA) failed ({Marshal.GetLastWin32Error()}).");
+                // Nothing holds the profile once 9222 is free, so every session starts from an empty one.
+                if (Directory.Exists(profileDir)) Directory.Delete(profileDir, true);
+                Directory.CreateDirectory(profileDir);
+                // Until the harness navigates the window it shows what to do next instead of a blank page.
+                File.WriteAllText(statusPage, firstPage, new UTF8Encoding(false));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A browser can hold the profile without answering on 9222: one that lost its DevTools port, or was started without it.
+                Console.WriteLine($"Error: could not prepare the session's browser profile in {deskDir} ({e.Message}); close any browser still using {profileDir} and relaunch.");
                 return 1;
             }
-        }
-        else if (placeWindows)
-        {
-            string? areaError = isMac ? MacWorkArea(out work) : X11.WorkArea(out work);
-            if (areaError != null)
+
+            Rect work = default;
+            if (isWindows)
             {
-                Console.WriteLine(areaError);
+                // Window placement works in physical pixels across monitors only when this process is per-monitor DPI aware.
+                SetProcessDpiAwarenessContext(DpiAwarenessPerMonitorV2);
+                if (!SystemParametersInfo(SpiGetWorkArea, 0, ref work, 0))
+                {
+                    Console.WriteLine($"Error: SystemParametersInfo(SPI_GETWORKAREA) failed ({Marshal.GetLastWin32Error()}).");
+                    return 1;
+                }
+            }
+            else if (placeWindows)
+            {
+                string? areaError = isMac ? MacWorkArea(out work) : X11.WorkArea(out work);
+                if (areaError != null)
+                {
+                    Console.WriteLine(areaError);
+                    return 1;
+                }
+            }
+            Func<Rect, string?>? moveCaller = null;
+            string callerWhy = "";
+            if (placeWindows && !opensTerminal) moveCaller = FindCallerTerminal(chain, out callerWhy);
+            Rect terminalArea = default, browserArea = default;
+            if (placeWindows && !opensTerminal && moveCaller == null)
+            {
+                browserArea = work;
+                Console.WriteLine($"[joint-launcher] work area {work.Right - work.Left}x{work.Bottom - work.Top} at {work.Left},{work.Top}: the browser alone ({callerWhy})");
+            }
+            else if (placeWindows)
+            {
+                Layout(work, position, terminalPart, browserPart, out terminalArea, out browserArea);
+                Console.WriteLine($"[joint-launcher] work area {work.Right - work.Left}x{work.Bottom - work.Top} at {work.Left},{work.Top}, {position} {ratio}: " +
+                                  $"terminal {terminalArea.Right - terminalArea.Left}x{terminalArea.Bottom - terminalArea.Top} | " +
+                                  $"browser {browserArea.Right - browserArea.Left}x{browserArea.Bottom - browserArea.Top}");
+            }
+            else
+                Console.WriteLine($"[joint-launcher] Wayland lets no app place windows: {(skipHarness ? "the browser opens" : "the terminal and the browser open")} where the desktop puts them; " +
+                                  "arrange them yourself, or log in to an X11 session for the layout.");
+            // Browser first, as with a terminal of its own; this terminal moves once the session can open.
+            void MoveCaller()
+            {
+                if (moveCaller?.Invoke(terminalArea) is string moveError) Console.WriteLine($"[joint-launcher] {moveError}");
+            }
+
+            string browserLog = Path.Combine(deskDir, "browser.log");
+            // Browser first: it is the slower window to appear, and the terminal is the one the user types into next.
+            var chromeArgs = new List<string>
+            {
+                $"--remote-debugging-port={CdpPort}",
+                $"--user-data-dir={profileDir}",
+                "--no-first-run",
+                "--no-default-browser-check",
+            };
+            // macOS places the browser by these flags alone (points, as the work area); Linux moves it through X11 after.
+            if (!isWindows && placeWindows)
+            {
+                chromeArgs.Add($"--window-position={browserArea.Left},{browserArea.Top}");
+                chromeArgs.Add($"--window-size={browserArea.Right - browserArea.Left},{browserArea.Bottom - browserArea.Top}");
+            }
+            chromeArgs.Add(new Uri(statusPage).AbsoluteUri);
+
+            using var browser = OpenBrowser(chrome, chromeArgs, browserLog, browserArea, isWindows, isLinux && placeWindows, out string browserError);
+            if (browser == null)
+            {
+                Console.WriteLine(browserError);
                 return 1;
             }
-        }
-        Func<Rect, string?>? moveCaller = null;
-        string callerWhy = "";
-        if (placeWindows && !opensTerminal) moveCaller = FindCallerTerminal(chain, out callerWhy);
-        Rect terminalArea = default, browserArea = default;
-        if (placeWindows && !opensTerminal && moveCaller == null)
-        {
-            browserArea = work;
-            Console.WriteLine($"[joint-launcher] work area {work.Right - work.Left}x{work.Bottom - work.Top} at {work.Left},{work.Top}: the browser alone ({callerWhy})");
-        }
-        else if (placeWindows)
-        {
-            Layout(work, position, terminalPart, browserPart, out terminalArea, out browserArea);
-            Console.WriteLine($"[joint-launcher] work area {work.Right - work.Left}x{work.Bottom - work.Top} at {work.Left},{work.Top}, {position} {ratio}: " +
-                              $"terminal {terminalArea.Right - terminalArea.Left}x{terminalArea.Bottom - terminalArea.Top} | " +
-                              $"browser {browserArea.Right - browserArea.Left}x{browserArea.Bottom - browserArea.Top}");
-        }
-        else
-            Console.WriteLine($"[joint-launcher] Wayland lets no app place windows: {(skipHarness ? "the browser opens" : "the terminal and the browser open")} where the desktop puts them; " +
-                              "arrange them yourself, or log in to an X11 session for the layout.");
-        // Browser first, as with a terminal of its own; this terminal moves once the session can open.
-        void MoveCaller()
-        {
-            if (moveCaller?.Invoke(terminalArea) is string moveError) Console.WriteLine($"[joint-launcher] {moveError}");
-        }
-
-        string browserLog = Path.Combine(deskDir, "browser.log");
-        // Browser first: it is the slower window to appear, and the terminal is the one the user types into next.
-        var chromeArgs = new List<string>
-        {
-            $"--remote-debugging-port={CdpPort}",
-            $"--user-data-dir={profileDir}",
-            "--no-first-run",
-            "--no-default-browser-check",
-        };
-        // macOS places the browser by these flags alone (points, as the work area); Linux moves it through X11 after.
-        if (!isWindows && placeWindows)
-        {
-            chromeArgs.Add($"--window-position={browserArea.Left},{browserArea.Top}");
-            chromeArgs.Add($"--window-size={browserArea.Right - browserArea.Left},{browserArea.Bottom - browserArea.Top}");
-        }
-        chromeArgs.Add(new Uri(statusPage).AbsoluteUri);
-
-        using var browser = OpenBrowser(chrome, chromeArgs, browserLog, browserArea, isWindows, isLinux && placeWindows, out string browserError);
-        if (browser == null)
-        {
-            Console.WriteLine(browserError);
-            return 1;
-        }
-        // From here a launch that fails closes what it opened, so no browser outlives a refused session.
-        if (!WaitForCdp(browser))
-        {
-            Console.WriteLine(browser.HasExited
-                ? $"Error: the browser exited with code {browser.ExitCode} before its DevTools protocol answered on 127.0.0.1:{CdpPort}." +
-                  (isWindows ? "" : $"\nIts output ({browserLog}):\n{TailOf(browserLog)}")
-                : $"Error: the browser opened but its DevTools protocol never answered on 127.0.0.1:{CdpPort}.");
-            CloseSession(browser);
-            return 1;
-        }
-
-        MoveCaller();
-        if (!skipHarness && RecordLaunch(harness!.Name, skillPrompt.Length == 0 ? "" : startSkill, workspaceDir, groupName) is { } ledgerError)
-        {
-            Console.WriteLine(ledgerError);
-            CloseSession(browser);
-            return 1;
-        }
-        if (opensTerminal)
-        {
-            // The terminal runs the harness as a session of its own, not as a child of a Claude that ran this launcher.
-            ForgetParentClaudeSession();
-            string? terminalError = isWindows ? OpenWindowsTerminal(workspaceDir, title, harness!.Command, skillPrompt, terminalArea)
-                : isMac ? OpenMacTerminal(workspaceDir, title, harness!.Command, skillPrompt, terminalArea)
-                : OpenLinuxTerminal(linuxTerminal!, browser.Id, placeWindows ? terminalArea : (Rect?)null);
-            if (terminalError != null)
+            // From here a launch that fails closes what it opened, so no browser outlives a refused session.
+            if (!WaitForCdp(browser))
             {
-                Console.WriteLine(terminalError);
+                Console.WriteLine(browser.HasExited
+                    ? $"Error: the browser exited with code {browser.ExitCode} before its DevTools protocol answered on 127.0.0.1:{CdpPort}." +
+                      (isWindows ? "" : $"\nIts output ({browserLog}):\n{TailOf(browserLog)}")
+                    : $"Error: the browser opened but its DevTools protocol never answered on 127.0.0.1:{CdpPort}.");
                 CloseSession(browser);
                 return 1;
             }
-        }
 
-        WriteSession(sessionFile, browser.Id, profileDir, workspaceDir, harness?.Name ?? "", startSkill, skipHarness);
-        StartCostBar(workspaceDir, harness?.Name);
-        // Only an opened session makes its command-line choices the defaults, so a refused run changes nothing.
-        // A run that starts no harness does not create the file.
-        if (defaultsChanged || (!skipHarness && !File.Exists(defaultsFile)))
-        {
-            WriteDefaults(defaultsFile, defaults with { DefaultSkill = "", DefaultPosition = position, DefaultRatio = ratio });
-            Console.WriteLine($"[joint-launcher] defaults saved to {defaultsFile}: skill {(skillName.Length == 0 ? "(none: " + ChooserSkill + " asks)" : skillName)}, position {position}, ratio {ratio}");
-        }
+            MoveCaller();
+            if (!skipHarness && RecordLaunch(harness!.Name, skillPrompt.Length == 0 ? "" : startSkill, workspaceDir, groupName) is { } ledgerError)
+            {
+                Console.WriteLine(ledgerError);
+                CloseSession(browser);
+                return 1;
+            }
+            if (opensTerminal)
+            {
+                // The terminal runs the harness as a session of its own, not as a child of a Claude that ran this launcher.
+                ForgetParentClaudeSession();
+                string? terminalError = isWindows ? OpenWindowsTerminal(workspaceDir, title, harness!.Command, skillPrompt, terminalArea)
+                    : isMac ? OpenMacTerminal(workspaceDir, title, harness!.Command, skillPrompt, terminalArea)
+                    : OpenLinuxTerminal(linuxTerminal!, browser.Id, placeWindows ? terminalArea : (Rect?)null);
+                if (terminalError != null)
+                {
+                    Console.WriteLine(terminalError);
+                    CloseSession(browser);
+                    return 1;
+                }
+            }
 
-        Console.WriteLine($"[joint-launcher] browser pid {browser.Id} on CDP 127.0.0.1:{CdpPort}; session file {sessionFile}");
-        if (skipHarness)
-        {
-            Console.WriteLine($"[joint-launcher] done: the browser stays open on its own; attach from your harness with {BrowserSkill} (CDP http://127.0.0.1:{CdpPort}) and close it to end the session.");
+            WriteSession(sessionFile, browser.Id, profileDir, workspaceDir, harness?.Name ?? "", startSkill, skipHarness);
+            StartCostBar(workspaceDir, harness?.Name);
+            // Only an opened session makes its command-line choices the defaults, so a refused run changes nothing.
+            // A run that starts no harness does not create the file.
+            if (defaultsChanged || (!skipHarness && !File.Exists(defaultsFile)))
+            {
+                WriteDefaults(defaultsFile, defaults with { DefaultSkill = "", DefaultPosition = position, DefaultRatio = ratio });
+                Console.WriteLine($"[joint-launcher] defaults saved to {defaultsFile}: skill {(skillName.Length == 0 ? "(none: " + ChooserSkill + " asks)" : skillName)}, position {position}, ratio {ratio}");
+            }
+
+            Console.WriteLine($"[joint-launcher] browser pid {browser.Id} on CDP 127.0.0.1:{CdpPort}; session file {sessionFile}");
+            if (skipHarness)
+            {
+                Console.WriteLine($"[joint-launcher] done: the browser stays open on its own; attach from your harness with {BrowserSkill} (CDP http://127.0.0.1:{CdpPort}) and close it to end the session.");
+                return 0;
+            }
+            if (hereTerminal)
+            {
+                Console.WriteLine($"[joint-launcher] this terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}; exiting it closes the browser.");
+                // Windows ends this process as soon as the handler returns, so closing the console closes the browser in the handler.
+                using var hungUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => CloseSession(browser));
+                int exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
+                CloseSession(browser);
+                RemoveSessionFile(sessionFile);
+                return exitCode;
+            }
+            Console.WriteLine($"[joint-launcher] the {position.Split(':')[0]} terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}");
+            Console.WriteLine("[joint-launcher] done: the windows stay open on their own; close them to end the session.");
             return 0;
         }
-        if (hereTerminal)
+        finally
         {
-            Console.WriteLine($"[joint-launcher] this terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}; exiting it closes the browser.");
-            // Windows ends this process as soon as the handler returns, so closing the console closes the browser in the handler.
-            using var hungUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => CloseSession(browser));
-            int exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
-            CloseSession(browser);
-            RemoveSessionFile(sessionFile);
-            return exitCode;
+            LauncherLog.Finish("joint-launcher", log, () => SessionFolder("joint-launcher"));
         }
-        Console.WriteLine($"[joint-launcher] the {position.Split(':')[0]} terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}");
-        Console.WriteLine("[joint-launcher] done: the windows stay open on their own; close them to end the session.");
-        return 0;
     }
 
     /// <summary>
@@ -4717,7 +6039,7 @@ Answer 'refused no new window appeared'
         bool wrote = false;
         foreach (var (name, file) in missing)
         {
-            string url = SkillFetch.FileUrl(remote, name, file);
+            string url = SkillFetchFile.Url(remote, name, file);
             if (FetchFile(url, Path.Combine(skillsFolder, name, file)) is { } why) Console.WriteLine($"[joint-launcher] could not download {url}: {why}");
             else
             {
@@ -5141,6 +6463,8 @@ Answer 'refused no new window appeared'
         Console.WriteLine($"Usage: {LaunchCommand("[--harness claude|codex|pi] [--skill <name>] [--skillargs \"<skill arguments>\"]")}");
         Console.WriteLine("           [--position <terminal:browser>] [--ratio <terminal>:<browser>]");
         Console.WriteLine($"       {LaunchCommand("--doctor [--harness claude|codex|pi]")}");
+        Console.WriteLine($"       {LaunchCommand("--status-page")}");
+        Console.WriteLine($"       {LaunchCommand("--feedback | --feedback-send")}");
         Console.WriteLine("""
 
 Opens a joint session: the terminal it runs in, with its AI harness, and a shared Chromium-based browser (DevTools
@@ -5156,7 +6480,7 @@ is needed; runJointLauncher.json is created there on the first session.
   --skill <name>         the skill the harness starts on (default: DefaultSkill; when that is empty too, the harness
                          starts on joint-launcher, which asks what to do). joint-launcher and joint-browser
                          (drives the shared browser with Playwright: Node.js and a standard Playwright) come from
-                         the skills folder beside the launcher or above it, joint-launcher-install and joint-launcher-doctor are embedded;
+                         the skills folder beside the launcher or above it, joint-launcher-install, joint-launcher-doctor and joint-feedback are embedded;
                          all are written to the harness's skills folder
                          (.claude/skills, .agents/skills for codex and pi) when missing, never over a copy already there;
                          other skills are found as <name>/SKILL.md in the skills folder without an entry, or named with their SKILL.md path in Skills of runJointLauncher.json (an entry wins over the folder).
@@ -5178,6 +6502,13 @@ is needed; runJointLauncher.json is created there on the first session.
                          another one named starts in a terminal of its own and the caller's stays where it is). From a plain terminal the harness
                          starts right there, and its exit ends the session.
   --doctor               check every prerequisite and print how to fix what is missing; opens no window.
+  --status-page          write the first page of the open session again, with the skills as they are now, and open it in a
+                         new tab of the session's browser: for when its tab was closed or navigated away. Opens no session.
+  --feedback             write the feedback file (.joint/joint-launcher/feedback.txt: the launcher's facts, the doctor's checks
+                         and the session's logs, with the home folder, the user name and tokens hidden) and print where it is.
+                         Sends nothing; the joint-feedback skill shows it to the user first.
+  --feedback-send        open the mail program with a mail to the launcher's author (the facts, the note the joint-feedback
+                         skill wrote, the file to attach) and the folder that holds the file. Sends nothing: the user sends it.
 
 When something the session needs is missing (a terminal, a browser) but the harness is installed, the launcher starts
 the harness in its own console on joint-launcher-install, told what is missing; run the launcher again once it is
@@ -5195,6 +6526,13 @@ Platforms: Windows (Windows Terminal), macOS (Terminal.app; allow it to be contr
 
 Writes <working folder>/.joint/joint-launcher/session.json (cdp, browserPid, harness, skill, skipHarness) for a skill to
 attach to. The session ends when you close its windows.
+
+The first page of the session's browser lists the skills in four groups: embedded (carried by the launcher), folder
+(Skills of runJointLauncher.json and the skills folder that skills.json does not list), local (skills.json of the
+working folder) and remote (the catalog beside the skills at SkillsRemote, then
+https://launcher.arshucs.com/skills/skills.json; asked at most once a day and kept in
+.joint/joint-launcher/skills-remote.txt). JOINT_SKILLS_CATALOG names another catalog address, or off for none. A skill
+opens its pages in new tabs, so the first page stays in its tab.
 """);
     }
 
@@ -5397,6 +6735,308 @@ attach to. The session ends when you close its windows.
         return (false, null);
     }
 
+    /// <summary>
+    /// The skills found on this PC besides the embedded ones, each with the path of its SKILL.md: those Skills of the defaults file names and the
+    /// skills folder adds, then the tool's folder skills that the skills folder holds.
+    /// </summary>
+    static List<(string Name, string File)> LocalSkillFiles(string workspaceDir, JointDefaults defaults)
+    {
+        string skillsFolder = FindSkillsFolder();
+        return KnownSkills(defaults).Select(skill => (skill.Key, Path.GetFullPath(skill.Value, workspaceDir)))
+            .Concat(FolderSkills.Where(skill => FolderHolds(skillsFolder, skill)).Select(skill => (skill.Name, Path.Combine(skillsFolder, skill.Name, "SKILL.md")))).ToList();
+    }
+
+    /// <summary>The first page with its list of skills (embedded, local and remote: ArshuCore.SkillCatalogIO), the joint-feedback row with its "Send
+    /// feedback" link.</summary>
+    static string WithSkills(string page, string workspaceDir, JointDefaults defaults, string deskDir)
+    {
+        string launch = LaunchCommand();
+        string link = Feedback.MailLinkFit(Feedback.Address, Feedback.Subject("joint-launcher"), Feedback.MailBody("", FeedbackFacts(launch), ""));
+        return SkillCatalogIO.Page("joint-launcher", launch, link, page, workspaceDir, deskDir, defaults.SkillsRemote, InitialDefaults.SkillsRemote,
+            EmbeddedSkills.Select(skill => new SkillRecordAST.JointSkill(skill.Name, skill.Text, skill.HelperName, skill.HelperText)).ToArray(), LocalSkillFiles(workspaceDir, defaults));
+    }
+
+    // ---- feedback (PLAN_SKILLS_DOWNLOAD.md, joint-feedback) ----
+
+    /// <summary>The note the joint-feedback skill writes into the session folder: the user's own words.</summary>
+    const string FeedbackNoteName = "feedback-note.txt";
+
+    /// <summary>The feedback file --feedback writes into the session folder.</summary>
+    const string FeedbackFileName = "feedback.txt";
+
+    /// <summary>The facts a feedback mail and file carry, with the home folder and the user's name hidden: the command that runs the launcher,
+    /// the OS and the runtime.</summary>
+    static List<(string Name, string Value)> FeedbackFacts(string launch) => new()
+    {
+        ("launcher", Feedback.Redact(FeedbackHome(), FeedbackUser(), launch)),
+        ("os", $"{(OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsLinux() ? "Linux" : RuntimeInformation.OSDescription)} {RuntimeInformation.OSArchitecture}"),
+        ("runtime", $".NET {Environment.Version}"),
+    };
+
+    /// <summary>The user's name as the OS gives it, for the redaction.</summary>
+    static string FeedbackUser() => Environment.GetEnvironmentVariable(OperatingSystem.IsWindows() ? "USERNAME" : "USER") ?? "";
+
+    /// <summary>The user's home folder, for the redaction.</summary>
+    static string FeedbackHome() => Environment.GetEnvironmentVariable(OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME") ?? "";
+
+    /// <summary>A file's text: "" when it is not there, "(not readable)" when it cannot be read (a log the browser holds open).</summary>
+    static string FeedbackReadFile(string file)
+    {
+        try { return File.Exists(file) ? File.ReadAllText(file) : ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "(not readable)"; }
+    }
+
+    /// <summary>What --doctor prints, as text: the doctor writes its checks to the console.</summary>
+    static string DoctorText(string workspaceDir, string defaultsFile)
+    {
+        TextWriter console = Console.Out;
+        var captured = new StringWriter();
+        Console.SetOut(captured);
+        try { Doctor(workspaceDir, defaultsFile, null); }
+        finally { Console.SetOut(console); }
+        return captured.ToString();
+    }
+
+    /// <summary>--feedback: writes the feedback file (the facts, the note, the doctor's checks and the session's logs, redacted) into the
+    /// session folder and prints where it is and how to mail it. Sends nothing and opens nothing.</summary>
+    static int WriteFeedback(string workspaceDir, string defaultsFile)
+    {
+        string dir = SessionFolder("joint-launcher");
+        string home = FeedbackHome(), user = FeedbackUser();
+        string file = Path.Combine(dir, FeedbackFileName);
+        var sections = new List<(string Title, string Text)>
+        {
+            (Feedback.NoteTitle, FeedbackReadFile(Path.Combine(dir, FeedbackNoteName))),
+            ($"{Feedback.LauncherLogName}, last {Feedback.LauncherLogTailCount} lines", Feedback.Tail(Feedback.LauncherLogTailCount, FeedbackReadFile(Path.Combine(dir, Feedback.LauncherLogName)))),
+            ("doctor", DoctorText(workspaceDir, defaultsFile)),
+            ("session.json", FeedbackReadFile(Path.Combine(dir, "session.json"))),
+            ("browser.log, last 200 lines", Feedback.Tail(200, FeedbackReadFile(Path.Combine(dir, "browser.log")))),
+            ("status-page.log, last 50 lines", Feedback.Tail(50, FeedbackReadFile(Path.Combine(dir, "status-page.log")))),
+            ("skills-remote.txt, first 3 lines", Feedback.Head(3, FeedbackReadFile(Path.Combine(dir, SkillCatalogIO.CacheName)))),
+            ("launches.jsonl, last 20 lines", Feedback.Tail(20, FeedbackReadFile(Path.Combine(workspaceDir, ".joint-cost", "launches.jsonl")))),
+            (Path.GetFileName(defaultsFile), FeedbackReadFile(defaultsFile)),
+        }.ConvertAll(part => (part.Title, Feedback.Redact(home, user, part.Text)));
+        File.WriteAllText(file, Feedback.FileText("joint-launcher", FeedbackFacts(LaunchCommand()), sections), new UTF8Encoding(false));
+        Console.WriteLine($"[joint-launcher] the feedback file is written: {file}. Read it: nothing has been sent. To mail it: {LaunchCommand("--feedback-send")}");
+        return 0;
+    }
+
+    /// <summary>Opens a link or a folder with the program the OS gives it (the mail program for a mailto link, the file manager for a folder):
+    /// null, or why it could not.</summary>
+    static string? FeedbackOpen(string target)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                using var started = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+                return null;
+            }
+            (string output, int code) = RunTool(OperatingSystem.IsMacOS() ? "open" : "xdg-open", new[] { target });
+            return code == 0 ? null : TextAST.AsciiTrim(output);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return e.Message; }
+    }
+
+    /// <summary>The arguments that open Explorer on the folder of `file` with the file selected (Windows).</summary>
+    static string[] FeedbackRevealArgs(string file) => new[] { "/select," + file };
+
+    /// <summary>Opens the folder that holds the feedback file with the file selected, so the user drags it into the mail: Explorer (Windows), the
+    /// Finder (`open -R`, macOS); the folder alone elsewhere. null, or why it did not open.</summary>
+    static string? FeedbackReveal(string dir, string file)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+                foreach (string arg in FeedbackRevealArgs(file)) start.ArgumentList.Add(arg);
+                using var started = Process.Start(start);
+                return null;
+            }
+            if (OperatingSystem.IsMacOS())
+            {
+                (string output, int code) = RunTool("open", new[] { "-R", file });
+                return code == 0 ? null : TextAST.AsciiTrim(output);
+            }
+            return FeedbackOpen(dir);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return e.Message; }
+    }
+
+    /// <summary>--feedback-send: opens the mail program with a mail to the feedback address (the subject, the facts and the user's note, and the
+    /// file to attach when --feedback wrote one, with its lines that report a problem) and the folder that holds the file, the file selected; prints the address, the subject and the file for a PC with
+    /// no mail program. Sends nothing: the user sends the mail.</summary>
+    static int SendFeedback()
+    {
+        string dir = SessionFolder("joint-launcher");
+        string home = FeedbackHome(), user = FeedbackUser();
+        string file = Path.Combine(dir, FeedbackFileName);
+        string attach = File.Exists(file) ? file : "";
+        string subject = Feedback.Subject("joint-launcher");
+        string note = Feedback.Redact(home, user, FeedbackReadFile(Path.Combine(dir, FeedbackNoteName)));
+        string fileText = attach.Length == 0 ? "" : FeedbackReadFile(file);
+        string body = Feedback.MailBody(Feedback.Redact(home, user, attach), FeedbackFacts(LaunchCommand()), note) +
+            Feedback.ProblemSection(Feedback.KeyLines(fileText));
+        string? mailProblem = FeedbackOpen(Feedback.MailLinkFit(Feedback.Address, subject, body));
+        string? folderProblem = attach.Length == 0 ? null : FeedbackReveal(dir, file);
+        Console.WriteLine(Feedback.SentLine("joint-launcher", Feedback.Address, subject, attach));
+        if (mailProblem != null) Console.WriteLine($"Error: --feedback-send: the mail program did not open ({mailProblem}).");
+        if (folderProblem != null) Console.WriteLine($"Error: --feedback-send: the folder {dir} did not open ({folderProblem}).");
+        return mailProblem != null ? 1 : 0;
+    }
+
+    /// <summary>
+    /// What --status-page reads of a session.json: the browser's profile and pid, the harness, and whether the session started none; null when the
+    /// text names no profile.
+    /// </summary>
+    static (string ProfileDir, int? Pid, string Harness, bool SkipHarness)? StatusPageSession(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("profileDir", out var profileDir) || profileDir.ValueKind != JsonValueKind.String) return null;
+            string harness = root.TryGetProperty("harness", out var named) && named.ValueKind == JsonValueKind.String ? named.GetString()! : "";
+            int? pid = root.TryGetProperty("browserPid", out var browserPid) && browserPid.ValueKind == JsonValueKind.Number && browserPid.TryGetInt32(out int id) ? id : null;
+            return (profileDir.GetString()!, pid, harness, root.TryGetProperty("skipHarness", out var skip) && skip.ValueKind == JsonValueKind.True);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the browser of a session still runs, from the browserPid and the profile of its session.json (not from this run's DevTools port,
+    /// which may be another one): on Windows a browser image has the pid, elsewhere the pid's command line carries the profile.
+    /// </summary>
+    static bool StatusPageBrowserRuns(int? pid, string profileDir) =>
+        pid is int id && (OperatingSystem.IsWindows()
+            ? RunTool("tasklist", new[] { "/FI", $"PID eq {id}", "/NH", "/FO", "CSV" }).Output.Split('\n').Any(line => line.Contains($"\"{id}\"")
+                && new[] { "chrome.exe", "msedge.exe", "chromium.exe" }.Any(image => line.StartsWith($"\"{image}\"", StringComparison.OrdinalIgnoreCase)))
+            : RunTool("ps", new[] { "-o", "command=", "-p", id.ToString() }).Output.Contains($"--user-data-dir={profileDir}"));
+
+    /// <summary>
+    /// --status-page: writes the first page of the open session again, with the skills as they are now, and opens it in a new tab of the session's
+    /// browser (the browser that holds the profile takes the address). Opens no session.
+    /// </summary>
+    static int ShowStatusPage(string workspaceDir)
+    {
+        string? sessionFile = new[] { workspaceDir, ToolDir() }.Select(root => Path.Combine(root, ".joint", "joint-launcher", "session.json")).FirstOrDefault(File.Exists);
+        if (sessionFile == null)
+        {
+            Console.WriteLine("Error: --status-page: no joint session is open in this folder (no .joint/joint-launcher/session.json); open one first.");
+            return 1;
+        }
+        string sessionText = File.ReadAllText(sessionFile);
+        if (StatusPageSession(sessionText) is not var (profileDir, pid, harness, skipHarness))
+        {
+            Console.WriteLine($"Error: --status-page: {sessionFile} names no browser profile; open the session again.");
+            return 1;
+        }
+        if (!StatusPageBrowserRuns(pid, profileDir))
+        {
+            Console.WriteLine($"Error: --status-page: the browser of the session in {sessionFile} is not running; open the session again.");
+            return 1;
+        }
+        JointDefaults? defaults = ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out string defaultsError);
+        if (defaults == null)
+        {
+            Console.WriteLine(defaultsError);
+            return 1;
+        }
+        // The session file names no browser: it is the one a launch finds, from DefaultBrowser.
+        if (FindBrowser(defaults.DefaultBrowser, out _) is not string chrome)
+        {
+            Console.WriteLine("Error: --status-page: no browser was found (DefaultBrowser); --doctor says how to get one.");
+            return 1;
+        }
+        string dir = Path.GetDirectoryName(sessionFile)!;
+        string pageFile = Path.Combine(dir, "desk.html");
+        string page = File.Exists(pageFile) ? File.ReadAllText(pageFile) : StatusPage(harness, "", skipHarness);
+        File.WriteAllText(pageFile, WithSkills(page, workspaceDir, defaults, dir), new UTF8Encoding(false));
+        string[] args = { $"--user-data-dir={profileDir}", new Uri(pageFile).AbsoluteUri };
+        // One tab for the first page: the tabs that show it now are closed once the new one is there.
+        int? cdpPort = StatusPageCdpPort(sessionText);
+        List<string> old = cdpPort is int listPort ? StatusPageTabs(StatusPageGet(listPort, "/json/list"), args[1]) : new();
+        if (OperatingSystem.IsWindows())
+        {
+            var start = new ProcessStartInfo(chrome) { UseShellExecute = true };
+            foreach (string arg in args) start.ArgumentList.Add(arg);
+            using var started = Process.Start(start);
+            if (started == null)
+            {
+                Console.WriteLine($"Error: --status-page: could not start {chrome}.");
+                return 1;
+            }
+        }
+        else StartDetached(chrome, args, Path.Combine(dir, "status-page.log")).Dispose();
+        bool closed = cdpPort is int closePort && StatusPageCloseOld(closePort, args[1], old);
+        Console.WriteLine($"[joint-launcher] the first page is open in a new tab{(closed ? " (its older tab is closed)" : "")}: {pageFile}");
+        return 0;
+    }
+
+    /// <summary>The DevTools port of a session.json (its `cdp`, http://127.0.0.1:&lt;port&gt;); null when it names none.</summary>
+    static int? StatusPageCdpPort(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("cdp", out var cdp) || cdp.ValueKind != JsonValueKind.String) return null;
+            string port = cdp.GetString()!.Split(':')[^1];
+            if (port.Length == 0 || !port.All(char.IsAsciiDigit)) return null;
+            return int.TryParse(port, out int n) && 0 < n && n < 65536 ? n : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>The ids of the tabs of a DevTools target list (/json/list) that show the page at `uri`: the first page's older tabs.</summary>
+    static List<string> StatusPageTabs(string targets, string uri)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(targets);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return new();
+            return doc.RootElement.EnumerateArray()
+                .Where(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "page"
+                    && t.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String && url.GetString() == uri
+                    && t.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                .Select(t => t.GetProperty("id").GetString()!).ToList();
+        }
+        catch (JsonException) { return new(); }
+    }
+
+    /// <summary>The text of a GET to the session's browser on 127.0.0.1 ("" when it does not answer within 2 s).</summary>
+    static string StatusPageGet(int port, string path)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            return http.GetStringAsync($"http://127.0.0.1:{port}{path}").Result;
+        }
+        catch (AggregateException) { return ""; }
+        catch (HttpRequestException) { return ""; }
+    }
+
+    /// <summary>Waits (at most 3 s) until a tab other than `old` shows the page, then closes the old ones, so the page has one tab: the new one.
+    /// The old tabs stay when no new tab shows up (closing the last tab would close the window). Whether they were closed.</summary>
+    static bool StatusPageCloseOld(int port, string uri, List<string> old)
+    {
+        if (old.Count == 0) return false;
+        for (int i = 0; i < 15; i++)
+        {
+            if (StatusPageTabs(StatusPageGet(port, "/json/list"), uri).Any(id => !old.Contains(id)))
+            {
+                foreach (string id in old) StatusPageGet(port, $"/json/close/{id}");
+                return true;
+            }
+            Thread.Sleep(200);
+        }
+        return false;
+    }
+
     static bool PortAnswers(int port)
     {
         try
@@ -5487,7 +7127,7 @@ attach to. The session ends when you close its windows.
     /// <summary>
     /// The skills the launcher carries, the same for every harness (each reads SKILL.md with name + description
     /// frontmatter): joint-launcher asks what to do, joint-launcher-install sets up what the session needs,
-    /// joint-launcher-doctor troubleshoots a launch.
+    /// joint-launcher-doctor troubleshoots a launch, joint-feedback mails the author with the launcher's log.
     /// </summary>
     private static readonly JointSkill[] EmbeddedSkillTexts =
     {
@@ -5581,6 +7221,33 @@ terminal running this harness beside a shared browser on DevTools port 127.0.0.1
    - A skill still shows old text after the launcher was updated: the launcher never overwrites a skill's files;
      delete that skill's folder and launch again.
 3. Offer to run the fixes, asking before each change to the machine, then run `--doctor` again and report.
+"""),
+        new(FeedbackSkill, """
+---
+name: joint-feedback
+description: Send feedback about the joint-session launcher (runJointLauncher.cs or runJointLauncherWeb.cs) to its author - ask what went wrong, gather the launcher's log into one redacted file, show it to the user, then open a mail with the file to attach. Nothing is sent without the user. Use for "send feedback", "report a problem", "joint feedback".
+---
+
+# joint-feedback
+
+The joint-session launcher (run from this folder with `{{launch}}`) writes a feedback file and opens a mail for it; it never
+sends anything itself. The user reads the mail and sends it. The first page of the session has a "Send feedback" link for a
+short mail without the log. The launcher keeps its files in its session folder: `.joint/joint-launcher` in this folder
+(`.joint/joint-launcher-web` for the web launcher, runJointLauncherWeb), `<session folder>` below.
+
+1. Ask the user, in one message: what went wrong (or what they want to say), what they expected, and whether the launcher's log
+   may go with the mail.
+2. Write their answer, in their own words, to `<session folder>/feedback-note.txt`.
+3. If the log may go with it, run `{{launch}} --feedback`. It writes `<session folder>/feedback.txt`: the launcher's facts,
+   the note, the last lines of the launcher's own log (every line it printed, with its time), the doctor's checks, the session
+   file, the last lines of the browser's log, the launch ledger and the defaults file, with the home folder, the user name and
+   tokens hidden. Show the user what each section holds, briefly, and point at
+   anything that still looks private; take it out of the file if they ask. Ask for a yes before going on.
+   If the log may not go with it, delete `<session folder>/feedback.txt` when it is there.
+4. Run `{{launch}} --feedback-send`. It opens the mail program with a mail to the launcher's author: the subject, the facts and
+   the note filled in; when the file is there it also opens its folder, and the mail names the file to attach.
+5. Tell the user: attach that file (drag it from the folder that opened), read the mail, and send it. With no mail program, the
+   command printed the address, the subject and the file: they can send it from their webmail.
 """),
     };
 
