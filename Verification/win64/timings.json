@@ -1,350 +1,71 @@
 {
   "claude": {
-    "T1": {
-      "seconds": 29.8,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T2": {
-      "seconds": 40.1,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T3": {
-      "seconds": 44.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T4": {
-      "seconds": 58.1,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T5": {
-      "seconds": 34.7,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T6": {
-      "seconds": 22.7,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T7": {
-      "seconds": 27.2,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T8": {
-      "seconds": 96.7,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T9": {
-      "seconds": 19.6,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T10": {
-      "seconds": 12.2,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T11": {
-      "seconds": 10.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T12": {
-      "seconds": 10.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T13": {
-      "seconds": 13.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HN": {
-      "seconds": 389.1,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HNA": {
-      "seconds": 153.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HNC": {
-      "seconds": 48.5,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "H1": {
-      "seconds": 63.1,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "H3": {
-      "seconds": 27.1,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "C1": {
-      "seconds": 26.2,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    }
+    "H1": { "seconds": 29.0, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "H2": { "seconds": 29.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "H3": { "seconds": 24.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T1": { "seconds": 23.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T2": { "seconds": 45.7, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T3": { "seconds": 37.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T4": { "seconds": 52.4, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T5": { "seconds": 34.5, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T6": { "seconds": 22.4, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T7": { "seconds": 21.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T8": { "seconds": 41.0, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T9": { "seconds": 8.8, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T10": { "seconds": 9.5, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T11": { "seconds": 8.0, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T12": { "seconds": 8.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T13": { "seconds": 10.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "HN": { "seconds": 389.1, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "HNA": { "seconds": 153.9, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "HNC": { "seconds": 48.5, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "C1": { "seconds": 308.7, "pass": false, "date": "2026-12-07", "host": "I9PC" },
+    "N1": { "seconds": 23.1, "pass": true, "date": "2026-12-09", "host": "I9PC" }
   },
   "codex": {
-    "T1": {
-      "seconds": 38.6,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T2": {
-      "seconds": 66.8,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T3": {
-      "seconds": 50.4,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T4": {
-      "seconds": 62.1,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T5": {
-      "seconds": 33.4,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T6": {
-      "seconds": 30.3,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T7": {
-      "seconds": 28.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T8": {
-      "seconds": 109.3,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T9": {
-      "seconds": 11.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T10": {
-      "seconds": 12.2,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T11": {
-      "seconds": 10.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T12": {
-      "seconds": 10.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T13": {
-      "seconds": 13.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HN": {
-      "seconds": 340.7,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HNA": {
-      "seconds": 198.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HNC": {
-      "seconds": 73.6,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "H1": {
-      "seconds": 45.3,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "H3": {
-      "seconds": 23.3,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "C1": {
-      "seconds": 35.3,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    }
+    "H1": { "seconds": 54.3, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "H2": { "seconds": 46.8, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "H3": { "seconds": 22.5, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T1": { "seconds": 28.4, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T2": { "seconds": 65.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T3": { "seconds": 56.3, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T4": { "seconds": 73.4, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T5": { "seconds": 37.7, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T6": { "seconds": 28.3, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T7": { "seconds": 28.3, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T8": { "seconds": 63.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T9": { "seconds": 8.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T10": { "seconds": 9.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T11": { "seconds": 8.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T12": { "seconds": 8.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T13": { "seconds": 10.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "HN": { "seconds": 340.7, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "HNA": { "seconds": 198.0, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "HNC": { "seconds": 73.6, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "C1": { "seconds": 35.3, "pass": true, "date": "2026-11-25", "host": "DESKTOP-QFJ19UG" },
+    "N1": { "seconds": 24.9, "pass": true, "date": "2026-12-09", "host": "I9PC" }
   },
   "pi": {
-    "T1": {
-      "seconds": 24.0,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T2": {
-      "seconds": 46.5,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T3": {
-      "seconds": 39.6,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T4": {
-      "seconds": 49.1,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T5": {
-      "seconds": 30.7,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T6": {
-      "seconds": 20.6,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T7": {
-      "seconds": 20.8,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T8": {
-      "seconds": 40.7,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T9": {
-      "seconds": 10.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T10": {
-      "seconds": 12.1,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T11": {
-      "seconds": 10.9,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T12": {
-      "seconds": 11.0,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "T13": {
-      "seconds": 12.8,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HN": {
-      "seconds": 448.5,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HNA": {
-      "seconds": 142.2,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "HNC": {
-      "seconds": 38.4,
-      "pass": true,
-      "date": "2026-11-20",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "H1": {
-      "seconds": 32.1,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "H3": {
-      "seconds": 19.2,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    },
-    "C1": {
-      "seconds": 21.7,
-      "pass": true,
-      "date": "2026-11-25",
-      "host": "DESKTOP-QFJ19UG"
-    }
+    "H1": { "seconds": 22.4, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "H2": { "seconds": 23.3, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "H3": { "seconds": 18.7, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T1": { "seconds": 17.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T2": { "seconds": 36.8, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T3": { "seconds": 30.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T4": { "seconds": 44.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T5": { "seconds": 48.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T6": { "seconds": 17.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T7": { "seconds": 19.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T8": { "seconds": 28.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T9": { "seconds": 8.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T10": { "seconds": 9.3, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T11": { "seconds": 8.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T12": { "seconds": 7.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "T13": { "seconds": 9.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
+    "HN": { "seconds": 448.5, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "HNA": { "seconds": 142.2, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "HNC": { "seconds": 38.4, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
+    "C1": { "seconds": 21.7, "pass": true, "date": "2026-11-25", "host": "DESKTOP-QFJ19UG" },
+    "N1": { "seconds": 18.5, "pass": true, "date": "2026-12-09", "host": "I9PC" }
   }
 }

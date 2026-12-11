@@ -23,7 +23,7 @@ Nothing is installed without the person answering yes.
 - codex: [types](media/launcher-codex-03-types.gif) / [opens](media/launcher-codex-03-opens.gif) / [menu](media/launcher-codex-03-menu.gif) / [install](media/launcher-codex-03-install.gif) / [png](media/launcher-codex-03.png)
 - pi: [types](media/launcher-pi-03-types.gif) / [opens](media/launcher-pi-03-opens.gif) / [menu](media/launcher-pi-03-menu.gif) / [install](media/launcher-pi-03-install.gif) / [png](media/launcher-pi-03.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T3): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T3): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T3`: the layout, the session file, the menu entry chosen by its name, the assistant's reply written and quiet for 10 s (its wording is not asserted).
+runToolsLocal `--tool launcher --variant published --scenario T3`: the layout, the session file, the menu entry chosen by its name, the assistant's reply written and quiet for 10 s (its wording is not asserted).

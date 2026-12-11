@@ -22,7 +22,7 @@ Nothing starts and nothing is written to the launch ledger.
 - codex: [types](media/launcher-codex-10-types.gif) / [output](media/launcher-codex-10-output.gif) / [png](media/launcher-codex-10.png)
 - pi: [types](media/launcher-pi-10-types.gif) / [output](media/launcher-pi-10-output.gif) / [png](media/launcher-pi-10.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T10): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T10): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T10`: the command typed in a plain terminal; the terminal shows the expected text (that nothing starts is read from the screenshot and the film, not asserted).
+runToolsLocal `--tool launcher --variant published --scenario T10`: the command typed in a plain terminal; the terminal shows the expected text (that nothing starts is read from the screenshot and the film, not asserted).

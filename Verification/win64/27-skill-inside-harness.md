@@ -22,7 +22,7 @@ A browser or a second terminal opening; the skill being loaded silently.
 - codex: [types](media/launcher-codex-15-types.gif) / [instruction](media/launcher-codex-15-instruction.gif) / [refused](media/launcher-codex-15-refused.gif) / [png](media/launcher-codex-15.png)
 - pi: [types](media/launcher-pi-15-types.gif) / [instruction](media/launcher-pi-15-instruction.gif) / [refused](media/launcher-pi-15-refused.gif) / [png](media/launcher-pi-15.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario H3): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario H3): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario H3`: the harness's terminal shows 'nothing to start or record' and the DevTools port does not answer.
+runToolsLocal `--tool launcher --variant published --scenario H3`: the harness's terminal shows 'nothing to start' (the published launcher goes on 'or record'; the AST launcher keeps --group, so its message does not name it) and the DevTools port does not answer.

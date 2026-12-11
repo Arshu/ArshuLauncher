@@ -22,7 +22,7 @@ The two windows do not overlap; the launcher does not fall back to the default l
 - codex: [types](media/launcher-codex-06-types.gif) / [placed](media/launcher-codex-06-placed.gif) / [png](media/launcher-codex-06.png)
 - pi: [types](media/launcher-pi-06-types.gif) / [placed](media/launcher-pi-06-placed.gif) / [png](media/launcher-pi-06.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T6): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T6): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T6`: the terminal's and the browser's rectangles measured against the screen for bottom:top at 1:2.
+runToolsLocal `--tool launcher --variant published --scenario T6`: the terminal's and the browser's rectangles measured against the screen for bottom:top at 1:2.

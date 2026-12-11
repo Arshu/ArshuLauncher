@@ -22,7 +22,7 @@ No list of choices is shown; no second browser opens; nothing is written to the 
 - codex: [types](media/launcher-codex-05-types.gif) / [opens-page](media/launcher-codex-05-opens-page.gif) / [png](media/launcher-codex-05.png)
 - pi: [types](media/launcher-pi-05-types.gif) / [opens-page](media/launcher-pi-05-opens-page.gif) / [png](media/launcher-pi-05.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T5): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T5): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T5`: the layout, and a page of news.ycombinator.com in the shared browser (read over its DevTools port).
+runToolsLocal `--tool launcher --variant published --scenario T5`: the layout, and a page of news.ycombinator.com in the shared browser (read over its DevTools port).

@@ -22,7 +22,7 @@ No window opens; nothing is installed.
 - codex: [types](media/launcher-codex-13-types.gif) / [output](media/launcher-codex-13-output.gif) / [png](media/launcher-codex-13.png)
 - pi: [types](media/launcher-pi-13-types.gif) / [output](media/launcher-pi-13-output.gif) / [png](media/launcher-pi-13.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T13): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T13): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T13`: the command typed in a plain terminal; the terminal shows the expected text (that nothing starts is read from the screenshot and the film, not asserted).
+runToolsLocal `--tool launcher --variant published --scenario T13`: the command typed in a plain terminal; the terminal shows the expected text (that nothing starts is read from the screenshot and the film, not asserted).

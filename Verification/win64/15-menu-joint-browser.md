@@ -24,7 +24,7 @@ No second browser opens; nothing is written to the website.
 - codex: [types](media/launcher-codex-04-types.gif) / [opens](media/launcher-codex-04-opens.gif) / [menu](media/launcher-codex-04-menu.gif) / [opens-page](media/launcher-codex-04-opens-page.gif) / [png](media/launcher-codex-04.png)
 - pi: [types](media/launcher-pi-04-types.gif) / [opens](media/launcher-pi-04-opens.gif) / [menu](media/launcher-pi-04-menu.gif) / [opens-page](media/launcher-pi-04-opens-page.gif) / [png](media/launcher-pi-04.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T4): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T4): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher --scenario T4`: the layout, the menu entry chosen by its name, and a page of news.ycombinator.com in the shared browser (read over its DevTools port).
+runToolsLocal `--tool launcher --variant published --scenario T4`: the layout, the menu entry chosen by its name, and a page of news.ycombinator.com in the shared browser (read over its DevTools port).

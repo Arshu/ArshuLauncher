@@ -21,8 +21,9 @@ Nothing is installed or changed; the assistant does not close or kill a browser.
 ## Evidence
 - claude: [types](media/launcher-claude-02-types.gif) / [opens](media/launcher-claude-02-opens.gif) / [menu](media/launcher-claude-02-menu.gif) / [doctor](media/launcher-claude-02-doctor.gif) / [png](media/launcher-claude-02.png)
 - codex: [types](media/launcher-codex-02-types.gif) / [opens](media/launcher-codex-02-opens.gif) / [menu](media/launcher-codex-02-menu.gif) / [doctor](media/launcher-codex-02-doctor.gif) / [png](media/launcher-codex-02.png)
+- pi: [types](media/launcher-pi-02-types.gif) / [opens](media/launcher-pi-02-opens.gif) / [menu](media/launcher-pi-02-menu.gif) / [doctor](media/launcher-pi-02-doctor.gif) / [png](media/launcher-pi-02.png)
 
-Recording: generated 2026-11-29 by runToolsLocal from CI/launcherScenarios.json (scenario T2): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T2): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
 runToolsLocal `--tool launcher --variant published --scenario T2`: the layout, the session file, the menu entry chosen by its name, the assistant's reply written and quiet for 10 s (its wording is not asserted).

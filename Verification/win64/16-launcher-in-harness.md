@@ -22,7 +22,7 @@ The browser covering the whole screen ("the browser alone"), the harness's termi
 - codex: [types](media/launcher-codex-05-types.gif) / [instruction](media/launcher-codex-05-instruction.gif) / [placed](media/launcher-codex-05-placed.gif) / [png](media/launcher-codex-05.png)
 - pi: [types](media/launcher-pi-05-types.gif) / [instruction](media/launcher-pi-05-instruction.gif) / [placed](media/launcher-pi-05-placed.gif) / [png](media/launcher-pi-05.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario H1): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario H1): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-harness --tool runJointLauncher`: the terminal and the browser placement (24 px slack), the session file, the DevTools port, both windows drawn, the AI cost bar shown with a Session and a Group value (0.00 is fine), the end of the session.
+runToolsLocal `--tool launcher --variant published --group harness`: the terminal and the browser placement (24 px slack), the session file, the DevTools port, both windows drawn, the AI cost bar shown with a Session and a Group value (0.00 is fine), the end of the session.

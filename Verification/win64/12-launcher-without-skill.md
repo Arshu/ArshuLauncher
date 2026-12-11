@@ -23,7 +23,7 @@ No skill starts by itself, nothing is installed before you answer, and nothing i
 - codex: [types](media/launcher-codex-01-types.gif) / [opens](media/launcher-codex-01-opens.gif) / [choices](media/launcher-codex-01-choices.gif) / [png](media/launcher-codex-01.png)
 - pi: [types](media/launcher-pi-01-types.gif) / [opens](media/launcher-pi-01-opens.gif) / [choices](media/launcher-pi-01-choices.gif) / [png](media/launcher-pi-01.png)
 
-Recording: generated 2026-11-20 by runToolsLocal from CI/launcherScenarios.json (scenario T1): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T1): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
-runToolsLocal `launcher-published-terminal --tool runJointLauncher`: the terminal and the browser placement, the session file, the DevTools port, the assistant's list on screen (its wording is not asserted: the assistant writes it), the end of the session.
+runToolsLocal `--tool launcher --variant published --group terminal`: the terminal and the browser placement, the session file, the DevTools port, the assistant's list on screen (its wording is not asserted: the assistant writes it), the end of the session.

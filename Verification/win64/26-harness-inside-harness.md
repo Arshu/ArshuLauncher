@@ -22,7 +22,7 @@ The harness you are in being replaced or moved; no browser opening.
 - codex: [types](media/launcher-codex-14-types.gif) / [instruction](media/launcher-codex-14-instruction.gif) / [placed](media/launcher-codex-14-placed.gif) / [png](media/launcher-codex-14.png)
 - pi: [types](media/launcher-pi-14-types.gif) / [instruction](media/launcher-pi-14-instruction.gif) / [placed](media/launcher-pi-14-placed.gif) / [png](media/launcher-pi-14.png)
 
-Recording: generated 2026-11-29 by runToolsLocal from CI/launcherScenarios.json (scenario H2): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario H2): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
 runToolsLocal `--tool launcher --variant published --scenario H2`: the session file says skipHarness false, the DevTools port answers, a terminal of its own opens and shows the other harness's screen, it and the browser are placed left:right, and the AI cost bar is shown with a Session and a Group value (the unchanged first terminal is read from the film, not asserted).
