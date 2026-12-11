@@ -397,8 +397,9 @@ async function serve() {
     const script = /\.cs$/i.test(reader);   // the script is built once into a folder of its own (builtCostReader); a tool binary carries the reader behind --cost
     (script ? builtCostReader(reader) : Promise.resolve(reader)).then((exe) => {
     // the standalone ArshuCostAST binary takes the arguments directly; only a tool binary carries the reader behind --cost
-    const standalone = /^ArshuCostAST(\.exe)?$/i.test(path.basename(reader));
-    const p = spawn(exe, script || standalone ? readerArgs : ['--cost', ...readerArgs], { windowsHide: true });
+    // (the launcher script runJointLauncher.cs is a .cs too, but carries the reader behind --cost like its binary)
+    const standalone = /^ArshuCostAST(\.exe|\.cs)?$/i.test(path.basename(reader));
+    const p = spawn(exe, standalone ? readerArgs : ['--cost', ...readerArgs], { windowsHide: true });
     let out = '', err = '';
     const timer = setTimeout(() => p.kill(), 120000);
     p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
