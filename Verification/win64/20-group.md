@@ -19,9 +19,10 @@ The group name is not saved: the next launch without --group is tracked in Defau
 
 ## Evidence
 - claude: [types](media/launcher-claude-08-types.gif) / [group](media/launcher-claude-08-group.gif) / [png](media/launcher-claude-08.png)
+- codex: [types](media/launcher-codex-08-types.gif) / [group](media/launcher-codex-08-group.gif) / [png](media/launcher-codex-08.png)
 - pi: [types](media/launcher-pi-08-types.gif) / [group](media/launcher-pi-08-group.gif) / [png](media/launcher-pi-08.png)
 
-Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T8): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
+Recording: generated 2026-12-11 by runToolsLocal from CI/Scenarios.json (scenario T8): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.
 
 ## Automated check
 runToolsLocal `--tool launcher --variant published --scenario T8`: the layout, a page, and the cost bar read from the page naming the group `Sprint 42`.

@@ -13,7 +13,7 @@ keeps its own folder (`win64`, `linux64`, `osxarm64`) with the same table, the s
 | 17 | `--skill joint-browser --skillargs "open news.ycombinator.com"` starts the harness on that skill with that request; no menu, and Hacker News opens in the shared window. | [17](17-skill-and-args.md) | [media](#media-17) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-09 |
 | 18 | `--position bottom:top --ratio 1:2` places the terminal and the browser with the terminal at the bottom and the browser above it, in the ratio 1:2. | [18](18-position-bottom-top.md) | [media](#media-18) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-09 |
 | 19 | `--position top:bottom --ratio 1:4` places the terminal and the browser with the terminal at the top and the browser below it, in the ratio 1:4. | [19](19-position-top-bottom.md) | [media](#media-19) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-09 |
-| 20 | `--group "Sprint 42"` tracks the launch in that session group; the cost bar names the group. | [20](20-group.md) | [media](#media-20) | recorded (claude, pi); asserted by runToolsLocal | 2026-12-09 |
+| 20 | `--group "Sprint 42"` tracks the launch in that session group; the cost bar names the group. | [20](20-group.md) | [media](#media-20) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-11 |
 | 21 | `--help` prints the usage and starts nothing. | [21](21-usage.md) | [media](#media-21) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-09 |
 | 22 | `--group "bad/name"` is refused with the rule for group names; nothing starts. | [22](22-bad-group.md) | [media](#media-22) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-09 |
 | 23 | `--bogus` is refused by name and the usage follows; nothing starts. | [23](23-unknown-argument.md) | [media](#media-23) | recorded (claude, codex, pi); asserted by runToolsLocal | 2026-12-09 |
@@ -95,6 +95,7 @@ keeps its own folder (`win64`, `linux64`, `osxarm64`) with the same table, the s
 | OS | Harness | Links |
 |----|---------|-------|
 | **win64** | `claude` | [types](media/launcher-claude-08-types.gif) / [group](media/launcher-claude-08-group.gif) / [png](media/launcher-claude-08.png) |
+| **win64** | `codex` | [types](media/launcher-codex-08-types.gif) / [group](media/launcher-codex-08-group.gif) / [png](media/launcher-codex-08.png) |
 | **win64** | `pi` | [types](media/launcher-pi-08-types.gif) / [group](media/launcher-pi-08-group.gif) / [png](media/launcher-pi-08.png) |
 
 ### Media 21
@@ -173,7 +174,7 @@ Seconds each scenario took (the sum of its steps), per platform and harness; wri
 | T5 | 34.5 s | 37.7 s | 48.9 s |
 | T6 | 22.4 s | 28.3 s | 17.1 s |
 | T7 | 21.9 s | 28.3 s | 19.6 s |
-| T8 | 41.0 s | 63.9 s | 28.2 s |
+| T8 | 41.0 s | 85.6 s | 28.2 s |
 | T9 | 8.8 s | 8.6 s | 8.6 s |
 | T10 | 9.5 s | 9.6 s | 9.3 s |
 | T11 | 8.0 s | 8.2 s | 8.2 s |
@@ -184,7 +185,7 @@ Seconds each scenario took (the sum of its steps), per platform and harness; wri
 | HNC | 48.5 s | 73.6 s | 38.4 s |
 | C1 | 308.7 s FAIL | 35.3 s | 21.7 s |
 | N1 | 23.1 s | 24.9 s | 18.5 s |
-| **total** | 22.2 min (21 of 21) | 20.4 min (21 of 21) | 17.0 min (21 of 21) |
-| measured | 2026-12-09 I9PC | 2026-12-09 I9PC | 2026-12-09 I9PC |
+| **total** | 22.2 min (21 of 21) | 20.7 min (21 of 21) | 17.0 min (21 of 21) |
+| measured | 2026-12-09 I9PC | 2026-12-11 I9PC | 2026-12-09 I9PC |
 
 <!-- timings:end -->
