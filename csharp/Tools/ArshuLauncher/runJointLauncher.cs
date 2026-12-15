@@ -513,13 +513,20 @@ static partial class SkillCatalogAST
         /// <summary>A file the harness only reads.</summary>
         public static bool TextFile(string file) => Extension(file) is "md" or "txt";
 
-        /// <summary>The kind the names of a skill's files show: markdown when every file is text, node when the others are all JavaScript, else
-        /// unknown (no file at all is unknown too). The statement on the page for a skill no catalog describes.</summary>
-        public static SkillKind KindOfFiles(IReadOnlyList<string> files) =>
-            files.Count == 0 ? SkillKind.Unknown
-            : files.All(TextFile) ? SkillKind.Markdown
-            : files.All(file => TextFile(file) || ScriptFile(file)) ? SkillKind.Node
-            : SkillKind.Unknown;
+        /// <summary>The kind the names of a skill's files show, by what runs on this PC: every file is text, a page, a script Node.js runs or a program,
+        /// and then markdown when nothing runs, node when scripts run, native when programs run and mixed when both do; unknown when a file is none of
+        /// these (no file at all is unknown too). The statement on the page for a skill no catalog describes (owner 2026-12-15, skills-sim: its
+        /// SKILL.md, page, helper and PowerShell were "unknown kind").</summary>
+        public static SkillKind KindOfFiles(IReadOnlyList<string> files)
+        {
+            bool scripts = files.Any(ScriptFile), programs = files.Any(SkillManifestAST.SkillManifest.ProgramFile);
+            return files.Count == 0 ? SkillKind.Unknown
+                : !files.All(file => SkillManifestAST.SkillManifest.Fits(SkillKind.Node, file) || SkillManifestAST.SkillManifest.ProgramFile(file)) ? SkillKind.Unknown
+                : scripts && programs ? SkillKind.Mixed
+                : programs ? SkillKind.Native
+                : scripts ? SkillKind.Node
+                : SkillKind.Markdown;
+        }
 
         /// <summary>One skill of a catalog. Source, Request and Price are "" when the entry has none; Source is the address of the skill's OCI manifest.
         /// An older entry's payment is not read: a price is information only.</summary>
@@ -818,7 +825,8 @@ static partial class SkillCatalogAST
 
         /// <summary>A row of the page: a skill in one group. Usable: a launch can start on it now. Origin (an Installed row): where it came from, as the
         /// page says it; "" for the other groups. Removable: `--remove-skill` is offered. Update: an update is published (a Remote row of an installed skill).</summary>
-        public sealed record SkillRow(CatalogEntry Entry, bool Usable, string Origin, bool Removable, bool Update);
+        /// <remarks>`Note`: the row's notes (the shadow notes, owner 2026-12-15), shown on a line of their own after the description; "" for none.</remarks>
+        public sealed record SkillRow(CatalogEntry Entry, bool Usable, string Origin, bool Removable, bool Update, string Note = "");
 
         /// <summary>A row of a group that has no origin, no removal and no update: embedded, local and remote rows of a skill not installed (lean4 skillCatalogPlainRow).</summary>
         public static SkillRow PlainRow(CatalogEntry entry, bool usable) => new(entry, usable, "", false, false);
@@ -976,7 +984,7 @@ static partial class SkillCatalogAST
         /// <summary>The sentence of a remote state.</summary>
         public static string RemoteText(RemoteState state) => state.Kind switch
         {
-            RemoteKind.Off => "The remote catalog is not read (SkillsRemote is empty or JOINT_SKILLS_CATALOG is off).",
+            RemoteKind.Off => "The remote catalog is not read: SkillsRemote is \"\" (set in the defaults file or by --skillsremote, which turns the built-in catalog off), or JOINT_SKILLS_CATALOG is off.",
             RemoteKind.Read => $"Read from {state.Url} on {state.Date}.",
             RemoteKind.Old => $"The remote catalog could not be read now ({state.Why}): this is the list read from {state.Url} on {state.Date}.",
             RemoteKind.Unread => $"The remote catalog could not be read: {state.Url} ({state.Why}).",
@@ -1093,6 +1101,9 @@ static partial class SkillCatalogAST
         /// <summary>The query word of a page request: `?install=&lt;name&gt;`.</summary>
         public const string InstallWord = "install";
 
+        /// <summary>The query word of a page request to remove an installed skill: `?remove=&lt;name&gt;` (owner 2026-12-15, skills-sim B3).</summary>
+        public const string RemoveWord = "remove";
+
         /// <summary>The query word of the answer to the page's question: `&amp;confirm=&lt;code&gt;`.</summary>
         public const string ConfirmWord = "confirm";
 
@@ -1108,6 +1119,15 @@ static partial class SkillCatalogAST
         /// <summary>The Reinstall button of an installed row whose SKILL.md is missing: the same request as Install (owner 2026-12-15).</summary>
         public static string ReinstallButton(string name) => $"<a class=\"act\" href=\"{WebUtility.HtmlEncode(InstallHref(name))}\">Reinstall</a>";
 
+        /// <summary>The link of an installed row's Uninstall button: the page itself with the removal request.</summary>
+        public static string RemoveHref(string name) => $"?{RemoveWord}={name}";
+
+        /// <summary>The link of the removal question's Uninstall button: the request with the code the launcher wrote into the page.</summary>
+        public static string RemoveConfirmHref(string name, string code) => $"{RemoveHref(name)}&{ConfirmWord}={code}";
+
+        /// <summary>The Uninstall button of an installed row that can be removed (owner 2026-12-15): once removed, the skill is offered in Remote again.</summary>
+        public static string UninstallButton(string name) => $"<a class=\"act\" href=\"{WebUtility.HtmlEncode(RemoveHref(name))}\">Uninstall</a>";
+
         /// <summary>What a row offers: an update's command; the words that load a usable skill and the command that starts on it, and the command that
         /// removes it when it can be; a default download that the next launch fetches; the command that downloads a free skill; the request mail of an
         /// email skill, or that it cannot be requested.</summary>
@@ -1118,7 +1138,7 @@ static partial class SkillCatalogAST
                 return $"An update is published. Run <code>{WebUtility.HtmlEncode(launch)} --update-skill {WebUtility.HtmlEncode(entry.Name)}</code>";
             if (row.Usable)
                 return $"Say <code>load {WebUtility.HtmlEncode(entry.Name)}</code> to the harness, or start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code>" +
-                    (row.Removable ? $". Remove it: <code>{WebUtility.HtmlEncode(launch)} --remove-skill {WebUtility.HtmlEncode(entry.Name)}</code>" : "");
+                    (row.Removable ? $". {UninstallButton(entry.Name)} it here, or remove it: <code>{WebUtility.HtmlEncode(launch)} --remove-skill {WebUtility.HtmlEncode(entry.Name)}</code>" : "");
             switch (entry.Access)
             {
                 case SkillAccess.Email:
@@ -1160,6 +1180,7 @@ static partial class SkillCatalogAST
                 Tag(AccessWord(entry.Access)) + " " +
                 StateTag(row) + "</div>" +
                 Line("desc", WebUtility.HtmlEncode(entry.Description)) +
+                Line("desc", WebUtility.HtmlEncode(row.Note)) +
                 Line("desc", row.Origin.Length == 0 ? "" : WebUtility.HtmlEncode("Origin: " + row.Origin)) +
                 Line("desc", AutoInstalled(row) ? WebUtility.HtmlEncode(DefaultText) : "") +
                 Line("warn", WebUtility.HtmlEncode(KindWarning(entry.Kind))) +
@@ -1194,10 +1215,11 @@ static partial class SkillCatalogAST
             "  </style>\n";
 
         /// <summary>A request of the page: the skill, and the code of the question it answers ("" for a click on a row).</summary>
-        public sealed record PageRequest(string Name, string Code);
+        /// <remarks>`Remove`: the request removes the skill (the Uninstall button) rather than installs it.</remarks>
+        public sealed record PageRequest(string Name, string Code, bool Remove = false);
 
         /// <summary>The key the page and the launcher name a request by: the skill, a colon and the code.</summary>
-        public static string RequestKey(PageRequest request) => $"{request.Name}:{request.Code}";
+        public static string RequestKey(PageRequest request) => (request.Remove ? $"{RemoveWord}:" : "") + $"{request.Name}:{request.Code}";
 
         /// <summary>Whether a character may be in a request's name or code: lower ASCII letters, digits and '-'.</summary>
         public static bool RequestChar(char c) => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-';
@@ -1217,9 +1239,11 @@ static partial class SkillCatalogAST
         {
             if (url.Split('?') is not [var path, var query]) return null;
             string[] pairs = query.Split('&');
-            string name = QueryValue(pairs, InstallWord);
+            string install = QueryValue(pairs, InstallWord);
+            bool remove = install.Length == 0;
+            string name = remove ? QueryValue(pairs, RemoveWord) : install;
             string code = QueryValue(pairs, ConfirmWord);
-            return TextAST.AsciiLower(path) == TextAST.AsciiLower(pageUri) && RequestWord(name) && (code.Length == 0 || RequestWord(code)) ? new PageRequest(name, code) : null;
+            return TextAST.AsciiLower(path) == TextAST.AsciiLower(pageUri) && RequestWord(name) && (code.Length == 0 || RequestWord(code)) ? new PageRequest(name, code, remove) : null;
         }
 
         /// <summary>The address of a page target of a DevTools target list; null for any other target.</summary>
@@ -1265,9 +1289,14 @@ static partial class SkillCatalogAST
             PromptHtml(RequestKey(new PageRequest(name, "")), PromptAsk,
                 $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(ConfirmHref(name, code))}\">Install</a> <a href=\"?\">Cancel</a></p>");
 
-        /// <summary>The answer while the launcher installs: the page keeps reloading.</summary>
+        /// <summary>The question for a click on an Uninstall button: the launcher's words, an Uninstall link that answers it with `code`, and Cancel.</summary>
+        public static string RemoveQuestionHtml(string name, string question, string code) =>
+            PromptHtml(RequestKey(new PageRequest(name, "", true)), PromptAsk,
+                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(RemoveConfirmHref(name, code))}\">Uninstall</a> <a href=\"?\">Cancel</a></p>");
+
+        /// <summary>The answer while the launcher installs or removes: the page keeps reloading.</summary>
         public static string WaitHtml(PageRequest request) =>
-            PromptHtml(RequestKey(request), PromptWait, $"<p>Installing the {WebUtility.HtmlEncode(request.Name)} skill ...</p>");
+            PromptHtml(RequestKey(request), PromptWait, $"<p>{(request.Remove ? "Removing" : "Installing")} the {WebUtility.HtmlEncode(request.Name)} skill ...</p>");
 
         /// <summary>An answer that ends a request: what happened.</summary>
         public static string AnswerHtml(PageRequest request, string text) => PromptHtml(RequestKey(request), PromptDone, $"<p>{WebUtility.HtmlEncode(text)}</p>");
@@ -1296,9 +1325,10 @@ static partial class SkillCatalogAST
         public static readonly string Script =
             "  <script>\n" +
             "  (function () {\n" +
-            "    var q = new URLSearchParams(location.search), name = q.get('install'), p = document.getElementById('joint-prompt'), ask = document.getElementById('joint-ask');\n" +
+            "    var q = new URLSearchParams(location.search), name = q.get('install'), rm = !name, p = document.getElementById('joint-prompt'), ask = document.getElementById('joint-ask');\n" +
+            "    if (rm) name = q.get('remove');\n" +
             "    if (!name) { if (p) p.hidden = true; return; }\n" +
-            "    var key = name + ':' + (q.get('confirm') || '');\n" +
+            "    var key = (rm ? 'remove:' : '') + name + ':' + (q.get('confirm') || '');\n" +
             "    if (p && p.getAttribute('data-key') === key) {\n" +
             "      window.name = '';\n" +
             "      if (p.getAttribute('data-state') === 'wait') setTimeout(function () { location.reload(); }, 700);\n" +
@@ -1310,7 +1340,7 @@ static partial class SkillCatalogAST
             "    window.name = mark + start;\n" +
             "    ask.hidden = false;\n" +
             "    if (Date.now() - start < " + AskLimit.ToString(CultureInfo.InvariantCulture) + ") { ask.textContent = 'Asking the launcher about ' + name + ' ...'; setTimeout(function () { location.reload(); }, 700); return; }\n" +
-            "    ask.textContent = 'No launcher answered: this page is not open in a running session of the launcher. Say install ' + name + ' to the harness instead.';\n" +
+            "    ask.textContent = 'No launcher answered: this page is not open in a running session of the launcher. ' + (rm ? 'Run the --remove-skill command on its row' : 'Say install ' + name + ' to the harness') + ' instead.';\n" +
             "    window.name = '';\n" +
             "    history.replaceState(null, '', location.pathname);\n" +
             "  })();\n" +
@@ -1366,9 +1396,10 @@ static partial class SkillCatalogAST
         public static List<SkillRow> ApartOrUpdate(IReadOnlyList<string> names, IReadOnlyList<SkillRow> rows) =>
             rows.Where(row => row.Update || !names.Contains(row.Entry.Name)).ToList();
 
-        /// <summary>A row with a note after its description ("" leaves it as it is).</summary>
+        /// <summary>A row with a note after its notes ("" leaves it as it is). The page shows the notes on a line of their own, not in the description,
+        /// which it may shorten (skills-sim A1, owner 2026-12-15).</summary>
         public static SkillRow WithNote(string note, SkillRow row) =>
-            note.Length == 0 ? row : row with { Entry = row.Entry with { Description = row.Entry.Description.Length == 0 ? note : row.Entry.Description + " " + note } };
+            note.Length == 0 ? row : row with { Note = row.Note.Length == 0 ? note : row.Note + " " + note };
 
         /// <summary>What a row of Installed, Local or Embedded says when the remote catalog offers its name too and Remote does not show it (no update row
         /// there; owner 2026-12-15); "" otherwise.</summary>
@@ -1600,6 +1631,10 @@ static partial class SkillManifestAST
         /// <summary>A page file a node skill's helper serves to the browser (slice 5: the Local AI workshop's prebuilt lessons): html, css and svg. Not
         /// for a markdown skill, which the harness only reads.</summary>
         public static bool PageFile(string path) => SkillCatalog.Extension(path) is "html" or "htm" or "css" or "svg";
+
+        /// <summary>A file that runs as a program on the user's PC (owner 2026-12-15, skills-sim: a skill no catalog describes is told native or mixed by
+        /// these): a binary, or a script a shell or Python runs (lean4 skillManifestProgramFile).</summary>
+        public static bool ProgramFile(string path) => SkillCatalog.Extension(path) is "exe" or "dll" or "so" or "dylib" or "ps1" or "psm1" or "bat" or "cmd" or "sh" or "py";
 
         /// <summary>Whether a file fits the kind the manifest states: a markdown skill carries text only, a node skill text, JavaScript and the pages
         /// its helper serves, a native or mixed skill anything (it says it runs a program); an unknown kind fits nothing. The kind is checked, not
@@ -2439,6 +2474,20 @@ static partial class SkillManifestAST
         public static string PageWhy(IReadOnlyList<SkillCatalog.CatalogEntry> entries, string name, string why, IReadOnlyList<(string Name, string Value)> facts) =>
             EmailRefusal(entries, name, facts) ?? (why.Length == 0 ? $"the catalog lists no {name} skill" : why);
 
+        /// <summary>The page's question before a removal (owner 2026-12-15): what goes, and that an edited harness copy is kept.</summary>
+        public static string PageRemoveQuestion(string name, string folder) =>
+            $"Remove the {name} skill from {folder}? The harness copies the launcher wrote go with it; a copy you changed is kept.";
+
+        /// <summary>What the page says of a skill it removed: where to get it again.</summary>
+        public static string PageRemoved(string name) => $"The {name} skill is removed: Remote Skills offers it again when the catalog has it.";
+
+        /// <summary>What the page says when a skill is not removed, and why.</summary>
+        public static string PageRemoveRefused(string name, string why) => $"The {name} skill is not removed: {why}.";
+
+        /// <summary>What the page says of an Uninstall link whose question is no longer the launcher's.</summary>
+        public static string PageRemoveStale(string name) =>
+            $"This question about the {name} skill was answered already or is out of date: click Uninstall on its row again.";
+
         /// <summary>What the page says of an Install link whose question is no longer the launcher's.</summary>
         public static string PageStale(string name) =>
             $"This question about the {name} skill was answered already or is out of date: click Install on its row again.";
@@ -2622,7 +2671,7 @@ static class SkillDownloadIOAST
             bool defaultCatalog, bool isDefault, bool yes, bool inputRedirected) =>
             !SkillManifest.Asks(kind, access, defaultCatalog, isDefault) ||
             Confirm($"[{tag}] " + SkillManifest.InstallQuestion(SkillOci.Summary(config, wanted), SkillCatalog.KindTexts(kind).Warning, source),
-                $"[{tag}] {config.Name} is a {SkillCatalog.KindWord(kind)} skill: downloaded without a question (--yes).", false, yes, inputRedirected);
+                $"[{tag}] {config.Name} is a {SkillCatalog.KindWord(kind)} skill: downloaded without a question here (--yes, or the first page's Install).", false, yes, inputRedirected);
 
         // ---- Install and download ----
 
@@ -2967,11 +3016,20 @@ static class SkillDownloadIOAST
 
         // ---- Install from the page (owner 2026-12-14, skills-sim B1) ----
         // While a session runs, the launcher reads the browser's tab list and answers the first page's requests (SkillCatalog: the Install
-        // button of a free row opens the page with `?install=<name>`). A click gets the console's question with an Install link that carries a
-        // new code; only that link installs, with the same download as `--skill <name>` (lean4 SkillDownloadIOAST).
+        // button of a free row opens the page with `?install=<name>`; the Uninstall button of an installed row that can be removed, `?remove=<name>`,
+        // owner 2026-12-15). A click gets the console's question with an Install (Uninstall) link that carries a new code; only that link installs,
+        // with the same download as `--skill <name>`, or removes, as `--remove-skill <name>` does without `--yes` (a harness copy the user changed
+        // is kept) (lean4 SkillDownloadIOAST).
 
         /// <summary>What the page's requests left: the key of the answer the page shows, and the code of each question asked, by skill.</summary>
         public sealed record PageAsked(string Shown, IReadOnlyList<(string Name, string Code)> Codes);
+
+        /// <summary>Whether `code` is the code of the question asked for `name`: only the Install link of that question installs (lean4 skillDownloadIOCodeAsked).</summary>
+        public static bool CodeAsked(PageAsked state, string name, string code) => state.Codes.FirstOrDefault(asked => asked.Name == name).Code == code;
+
+        /// <summary>The name a question's code is kept under: the skill's name for an install, `remove:&lt;name&gt;` for a removal, so the two never answer
+        /// each other (lean4 skillDownloadIOCodeName).</summary>
+        public static string CodeName(SkillCatalog.PageRequest request) => request.Remove ? $"{SkillCatalog.RemoveWord}:{request.Name}" : request.Name;
 
         /// <summary>The page's requests answered on a thread of their own: the thread, and what tells it to stop.</summary>
         public sealed record PageServing(Thread Worker, CancellationTokenSource Stop);
@@ -3006,49 +3064,88 @@ static class SkillDownloadIOAST
             return FetchSkill(tag, skillsFolder, entry, remote == builtIn, true, true) is { } failed ? SkillManifest.PageRefused(name, failed) : SkillManifest.PageInstalled(name);
         }
 
+        /// <summary>Why the page may not remove the skill `name` (null when it may): as `--remove-skill`, an embedded or folder skill (`carried`), a
+        /// default skill of the catalog, or a name the skills folder does not hold (lean4 skillDownloadIOPageRemoveProblem).</summary>
+        public static string? PageRemoveProblem(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string name, IReadOnlyList<string> carried)
+        {
+            var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+            return SkillManifest.RemoveProblem(name, carried, SkillManifest.DefaultEntries(entries).Select(entry => entry.Name).ToList(), SkillCatalogIO.SkillsIn(skillsFolder).Keys.ToList());
+        }
+
+        /// <summary>The question for a click on the Uninstall button of `name` (null when the skill may not be removed), and else what the page says
+        /// instead (lean4 skillDownloadIOPageRemoveQuestion).</summary>
+        public static (string? Question, string Text) PageRemoveQuestion(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string name,
+            IReadOnlyList<string> carried) =>
+            PageRemoveProblem(tag, remote, builtIn, deskDir, skillsFolder, name, carried) is { } why
+                ? (null, SkillManifest.PageRemoveRefused(name, why))
+                : (SkillManifest.PageRemoveQuestion(name, PathAST.Combine(skillsFolder, name)), "");
+
+        /// <summary>Removes the skill a question was answered for, as `--remove-skill &lt;name&gt;` does after a yes without `--yes`: the checks again,
+        /// the harness copies the launcher wrote and nobody changed (in `workspaceDir`), then the skill's folder; what the page says afterwards
+        /// (lean4 skillDownloadIOPageRemove).</summary>
+        public static string PageRemove(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string workspaceDir, string name, IReadOnlyList<string> carried)
+        {
+            if (PageRemoveProblem(tag, remote, builtIn, deskDir, skillsFolder, name, carried) is { } why) return SkillManifest.PageRemoveRefused(name, why);
+            string folder = PathAST.Combine(skillsFolder, name);
+            Console.WriteLine($"[{tag}] the first page removes the {name} skill from {folder} and its harness copies");
+            foreach (var copy in SkillCarryCopyFolders(workspaceDir, name)) RemoveCopy(tag, name, false, copy);
+            Directory.Delete(folder, true);
+            Console.WriteLine($"[{tag}] the {name} skill is removed from {skillsFolder}.");
+            return SkillManifest.PageRemoved(name);
+        }
+
         /// <summary>Answers one request of the page through `write`, which puts an answer into the page: a click gets the question with a new
         /// code (or what the page says instead), the Install link of the question installs, and any other code is out of date.</summary>
-        public static PageAsked PageAnswer(string tag, string remote, string builtIn, string deskDir, string skillsFolder, IReadOnlyList<(string Name, string Value)> facts, Action<string> write, PageAsked state,
-            SkillCatalog.PageRequest request)
+        public static PageAsked PageAnswer(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string workspaceDir, IReadOnlyList<string> carried,
+            IReadOnlyList<(string Name, string Value)> facts, Action<string> write, PageAsked state, SkillCatalog.PageRequest request)
         {
             string key = SkillCatalog.RequestKey(request);
-            var others = state.Codes.Where(asked => asked.Name != request.Name).ToList();
+            string codeName = CodeName(request);
+            var others = state.Codes.Where(asked => asked.Name != codeName).ToList();
             if (request.Code.Length == 0)
             {
-                var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
-                var (question, text) = PageQuestion(entries, skillsFolder, request.Name, facts);
+                (string? Question, string Text) asked;
+                if (request.Remove) asked = PageRemoveQuestion(tag, remote, builtIn, deskDir, skillsFolder, request.Name, carried);
+                else
+                {
+                    var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+                    asked = PageQuestion(entries, skillsFolder, request.Name, facts);
+                }
+                var (question, text) = asked;
                 if (question == null)
                 {
                     write(SkillCatalog.AnswerHtml(request, text));
                     return state with { Shown = key };
                 }
                 string code = Code();
-                write(SkillCatalog.QuestionHtml(request.Name, question, code));
-                return new PageAsked(key, others.Prepend((request.Name, code)).ToList());
+                write(request.Remove ? SkillCatalog.RemoveQuestionHtml(request.Name, question, code) : SkillCatalog.QuestionHtml(request.Name, question, code));
+                return new PageAsked(key, others.Prepend((codeName, code)).ToList());
             }
-            if (state.Codes.FirstOrDefault(asked => asked.Name == request.Name).Code == request.Code)
+            if (CodeAsked(state, codeName, request.Code))
             {
                 write(SkillCatalog.WaitHtml(request));
-                write(SkillCatalog.AnswerHtml(request, PageInstall(tag, remote, builtIn, deskDir, skillsFolder, request.Name, facts)));
+                write(SkillCatalog.AnswerHtml(request, request.Remove
+                    ? PageRemove(tag, remote, builtIn, deskDir, skillsFolder, workspaceDir, request.Name, carried)
+                    : PageInstall(tag, remote, builtIn, deskDir, skillsFolder, request.Name, facts)));
                 return new PageAsked(key, others);
             }
-            write(SkillCatalog.AnswerHtml(request, SkillManifest.PageStale(request.Name)));
+            write(SkillCatalog.AnswerHtml(request, request.Remove ? SkillManifest.PageRemoveStale(request.Name) : SkillManifest.PageStale(request.Name)));
             return state with { Shown = key };
         }
 
         /// <summary>Answers the first request of the tab list (`tabs`) that the page does not show the answer to; the state as it was when there
         /// is none.</summary>
-        public static PageAsked PageStep(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string pageUri, IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs,
-            Action<string> write, PageAsked state) =>
+        public static PageAsked PageStep(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string workspaceDir, string pageUri, IReadOnlyList<string> carried,
+            IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs, Action<string> write, PageAsked state) =>
             SkillCatalog.PageUrls(tabs()).Select(url => SkillCatalog.RequestOf(pageUri, url)).OfType<SkillCatalog.PageRequest>()
                 .FirstOrDefault(request => SkillCatalog.RequestKey(request) != state.Shown) is { } next
-                ? PageAnswer(tag, remote, builtIn, deskDir, skillsFolder, facts, write, state, next)
+                ? PageAnswer(tag, remote, builtIn, deskDir, skillsFolder, workspaceDir, carried, facts, write, state, next)
                 : state;
 
         /// <summary>Looks at the page's requests every 700 ms until `stop` is cancelled. What a step prints goes to `note` (the launcher's log),
         /// not to the console the harness has; a step that fails is noted and the state kept.</summary>
-        public static void PageLoop(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string pageUri, IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs,
-            Action<string> write, Action<string> note, CancellationToken stop, PageAsked state)
+        public static void PageLoop(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string workspaceDir, string pageUri, IReadOnlyList<string> carried,
+            IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs, Action<string> write, Action<string> note, CancellationToken stop, PageAsked state)
         {
             while (!stop.WaitHandle.WaitOne(700))
             {
@@ -3057,7 +3154,7 @@ static class SkillDownloadIOAST
                 Console.SetOut(captured);
                 try
                 {
-                    state = PageStep(tag, remote, builtIn, deskDir, skillsFolder, pageUri, facts, tabs, write, state);
+                    state = PageStep(tag, remote, builtIn, deskDir, skillsFolder, workspaceDir, pageUri, carried, facts, tabs, write, state);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
                 {
@@ -3072,14 +3169,15 @@ static class SkillDownloadIOAST
         }
 
         /// <summary>Answers the first page's requests while the session runs, on a thread of its own: `pageFile` is the page, `pageUri` its address
-        /// in the browser, `facts` the launcher's facts a request mail carries, `tabs` reads the browser's tab list, `refresh` gives the page with
-        /// its lists as they are now and `note` keeps what the answers print. PageStop ends it.</summary>
-        public static PageServing PageServe(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string pageFile, string pageUri,
-            IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs, Func<string> refresh, Action<string> note)
+        /// in the browser, `workspaceDir` the folder whose harness copies a removal takes too, `carried` the tool's embedded and folder skills (never
+        /// removed), `facts` the launcher's facts a request mail carries, `tabs` reads the browser's tab list, `refresh` gives the page with its lists
+        /// as they are now and `note` keeps what the answers print. PageStop ends it.</summary>
+        public static PageServing PageServe(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string workspaceDir, string pageFile, string pageUri,
+            IReadOnlyList<string> carried, IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs, Func<string> refresh, Action<string> note)
         {
             var stop = new CancellationTokenSource();
             Action<string> write = prompt => File.WriteAllText(pageFile, SkillCatalog.WithPrompt(prompt, refresh()), new UTF8Encoding(false));
-            var worker = new Thread(() => PageLoop(tag, remote, builtIn, deskDir, skillsFolder, pageUri, facts, tabs, write, note, stop.Token, new PageAsked("", new List<(string Name, string Code)>())))
+            var worker = new Thread(() => PageLoop(tag, remote, builtIn, deskDir, skillsFolder, workspaceDir, pageUri, carried, facts, tabs, write, note, stop.Token, new PageAsked("", new List<(string Name, string Code)>())))
                 { IsBackground = true };
             worker.Start();
             return new PageServing(worker, stop);
@@ -3947,6 +4045,10 @@ static class LauncherLogAST
             public required LauncherLogState State;
         }
 
+        /// <summary>What a printed text makes of the log: the lines it ends, those lines as the log keeps them (each with its time and line end)
+        /// and the start of the line it leaves open.</summary>
+        internal sealed record LauncherLogTaken(List<string> Lines, string Kept, string Rest);
+
         /// <summary>Appends a text to a file, creating it when it is not there.</summary>
         public static void AppendFile(string file, string text) => System.IO.File.AppendAllText(file, text);
 
@@ -3978,30 +4080,40 @@ static class LauncherLogAST
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
         }
 
+        /// <summary>What a text printed at `ticks` makes of the log, when `pending` is the start of a line not ended yet (lean4 launcherLogTaken).</summary>
+        internal static LauncherLogTaken Taken(long ticks, string pending, string text)
+        {
+            var (lines, rest) = FeedbackAST.Feedback.LauncherLogSplit(pending, text);
+            return new LauncherLogTaken(lines, string.Concat(lines.Select(line => FeedbackAST.Feedback.LauncherLogLine(ticks, line))), rest);
+        }
+
+        /// <summary>The state once the lines a text ended went to the log's file: written (`why` null), the rest of the text waits for its end;
+        /// not written (`why` the reason), the log stops, holds nothing more, and the line that says why is to be printed once (lean4
+        /// launcherLogAfterWrite).</summary>
+        internal static (LauncherLogState Next, string? Line) AfterWrite(string tag, string file, LauncherLogState s, string rest, string? why) =>
+            why is not string reason
+                ? (new LauncherLogState { File = s.File, Held = s.Held, Pending = rest, Stopped = s.Stopped }, null)
+                : (new LauncherLogState { File = null, Held = new(), Pending = "", Stopped = true }, FeedbackAST.Feedback.LauncherLogFailedLine(tag, file, reason));
+
         /// <summary>Takes a printed text: the lines it ends are written to the log (held while the folder is not known); the rest waits for its
         /// end. A log that cannot be written stops, and the real Console.Out says why, once.</summary>
         public static void TakeText(string tag, LauncherLogHandle log, string text)
         {
             long ticks = (DateTime.UtcNow - DateTime.UnixEpoch).Ticks;
             string? failure = null;
-            lock (log.State)
+            lock (log)
             {
                 LauncherLogState s = log.State;
                 if (s.Stopped) return;
-                var (lines, rest) = FeedbackAST.Feedback.LauncherLogSplit(s.Pending, text);
-                string kept = string.Concat(lines.Select(line => FeedbackAST.Feedback.LauncherLogLine(ticks, line)));
-                s.Pending = rest;
+                var taken = Taken(ticks, s.Pending, text);
                 if (s.File is not string file)
                 {
-                    s.Held = FeedbackAST.Feedback.LauncherLogHeldAfter(s.Held, lines, kept);
+                    s.Pending = taken.Rest;
+                    s.Held = FeedbackAST.Feedback.LauncherLogHeldAfter(s.Held, taken.Lines, taken.Kept);
                 }
-                else if ((lines.Count == 0 ? null : WriteLines(file, kept)) is string reason)
+                else
                 {
-                    s.Pending = "";
-                    s.File = null;
-                    s.Held = new();
-                    s.Stopped = true;
-                    failure = FeedbackAST.Feedback.LauncherLogFailedLine(tag, file, reason);
+                    (log.State, failure) = AfterWrite(tag, file, s, taken.Rest, taken.Lines.Count == 0 ? null : WriteLines(file, taken.Kept));
                 }
             }
             if (failure != null) log.Out.Write(failure + "\n");
@@ -4053,7 +4165,7 @@ static class LauncherLogAST
         {
             string file = Path.Combine(dir, FeedbackAST.Feedback.LauncherLogName);
             string? failure = null;
-            lock (log.State)
+            lock (log)
             {
                 LauncherLogState s = log.State;
                 if (FeedbackAST.Feedback.LauncherLogOpenSkipped(s.Stopped, s.File)) return;
@@ -4075,13 +4187,13 @@ static class LauncherLogAST
         /// <summary>Whether the log still waits for its folder: it has not stopped and no folder was given.</summary>
         public static bool Waiting(LauncherLogHandle log)
         {
-            lock (log.State) return FeedbackAST.Feedback.LauncherLogWaits(log.State.Stopped, log.State.File);
+            lock (log) return FeedbackAST.Feedback.LauncherLogWaits(log.State.Stopped, log.State.File);
         }
 
         /// <summary>Whether the last text printed did not end its line.</summary>
         public static bool Unended(LauncherLogHandle log)
         {
-            lock (log.State) return log.State.Pending.Length != 0;
+            lock (log) return log.State.Pending.Length != 0;
         }
 
         /// <summary>The launcher ends: a line not ended yet is kept as a line, and a log that never learned its folder is opened in `dir` (a
@@ -7564,8 +7676,8 @@ class RunJointLauncher
                 // Windows ends this process as soon as the handler returns, so closing the console closes the browser in the handler.
                 using var hungUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => CloseSession(browser));
                 // The first page's Install buttons ask this process while the harness runs (owner 2026-12-14); what the answers print goes to the log.
-                var serving = SkillDownloadIO.PageServe("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, deskDir, FindSkillsFolder(), statusPage,
-                    new Uri(statusPage).AbsoluteUri, FeedbackFacts(LaunchCommand()), () => StatusPageGet(CdpPort, "/json/list"), () => WithSkills(File.ReadAllText(statusPage), workspaceDir, defaults, deskDir),
+                var serving = SkillDownloadIO.PageServe("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, deskDir, FindSkillsFolder(), workspaceDir, statusPage,
+                    new Uri(statusPage).AbsoluteUri, CarriedNames(), FeedbackFacts(LaunchCommand()), () => StatusPageGet(CdpPort, "/json/list"), () => WithSkills(File.ReadAllText(statusPage), workspaceDir, defaults, deskDir),
                     text => LauncherLog.TakeText("joint-launcher", log, text));
                 int exitCode;
                 try
@@ -8541,7 +8653,7 @@ Answer 'refused no new window appeared'
         }
         if (chosen == null) Check(Harnesses.Any(h => HarnessPath(h) != null), $"a supported harness installed ({HarnessNames()})", "install one of them (above)");
         string remote = defaults?.SkillsRemote ?? InitialDefaults.SkillsRemote;
-        Check(true, $"skills folder {FindSkillsFolder()}, SkillsRemote {(remote.Length == 0 ? "(none)" : remote)}", "");
+        Check(true, $"skills folder {FindSkillsFolder()}, SkillsRemote {(remote.Length == 0 ? "\"\" (downloads nothing: set to \"\" in the defaults file or by --skillsremote, which turns the built-in catalog off)" : remote)}", "");
         string? costReader = FindCostReader();
         Check(costReader != null, costReader != null ? $"cost reader {costReader}" : CostReaderAST.CostReaderMissing, "copy ArshuCostAST.cs beside the tool", required: false);
         if (defaults != null)
