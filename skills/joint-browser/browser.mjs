@@ -30,7 +30,9 @@ Setup and state:
   status                        where Playwright comes from and whether the browser answers
   pages                         the open tabs (index, url, title); --page <index> picks one for any command
 Actions (each reports its effect):
-  goto <url>                    navigate
+  open <url>                    show a page: the tab that shows it is brought to the front and reloaded, else it opens in a new
+                                tab (the session's first page, desk.html, is never used); use this to open a skill's page
+  goto <url>                    navigate the chosen tab (refused on the session's first page: use open)
   click <selector>              click (dblclick, hover, check, uncheck likewise)
   fill <selector> <text>        replace a field's text
   type <selector> <text>        type key by key (for fields that react per key)
@@ -58,7 +60,8 @@ Selectors are Playwright selectors: CSS ("#email", "button.primary"), text ("tex
 ("role=button[name='Sign in']"), label ("internal:label=\\"Email\\"i") or XPath ("xpath=//h1").
 Options:
   --cdp <url>                   the browser's DevTools endpoint (default: $JOINT_CDP, else http://127.0.0.1:$JOINT_CDP_PORT or 9222)
-  --page <index>                the tab (from 'pages'); default: the newest tab
+  --page <index>                the tab (from 'pages'); default: the tab open showed last, else the newest that is not
+                                the session's first page
   --timeout <ms>                how long an action may wait for its element (default 10000)
   --settle <ms>                 how long to keep listening after the action (default 700)
   --expect-url <text>           fail unless the URL then contains the text
@@ -127,6 +130,56 @@ async function cdpVersion(cdp) {
   }
 }
 
+/** The session's first page: the desk.html the launcher wrote. It stays in its tab; nothing navigates it away. */
+function isFirstPage(url) {
+  try { const u = new URL(url); return u.protocol === 'file:' && u.pathname.endsWith('/desk.html'); } catch { return false; }
+}
+
+/** A page on this machine whose server no longer answers (a restarted skill server takes a new free port). */
+async function isDeadLocal(url) {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) return false;
+  try { await fetch(u.origin + '/', { signal: AbortSignal.timeout(1500) }); return false; } catch { return true; }
+}
+
+/** The last page open showed, per DevTools port: the tab later commands take by default (CDP lists tabs in no fixed order). */
+function lastOpenFile(cdp) {
+  let port = '9222';
+  try { port = new URL(cdp).port || port; } catch { /* the default */ }
+  return path.join(os.homedir(), '.joint-browser', `open-${port}.json`);
+}
+
+/** The default tab: the one open showed last, else the newest that is not the session's first page, else the newest. */
+function defaultPage(pages, cdp) {
+  let last = null;
+  try { last = JSON.parse(fs.readFileSync(lastOpenFile(cdp), 'utf8')).url; } catch { /* none yet */ }
+  const shown = last && pages.filter((p) => p.url() === last).pop();
+  return shown || pages.filter((p) => !isFirstPage(p.url())).pop() || pages[pages.length - 1];
+}
+
+/** open: the tab that shows the page (same origin and path) is reloaded; else a tab on this machine with the same path whose
+ *  server is gone takes the page; else a new tab opens. The first page's tab is never used. */
+async function openPage(context, pages, target, timeout, cdp) {
+  const wanted = new URL(target);
+  const where = (p) => { try { return new URL(p.url()); } catch { return null; } };
+  const candidates = pages.filter((p) => !isFirstPage(p.url()));
+  let page = candidates.find((p) => { const u = where(p); return u && u.origin === wanted.origin && u.pathname === wanted.pathname; });
+  let how = 'reload';
+  if (!page) {
+    for (const p of candidates) {
+      const u = where(p);
+      if (u && u.origin !== wanted.origin && u.pathname === wanted.pathname && await isDeadLocal(p.url())) { page = p; how = 'replace-stale'; break; }
+    }
+  }
+  if (!page) { page = await context.newPage(); how = 'newtab'; }
+  if (how === 'reload' && page.url() === wanted.href) await page.reload({ timeout });
+  else await page.goto(wanted.href, { timeout });
+  await page.bringToFront();
+  try { fs.mkdirSync(path.dirname(lastOpenFile(cdp)), { recursive: true }); fs.writeFileSync(lastOpenFile(cdp), JSON.stringify({ url: page.url() })); } catch { /* the default falls back to the newest tab */ }
+  return { ok: true, action: 'open', how, index: context.pages().indexOf(page), url: page.url(), title: await page.title() };
+}
+
 function print(report) {
   console.log(JSON.stringify(report, null, 2));
 }
@@ -166,9 +219,14 @@ async function main() {
     print({ ok: true, action: 'newtab', index: context.pages().indexOf(opened), url: opened.url() });
     return 0;
   }
+  if (command === 'open') {
+    if (!args[0]) throw new Error('open needs <url>');
+    print(await openPage(context, pages, args[0], options.timeout, options.cdp));
+    return 0;
+  }
   if (pages.length === 0) throw new Error('the browser has no open tab (newtab opens one)');
   if (options.page != null && !(options.page >= 0 && options.page < pages.length)) throw new Error(`--page ${options.page}: the browser has tabs 0-${pages.length - 1}`);
-  const page = pages[options.page ?? pages.length - 1];
+  const page = options.page != null ? pages[options.page] : defaultPage(pages, options.cdp);
   page.setDefaultTimeout(options.timeout);
 
   // What the action raises: listened to from before it starts until --settle ms after it ends.
@@ -189,7 +247,11 @@ async function main() {
   const urlBefore = page.url();
   let result;
   switch (command) {
-    case 'goto': need(1, '<url>'); await page.goto(args[0]); break;
+    case 'goto':
+      need(1, '<url>');
+      if (isFirstPage(urlBefore)) throw new Error('goto would navigate the session\'s first page (desk.html) away: use "open <url>", which shows the page in a tab of its own');
+      await page.goto(args[0]);
+      break;
     case 'click': need(1, '<selector>'); await page.locator(args[0]).click(); break;
     case 'dblclick': need(1, '<selector>'); await page.locator(args[0]).dblclick(); break;
     case 'hover': need(1, '<selector>'); await page.locator(args[0]).hover(); break;

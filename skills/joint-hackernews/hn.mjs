@@ -548,8 +548,10 @@ async function serve() {
       const url = m.url || 'https://news.ycombinator.com/';
       const why = checkOpen(url);
       if (why) return { ok: false, refused: why };
-      const page = newestHn() || ctx.pages()[ctx.pages().length - 1] || await ctx.newPage();
+      // A Hacker News tab is reused; otherwise a new tab, so the session's first page (desk.html) keeps its tab.
+      const page = newestHn() || await ctx.newPage();
       await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.bringToFront();
       return { ok: true, url: page.url(), title: await page.title() };
     },
     read: async () => {
