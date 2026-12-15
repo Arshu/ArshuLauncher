@@ -22,9 +22,9 @@
       "description": "Browse Hacker News together with the user in the joint session's shared browser, read-only, with the AI cost shown.",
       "kind": "node",
       "access": "free",
-      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/joint-hackernews/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/joint-hackernews/main/skills/joint-hackernews/manifest.json",
       "requires": ["node-20"],
-      "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
+      "links": { "site": "https://hackernews.arshucs.com/", "repo": "https://github.com/Arshu/joint-hackernews" }
     },
     "local-ai-learning": {
       "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on your own GPU.",
