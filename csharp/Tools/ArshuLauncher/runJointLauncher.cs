@@ -619,6 +619,23 @@ static partial class SkillCatalogAST
         public static string? EntryProblemAt(string catalogUrl, CatalogEntry entry) =>
             EntryProblem(LocalSource(catalogUrl, entry) ? entry with { Source = "" } : entry);
 
+        /// <summary>A source written relative to its catalog (owner 2026-12-15): the plain characters of a skills remote, and steps that are neither
+        /// empty nor `.` or `..`, so it names a file under the catalog's folder. An address with a scheme is never relative (`:` is no such character)
+        /// (lean4 skillCatalogRelativeSource).</summary>
+        public static bool RelativeSource(string source) =>
+            source.Length > 0 && source.All(SkillCore.IsRemoteChar) && source.Split('/').All(step => step.Length > 0 && step != "." && step != "..");
+
+        /// <summary>The folder of a catalog's address: the address up to and including its last `/` (lean4 skillCatalogFolderOf).</summary>
+        public static string FolderOf(string catalogUrl) => catalogUrl[..(catalogUrl.LastIndexOf('/') + 1)];
+
+        /// <summary>The source an entry of the catalog at `catalogUrl` names: a relative source is read in the catalog's folder when the catalog came
+        /// from an https address or a local test server, so one tree serves from any address it is published at; any other source as written
+        /// (lean4 skillCatalogSourceAt).</summary>
+        public static string SourceAt(string catalogUrl, string source) =>
+            RelativeSource(source) && catalogUrl.Length > 0 && (SkillCore.ValidSkillsRemote(catalogUrl) || SkillCore.LocalSkillsRemote(catalogUrl))
+                ? FolderOf(catalogUrl) + source
+                : source;
+
         /// <summary>A text member that may be absent: "" then; null when it is there and no string.</summary>
         public static string? Text(JsonElement value, string key)
         {
@@ -729,12 +746,14 @@ static partial class SkillCatalogAST
             }, null);
         }
 
-        /// <summary>One entry of the catalog at `catalogUrl` (a file's path for a file), read and checked; the problem names the field it is refused for.</summary>
+        /// <summary>One entry of the catalog at `catalogUrl` (a file's path for a file), read, its source taken at the catalog's address (SourceAt),
+        /// and checked; the problem names the field it is refused for.</summary>
         public static (CatalogEntry? Entry, CatalogProblem? Problem) Entry(string catalogUrl, string name, JsonElement value)
         {
-            var (entry, problem) = Read(name, value);
+            var (read, problem) = Read(name, value);
             if (problem != null) return (null, problem);
-            string? field = EntryProblemAt(catalogUrl, entry!);
+            var entry = read! with { Source = SourceAt(catalogUrl, read!.Source) };
+            string? field = EntryProblemAt(catalogUrl, entry);
             return field != null ? (null, CatalogProblem.OfEntry(name, field)) : (entry, null);
         }
 
