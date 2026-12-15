@@ -5,7 +5,7 @@
       "description": "Start a joint session: ask what to do and load a skill, install or troubleshoot the launcher's prerequisites.",
       "kind": "markdown",
       "access": "free",
-      "source": "https://launcher.arshucs.com/skills/joint-launcher/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/joint-launcher/manifest.json",
       "default": true,
       "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
     },
@@ -13,7 +13,7 @@
       "description": "Drive the joint session's shared browser with Playwright together with the user.",
       "kind": "node",
       "access": "free",
-      "source": "https://launcher.arshucs.com/skills/joint-browser/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/joint-browser/manifest.json",
       "default": true,
       "requires": ["node-20"],
       "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
@@ -22,7 +22,7 @@
       "description": "Browse Hacker News together with the user in the joint session's shared browser, read-only, with the AI cost shown.",
       "kind": "node",
       "access": "free",
-      "source": "https://launcher.arshucs.com/skills/joint-hackernews/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/joint-hackernews/manifest.json",
       "requires": ["node-20"],
       "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
     },
@@ -30,7 +30,7 @@
       "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on your own GPU.",
       "kind": "node",
       "access": "free",
-      "source": "https://localai.arshucs.com/skills/local-ai-learning/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/LocalAI/main/skills/local-ai-learning/manifest.json",
       "requires": ["node-20"],
       "links": { "site": "https://localai.arshucs.com/", "repo": "https://github.com/Arshu/LocalAI" }
     }
