@@ -329,11 +329,21 @@ function panelRight() {
   return process.env.JOINT_PANEL_RIGHT ? capRight(parseInt(process.env.JOINT_PANEL_RIGHT, 10) || 0) : 0;
 }
 
+// The cost reader's places under a folder: the script in an ArshuTools checkout, then the NativeAOT binary a repository that ships
+// the tools as binaries holds (Tools/csharp/ArshuCost/<platform>/, refreshFromArshuTools), or one beside it. A bar started by hand
+// (not by the launcher, which sets JOINT_COST_READER for its own bar) finds the reader here too.
+const COST_PLATFORM = process.platform === 'win32' ? 'win64' : process.platform === 'darwin' ? 'osxarm64' : 'linux64';
+const COST_BINARY = process.platform === 'win32' ? 'ArshuCostAST.exe' : 'ArshuCostAST';
+const COST_READER_PLACES = [
+  'csharp/ArshuCost/ArshuCostAST.cs', 'ArshuCost/ArshuCostAST.cs', 'ArshuCostAST.cs',
+  `Tools/csharp/ArshuCost/${COST_PLATFORM}/${COST_BINARY}`, `ArshuCost/${COST_PLATFORM}/${COST_BINARY}`, COST_BINARY,
+];
+
 function findCostReader() {
   if (process.env.JOINT_COST_READER) return process.env.JOINT_COST_READER;
-  for (let dir of [process.cwd(), HERE]) {
+  for (let dir of [process.env.JOINT_FOLDER || process.cwd(), process.cwd(), HERE]) {
     for (let i = 0; i < 8; i++, dir = path.dirname(dir)) {
-      for (const rel of ['csharp/ArshuCost/ArshuCostAST.cs', 'ArshuCost/ArshuCostAST.cs', 'ArshuCostAST.cs']) {
+      for (const rel of COST_READER_PLACES) {
         const file = path.join(dir, rel);
         if (fs.existsSync(file)) return file;
       }
@@ -380,7 +390,7 @@ function costCommand(reader, args) {
 function readCost() {
   return new Promise((resolve) => {
     const reader = findCostReader();
-    if (!reader) return resolve({ error: 'ArshuCostAST.cs not found (set JOINT_COST_READER to it, or to a tool binary that carries it)' });
+    if (!reader) return resolve({ error: 'the cost reader is not found: no ArshuCostAST.cs and no Tools/csharp/ArshuCost/' + COST_PLATFORM + '/' + COST_BINARY + ' above ' + (process.env.JOINT_FOLDER || process.cwd()) + ' (or set JOINT_COST_READER)' });
     // this skill's own harness (the folder it lives in), so another harness's old sessions cannot break the number
     const harness = skillHarness();
     const cmd = costCommand(reader, ['--folder', process.cwd(), '--harness', harness, '--json', '--no-snapshot']);
@@ -504,7 +514,7 @@ async function costbarCommand(sub, args, options, loaded) {
   }
   if (sub === 'group') {   // the folder's session groups (a launch is put in one with the launcher's --group)
     const reader = findCostReader();
-    if (!reader) throw new Error('ArshuCostAST.cs not found (set JOINT_COST_READER)');
+    if (!reader) throw new Error('the cost reader is not found: no ArshuCostAST.cs and no Tools/csharp/ArshuCost/' + COST_PLATFORM + '/' + COST_BINARY + ' (or set JOINT_COST_READER)');
     const cmd = costCommand(reader, ['--folder', process.cwd(), '--groups', '--harness', skillHarness()]);
     const run = spawnSync(cmd.file, cmd.args, { encoding: 'utf8', windowsHide: true });
     process.stdout.write(run.stdout ?? '');

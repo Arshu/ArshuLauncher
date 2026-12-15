@@ -1,7 +1,22 @@
 {
-  "note": "The skills the launcher downloads into its skills folder when it lacks them (a binary-only install). Read from <SkillsRemote>/skills.json: each skill is a folder at SkillsRemote with the files listed here. A file name is letters, digits, dot, underscore and hyphen only.",
-  "skills": {
-    "joint-launcher": ["SKILL.md"],
-    "joint-browser": ["SKILL.md", "browser.mjs"]
+  "note": "The skills catalog of the joint-session launcher. Each source is an OCI image layout: <source> is its manifest.json, the blobs sit in blobs/sha256/ beside it. A default skill is downloaded and kept up to date at launch.",
+  "catalog": {
+    "joint-launcher": {
+      "description": "Start a joint session: ask what to do and load a skill, install or troubleshoot the launcher's prerequisites.",
+      "kind": "markdown",
+      "access": "free",
+      "source": "https://launcher.arshucs.com/skills/joint-launcher/manifest.json",
+      "default": true,
+      "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
+    },
+    "joint-browser": {
+      "description": "Drive the joint session's shared browser with Playwright together with the user.",
+      "kind": "node",
+      "access": "free",
+      "source": "https://launcher.arshucs.com/skills/joint-browser/manifest.json",
+      "default": true,
+      "requires": ["node-20"],
+      "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
+    }
   }
 }

@@ -35,7 +35,8 @@ attaches to the open window and never launches or closes a browser.
    "AI cost  session $x | group G $y" (the current session, i.e. the folder's newest, and its session group's
    total over every launch in it; `*` = an estimate at a default price). It re-reads the cost every 60 s (`JOINT_COST_REFRESH_SECONDS`, a positive whole number,
    sets another interval when the daemon starts; any other value is an error) with
-   `ArshuCostAST.cs` (found from the project folder; `JOINT_COST_READER` names it elsewhere; it needs .NET). The strip
+   the cost reader, found by itself above the project folder: `ArshuCostAST.cs` in an ArshuTools checkout (it needs .NET), else the
+   shipped binary `Tools/csharp/ArshuCost/<win64|osxarm64|linux64>/ArshuCostAST[.exe]`; nothing needs setting. The strip
    ignores the pointer, so it never blocks a click, but it is in screenshots. "AI cost: unavailable (...)" is an error:
    tell the user the message; never state a number the bar does not show. `costbar status` says whether it runs and the
    last cost; `costbar stop` removes it. The strip is on every page, the joint-hackernews pages too (its own bar sits above it),

@@ -41,6 +41,22 @@ in the question text as "not available", never as options.
 To skip this question next time, the user passes `--skill <name>` to the launcher (it then becomes `DefaultSkill` in
 `runJointLauncher.json`).
 
+## Install a skill the first page offers
+
+The first page's Remote Skills offers a free skill that is not installed with "Say `install <name>` to the harness". When
+the user says `install <name>` (at any point, also instead of answering the question above):
+
+1. Say what it is, from its row on the page or `skills.json`: its description, its kind, and for a `node`, `native` or
+   `mixed` skill that it ships code that runs on this PC. Ask the user to confirm; the launcher's own question cannot be
+   answered from here, so their yes is the `--yes` below. A skill offered by email is not downloaded: give its "Ask for it
+   by email" link instead.
+2. Run, in the working directory: `{{launch}} --skill <name> --yes`. Inside this harness the launcher downloads the skill
+   into the skills folder, checks every file against its SHA-256 before it writes any, and then says that `--skill` has
+   nothing to start here (exit code 1): that line is expected. Any other refusal is the answer: show it, install nothing else.
+3. Check that `skills/<name>/SKILL.md` is there, then run `{{launch}} --status-page`: the first page is written again with
+   the skill under Installed Skills.
+4. Load the skill: read its SKILL.md and follow it from its start.
+
 ## From a harness already running
 
 Run from a harness, the launcher opens no terminal and no new harness: `{{launch --harness claude}}` (or `codex`, `pi`,

@@ -16,22 +16,30 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Linq;
 using System.Globalization;
+using System.Buffers;
+using System.Text.Json.Nodes;
+using System.Security.Cryptography;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using System.Buffers;
 using static ProcessAST;
 using static SkillCoreAST;
 using static SkillRecordAST;
 using static SkillFetchAST;
-using static SkillFetchFileAST;
 using static SkillCatalogAST;
 using static SkillCatalogIOAST;
+using static SkillManifestAST;
+using static SkillDownloadIOAST;
+using static SkillCarryAST;
 using static FeedbackAST;
 using static LauncherLogAST;
 using static HostLayoutAST;
 using static PathAST;
 using static PathCombineAllAST;
 using static PathFileNameAST;
+using static SkillOciAST;
+using static PathFromAST;
+using static PathDirectoryAST;
+using static HarnessCoreAST;
 using static CalendarAST;
 using static Fixed4AST;
 using static PathFullAST;
@@ -141,7 +149,7 @@ static class PathAST
 /// ArshuCore.Process, the csharp side of lean4/ArshuCore/ArshuCore/ProcessAST.lean: running a tool to its end. A core file is plain code
 /// for `#:include ../ArshuCore/ProcessAST.cs`: pure static members, no Main, no top-level statements.
 /// </summary>
-static class ProcessAST
+static partial class ProcessAST
 {
     /// <summary>What a finished tool hands back: its standard output, plus its errors when it failed (lean4 toolOutput).</summary>
     public static string ToolOutput(int exitCode, string stdout, string stderr) => exitCode == 0 ? stdout : stdout + stderr;
@@ -172,6 +180,20 @@ static class ProcessAST
 }
 
 /// <summary>
+/// ArshuCore.Process, what a finished tool's exit means to its caller: the csharp side of lean4/ArshuCore/ArshuCore/ProcessExitAST.lean. The part of
+/// ProcessAST.cs (the same partial class) that only the downloads and the feedback mail use (FeedbackIOAST.cs, SkillDownloadIOAST.cs), so a tool that
+/// runs programs without them (the Host) includes ProcessAST.cs alone. A core file for `#:include ../ArshuCore/ProcessExitAST.cs` (after TextAST.cs).
+/// </summary>
+static partial class ProcessAST
+{
+    /// <summary>Why a tool did not do its work, from what RunTool answered: null when it exited 0, else its output without the blanks around it (lean4 toolExitProblem).</summary>
+    public static string? ToolExitProblem(string output, int code) => code == 0 ? null : TextAST.AsciiTrim(output);
+
+    /// <summary>What a tool that was asked for a text hands back: its output and no problem when it exited 0, else no text and why not (lean4 toolReadResult).</summary>
+    public static (string? Text, string Problem) ToolReadResult(string output, int code) => code == 0 ? (output, "") : (null, TextAST.AsciiTrim(output));
+}
+
+/// <summary>
 /// ArshuCore.Text, the csharp side of lean4/ArshuCore/ArshuCore/TextAST.lean: text is read by ASCII rules only, the same in every
 /// language: whitespace is space, tab, CR and LF; letters are A-Z. A core file is plain code for
 /// `#:include ../ArshuCore/TextAST.cs` (trim and lower; the number readers are in TextNumberAST.cs and TextLongAST.cs, so a tool compiles only what it uses): pure static members, no Main, no top-level statements.
@@ -194,24 +216,14 @@ static partial class TextAST
 }
 
 /// <summary>
-/// ArshuCore.SkillCore, the csharp side of lean4/ArshuCore/ArshuCore/SkillCoreAST.lean: the pure skill rules the Launcher, Session and Editor
-/// (desktop and web) share, as a nested class of its own (a nested class's member has the class's name in front in lean4:
-/// SkillCore.IsSkillName = skillCoreIsSkillName). A core file for `#:include ../ArshuCore/SkillCoreAST.cs`: pure static members, no Main;
-/// a tool calls them as `SkillCore.IsSkillName(...)`. What takes a tool's own harness, defaults or skills list stays with the tool.
+/// ArshuCore.SkillCore, the name rule of a skill: the csharp side of lean4/ArshuCore/ArshuCore/SkillCoreNameAST.lean. The part of SkillCoreAST.cs (the same
+/// partial class) that the packer shares with the launchers: ArshuBuildAST checks a skill's name by it and includes no other skill rule. A core file for
+/// `#:include ../ArshuCore/SkillCoreNameAST.cs`: pure static members, no Main; a tool calls them as `SkillCore.IsSkillName(...)`.
 /// </summary>
-static class SkillCoreAST
+static partial class SkillCoreAST
 {
-    /// <summary>The skill rules: functions of their arguments only (no harness table, no file), so a lean4 port can prove them.</summary>
-    internal static class SkillCore
+    internal static partial class SkillCore
     {
-        /// <summary>The skills not embedded: a launch copies them from the tracked skills folder (FindSkillsFolder), one source for every tool.</summary>
-        public const string SkillsFolderName = "skills";
-
-        /// <summary>A character the first message's skill arguments may hold: ASCII letters and digits, and space - _ , . / = :</summary>
-        public static bool SafeSkillArgChar(char c) => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_' or ',' or '.' or '/' or '=' or ':';
-
-        public static bool SafeSkillArgs(string text) => text.All(SafeSkillArgChar);
-
         public static bool IsSkillNameChar(char c) => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
 
         /// <summary>^[a-z0-9]+(-[a-z0-9]+)*$, read left to right: a letter or digit after each hyphen and at both ends.</summary>
@@ -226,11 +238,61 @@ static class SkillCoreAST
             }
             return !afterHyphen;
         }
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillCore, the csharp side of lean4/ArshuCore/ArshuCore/SkillCoreAST.lean: the pure skill rules the Launcher, Session and Editor
+/// (desktop and web) share, as a nested class of its own (a nested class's member has the class's name in front in lean4:
+/// SkillCore.IsSkillName = skillCoreIsSkillName). A core file for `#:include ../ArshuCore/SkillCoreAST.cs` (after SkillCoreNameAST.cs, the same partial class): pure static members, no Main;
+/// a tool calls them as `SkillCore.IsSkillName(...)`. What takes a tool's own harness, defaults or skills list stays with the tool.
+/// </summary>
+static partial class SkillCoreAST
+{
+    /// <summary>The skill rules: functions of their arguments only (no harness table, no file), so a lean4 port can prove them.</summary>
+    internal static partial class SkillCore
+    {
+        /// <summary>The skills not embedded: a launch copies them from the tracked skills folder (FindSkillsFolder), one source for every tool.</summary>
+        public const string SkillsFolderName = "skills";
+
+        /// <summary>A character the first message's skill arguments may hold: ASCII letters and digits, and space - _ , . / = :</summary>
+        public static bool SafeSkillArgChar(char c) => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_' or ',' or '.' or '/' or '=' or ':';
+
+        public static bool SafeSkillArgs(string text) => text.All(SafeSkillArgChar);
 
         public static bool IsRemoteChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '~' or '/' or '-';
 
         /// <summary>A skills remote: empty (no download), or an https URL plain enough for the install skill to put on a command line.</summary>
         public static bool ValidSkillsRemote(string text) => text.Length == 0 || (text.StartsWith("https://", StringComparison.Ordinal) && text.Length > 8 && text[8..].All(IsRemoteChar));
+
+        /// <summary>A local test server as a skills remote (owner 2026-12-12): http://127.0.0.1:&lt;port&gt;, the port 1 to 65535 in at most five
+        /// digits, then nothing or a path of / and the plain characters of IsRemoteChar. Only the loopback address: a test never reaches another
+        /// machine (lean4 skillCoreLocalSkillsRemote).</summary>
+        public static bool LocalSkillsRemote(string text)
+        {
+            const string prefix = "http://127.0.0.1:";
+            if (!text.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            string after = text[prefix.Length..];
+            int digits = 0;
+            while (digits < after.Length && char.IsAsciiDigit(after[digits])) digits++;
+            if (digits == 0 || digits > 5) return false;
+            int port = int.Parse(after[..digits], System.Globalization.CultureInfo.InvariantCulture);
+            string rest = after[digits..];
+            return port >= 1 && port <= 65535 && (rest.Length == 0 || (rest[0] == '/' && rest.All(IsRemoteChar)));
+        }
+
+        /// <summary>The skills remote the AST tools take (SkillsRemote of the defaults file, --skillsremote): a valid one (ValidSkillsRemote) or a
+        /// local test server (LocalSkillsRemote). The published tools keep ValidSkillsRemote alone (lean4 skillCoreValidRemoteOrLocal).</summary>
+        public static bool ValidRemoteOrLocal(string text) => ValidSkillsRemote(text) || LocalSkillsRemote(text);
+
+        /// <summary>Why a --skillsremote value cannot be used: it is neither "" (no download), a plain https address nor a local test server (the
+        /// rule of SkillsRemote in the defaults file); null when it can (lean4 skillCoreRemoteProblem).</summary>
+        public static string? RemoteProblem(string value) =>
+            ValidRemoteOrLocal(value) ? null : $"Error: --skillsremote '{value}' is neither \"\" (no download), an https URL of letters, digits and . _ ~ / - nor http://127.0.0.1:<port>/ (a local test server).";
+
+        /// <summary>The SkillsRemote a run uses: --skillsremote (override) when given, else the defaults' (fromDefaults, null when they cannot be
+        /// read), else the tool's initial one (lean4 skillCoreRemoteOf).</summary>
+        public static string RemoteOf(string? @override, string? fromDefaults, string initial) => @override ?? fromDefaults ?? initial;
 
         /// <summary>How a harness start reads in a message: on the skill's prompt, or with none.</summary>
         public static string OnSkill(string skillPrompt) => skillPrompt.Length == 0 ? "with no skill" : "on: " + skillPrompt;
@@ -263,27 +325,15 @@ static class SkillRecordAST
 }
 
 /// <summary>
-/// ArshuCore.SkillFetch, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetchAST.lean: what a launcher downloads when the skills folder lacks a
-/// folder skill (a binary-only install has no skills/ folder beside it): where the list of skills comes from (a manifest skills.json beside the
-/// skills at SkillsRemote), and which files are still missing (the address of each file is in SkillFetchFileAST.cs). The download itself is each tool's. A core file for
-/// `#:include ../ArshuCore/SkillFetchAST.cs` (after SkillCoreAST.cs and SkillRecordAST.cs): no Main; a tool says `using static SkillFetchAST;`.
+/// ArshuCore.SkillFetch, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetchAST.lean: the address of the skills catalog, `skills.json` at
+/// SkillsRemote (also the name of a folder's own catalog). The older `skills` list a launcher downloaded folder skills by is gone (owner
+/// 2026-12-15: no backward compatibility); the default skills are the catalog's `default: true` entries (SkillDownloadIO). A core file for
+/// `#:include ../ArshuCore/SkillFetchAST.cs`: no Main; a tool says `using static SkillFetchAST;`.
 /// </summary>
 static class SkillFetchAST
 {
     internal static class SkillFetch
     {
-        /// <summary>Why a manifest is refused.</summary>
-        public enum ManifestProblem { NotJson, NoSkillsObject, BadEntry, NoSkills }
-
-        /// <summary>The reason in words, as a launch prints it after the manifest's address.</summary>
-        public static string ProblemMessage(ManifestProblem problem) => problem switch
-        {
-            ManifestProblem.NotJson => "it is not JSON",
-            ManifestProblem.NoSkillsObject => "it has no \"skills\" object",
-            ManifestProblem.BadEntry => "an entry is not a skill name with plain file names",
-            _ => "it lists no skills",
-        };
-
         /// <summary>The manifest's name, beside the skill folders at SkillsRemote.</summary>
         public const string ManifestName = "skills.json";
 
@@ -292,60 +342,6 @@ static class SkillFetchAST
 
         /// <summary>The address of the manifest.</summary>
         public static string ManifestUrl(string remote) => Base(remote) + "/" + ManifestName;
-
-        /// <summary>A file name a manifest may name: letters, digits, dot, underscore and hyphen only, so it is never a path (no separator, no drive).</summary>
-        public static bool PlainFile(string file) =>
-            file.Length > 0 && file != "." && file != ".." && file.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
-
-        /// <summary>One manifest entry: a skill name and its files; null when the name is no skill name, a file is no plain file name or there are no files.</summary>
-        public static FolderSkill? Entry(string name, JsonElement value)
-        {
-            if (value.ValueKind != JsonValueKind.Array) return null;
-            var files = new List<string>();
-            foreach (var item in value.EnumerateArray())
-            {
-                if (item.ValueKind != JsonValueKind.String) return null;
-                files.Add(item.GetString()!);
-            }
-            return SkillCore.IsSkillName(name) && files.Count > 0 && files.All(PlainFile) ? new FolderSkill(name, files.ToArray()) : null;
-        }
-
-        /// <summary>The skills a manifest lists, {"skills": {"&lt;name&gt;": ["SKILL.md", ...]}}, in its order, else the reason: it is no such object or any
-        /// entry is invalid (a manifest is taken whole or not at all).</summary>
-        public static (FolderSkill[]? Skills, ManifestProblem? Problem) ParseManifest(string text)
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(text);
-                if (doc.RootElement.ValueKind != JsonValueKind.Object
-                    || !doc.RootElement.TryGetProperty("skills", out var members) || members.ValueKind != JsonValueKind.Object) return (null, ManifestProblem.NoSkillsObject);
-                var skills = members.EnumerateObject().Select(member => Entry(member.Name, member.Value)).ToList();
-                return skills.Any(skill => skill == null) ? (null, ManifestProblem.BadEntry)
-                    : skills.Count == 0 ? (null, ManifestProblem.NoSkills) : (skills.Select(skill => skill!).ToArray(), null);
-            }
-            catch (JsonException)
-            {
-                return (null, ManifestProblem.NotJson);
-            }
-        }
-
-        /// <summary>The files of the listed skills that `present` says are not there yet, as (skill, file), in order.</summary>
-        public static List<(string Skill, string File)> Missing(FolderSkill[] skills, Func<string, string, bool> present) =>
-            skills.SelectMany(skill => skill.Files.Where(file => !present(skill.Name, file)).Select(file => (skill.Name, file))).ToList();
-    }
-}
-
-/// <summary>
-/// ArshuCore.SkillFetchFile, the csharp side of lean4/ArshuCore/ArshuCore/SkillFetchFileAST.lean: the address a launcher downloads one file of a
-/// skill from. A file of its own: a tool that only lists the remote skills (the Launcher Web's first page) takes SkillFetchAST.cs without it. A core
-/// file for `#:include ../ArshuCore/SkillFetchFileAST.cs` (after SkillFetchAST.cs): no Main; a tool says `using static SkillFetchFileAST;`.
-/// </summary>
-static class SkillFetchFileAST
-{
-    internal static class SkillFetchFile
-    {
-        /// <summary>The address of one file of one skill.</summary>
-        public static string Url(string remote, string name, string file) => SkillFetch.Base(remote) + "/" + name + "/" + file;
     }
 }
 
@@ -440,24 +436,17 @@ static class PathFromAST
 }
 
 /// <summary>
-/// ArshuCore.SkillCatalog, the csharp side of lean4/ArshuCore/ArshuCore/SkillCatalogAST.lean: the catalog of skills a launcher shows on its first
-/// page (PLAN_SKILLS_DOWNLOAD.md): the `"catalog"` object of a `skills.json` (version 2: pointers only, a description, a kind, how the skill is
-/// obtained and links, never the skill's files), the rules each field keeps, the four groups (embedded, folder, local, remote), and the section of the
-/// page that lists them. Functions of their arguments only: reading the files and the remote address is each tool's (SkillCatalogIOAST.cs). A core
-/// file for `#:include ../ArshuCore/SkillCatalogAST.cs` (after JsonAST.cs, TextAST.cs, SkillCoreAST.cs, SkillRecordAST.cs, SkillFetchAST.cs and
-/// CalendarAST.cs): no Main; a tool says `using static SkillCatalogAST;`. lean4's `htmlEncode` is WebUtility.HtmlEncode and `roundTripUtc` is
-/// .NET's "o" format here (csharp/ToolsStructure/bclSubstitutes.json); lean4's String.length, take and drop count code points, so the length
-/// rules count runes.
+/// ArshuCore.SkillCatalog, the part a tool includes when it only names a skill's kind (ArshuBuildAST's `--skill-manifest`), the csharp side of
+/// lean4/ArshuCore/ArshuCore/SkillKindAST.lean: what a skill runs on the user's PC, the word for it, and the file extensions the kinds are told by.
+/// The rest of the catalog is SkillCatalogAST.cs (the same partial class). A core file for `#:include ../ArshuCore/SkillKindAST.cs` (after
+/// TextAST.cs): no Main; a tool says `using static SkillCatalogAST;`.
 /// </summary>
-static class SkillCatalogAST
+static partial class SkillCatalogAST
 {
-    internal static class SkillCatalog
+    internal static partial class SkillCatalog
     {
         /// <summary>What a skill runs on the user's PC. Unknown is every word the catalog does not define: it is never read as markdown.</summary>
         public enum SkillKind { Markdown, Node, Native, Mixed, Unknown }
-
-        /// <summary>How a skill is obtained.</summary>
-        public enum SkillAccess { Free, Email, Paid }
 
         /// <summary>The kind a catalog's word names; any other word, and no word, is Unknown.</summary>
         public static SkillKind KindOf(string word) => word switch
@@ -482,17 +471,6 @@ static class SkillCatalogAST
         /// <summary>The kind's word on the page.</summary>
         public static string KindWord(SkillKind kind) => KindTexts(kind).Word;
 
-        /// <summary>What the page warns of for a kind; "" for markdown, which the harness only reads.</summary>
-        public static string KindWarning(SkillKind kind) => KindTexts(kind).Warning;
-
-        /// <summary>The access's word on the page.</summary>
-        public static string AccessWord(SkillAccess access) => access switch
-        {
-            SkillAccess.Free => "free",
-            SkillAccess.Email => "by email",
-            _ => "paid",
-        };
-
         /// <summary>The lower-case extension of a file name, without its dot; "" when the name has none.</summary>
         public static string Extension(string file)
         {
@@ -500,11 +478,40 @@ static class SkillCatalogAST
             return parts.Length >= 2 ? TextAST.AsciiLower(parts[^1]) : "";
         }
 
-        /// <summary>A file the harness only reads.</summary>
-        public static bool TextFile(string file) => Extension(file) is "md" or "txt";
-
         /// <summary>A file Node.js runs.</summary>
         public static bool ScriptFile(string file) => Extension(file) is "mjs" or "js" or "cjs";
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillCatalog, the csharp side of lean4/ArshuCore/ArshuCore/SkillCatalogAST.lean: the catalog of skills a launcher shows on its first
+/// page (PLAN_SKILLS_DOWNLOAD.md): the `"catalog"` object of a `skills.json` (version 2: pointers only, a description, a kind, how the skill is
+/// obtained and links, never the skill's files), the rules each field keeps, the four groups (embedded, folder, local, remote), and the section of the
+/// page that lists them (remote, local, folder, embedded). Functions of their arguments only: reading the files and the remote address is each tool's (SkillCatalogIOAST.cs). A core
+/// file for `#:include ../ArshuCore/SkillCatalogAST.cs` (after JsonAST.cs, TextAST.cs, SkillCoreAST.cs, SkillRecordAST.cs, SkillFetchAST.cs and
+/// CalendarAST.cs): no Main; a tool says `using static SkillCatalogAST;`. lean4's `htmlEncode` is WebUtility.HtmlEncode and `roundTripUtc` is
+/// .NET's "o" format here (csharp/ToolsStructure/bclSubstitutes.json); lean4's String.length, take and drop count code points, so the length
+/// rules count runes.
+/// </summary>
+static partial class SkillCatalogAST
+{
+    internal static partial class SkillCatalog
+    {
+        /// <summary>How a skill is obtained: a free download from its source, or a mail request (every skill that is not public, free or paid; owner 2026-12-14).</summary>
+        public enum SkillAccess { Free, Email }
+
+        /// <summary>What the page warns of for a kind; "" for markdown, which the harness only reads.</summary>
+        public static string KindWarning(SkillKind kind) => KindTexts(kind).Warning;
+
+        /// <summary>The access's word on the page.</summary>
+        public static string AccessWord(SkillAccess access) => access switch
+        {
+            SkillAccess.Free => "free",
+            _ => "by email",
+        };
+
+        /// <summary>A file the harness only reads.</summary>
+        public static bool TextFile(string file) => Extension(file) is "md" or "txt";
 
         /// <summary>The kind the names of a skill's files show: markdown when every file is text, node when the others are all JavaScript, else
         /// unknown (no file at all is unknown too). The statement on the page for a skill no catalog describes.</summary>
@@ -514,7 +521,8 @@ static class SkillCatalogAST
             : files.All(file => TextFile(file) || ScriptFile(file)) ? SkillKind.Node
             : SkillKind.Unknown;
 
-        /// <summary>One skill of a catalog. Source, Request, Payment and Price are "" when the entry has none.</summary>
+        /// <summary>One skill of a catalog. Source, Request and Price are "" when the entry has none; Source is the address of the skill's OCI manifest.
+        /// An older entry's payment is not read: a price is information only.</summary>
         public sealed record CatalogEntry(string Name)
         {
             public string Description { get; init; } = "";
@@ -523,7 +531,6 @@ static class SkillCatalogAST
             public bool IsDefault { get; init; }
             public string Source { get; init; } = "";
             public string Request { get; init; } = "";
-            public string Payment { get; init; } = "";
             public string Price { get; init; } = "";
             public IReadOnlyList<string> Requires { get; init; } = Array.Empty<string>();
             public IReadOnlyList<string> Platforms { get; init; } = Array.Empty<string>();
@@ -532,10 +539,10 @@ static class SkillCatalogAST
             /// <summary>Field by field, the lists by their items (lean4's derived BEq).</summary>
             public bool Equals(CatalogEntry? other) =>
                 other is not null && Name == other.Name && Description == other.Description && Kind == other.Kind && Access == other.Access && IsDefault == other.IsDefault
-                && Source == other.Source && Request == other.Request && Payment == other.Payment && Price == other.Price
+                && Source == other.Source && Request == other.Request && Price == other.Price
                 && Requires.SequenceEqual(other.Requires) && Platforms.SequenceEqual(other.Platforms) && Links.SequenceEqual(other.Links);
 
-            public override int GetHashCode() => HashCode.Combine(Name, Description, Kind, Access, IsDefault, Source, Request, HashCode.Combine(Payment, Price, Requires.Count, Platforms.Count, Links.Count));
+            public override int GetHashCode() => HashCode.Combine(Name, Description, Kind, Access, IsDefault, Source, Request, HashCode.Combine(Price, Requires.Count, Platforms.Count, Links.Count));
         }
 
         /// <summary>The longest description.</summary>
@@ -576,17 +583,17 @@ static class SkillCatalogAST
         /// <summary>The names a catalog's links may have, in the page's order.</summary>
         public static readonly string[] LinkNames = { "site", "repo", "video", "docs" };
 
-        /// <summary>The rules of an entry, each with the field it is about. A free skill alone may have a Source (a pointer to paid files must not be
-        /// public) and be a default; an email skill has a Request, a paid one a Payment, and no other entry has either.</summary>
+        /// <summary>The rules of an entry, each with the field it is about. A free skill alone may have a Source (a pointer to files that are not public
+        /// must not be public) and be a default; an email skill has a Request that is "" (it cannot be requested) or a mailto, and no other entry has
+        /// one; only an email skill has a Price.</summary>
         public static List<(string Field, bool Ok)> EntryRules(CatalogEntry entry) => new()
         {
             ("name", SkillCore.IsSkillName(entry.Name)),
             ("description", PlainText(entry.Description) && CodePoints(entry.Description) <= DescriptionMax),
             ("source", entry.Source.Length == 0 || (entry.Access == SkillAccess.Free && SkillCore.ValidSkillsRemote(entry.Source))),
             ("default", !entry.IsDefault || entry.Access == SkillAccess.Free),
-            ("request", entry.Access == SkillAccess.Email ? Mailto(entry.Request) : entry.Request.Length == 0),
-            ("payment", entry.Access == SkillAccess.Paid ? HttpsLink(entry.Payment) : entry.Payment.Length == 0),
-            ("price", Word(entry.Price) && (entry.Access == SkillAccess.Paid || entry.Price.Length == 0)),
+            ("request", entry.Access == SkillAccess.Email ? entry.Request.Length == 0 || Mailto(entry.Request) : entry.Request.Length == 0),
+            ("price", Word(entry.Price) && (entry.Access == SkillAccess.Email || entry.Price.Length == 0)),
             ("requires", entry.Requires.All(Word)),
             ("platforms", entry.Platforms.All(Word)),
             ("links", entry.Links.All(link => LinkNames.Contains(link.Name) && HttpsLink(link.Url))),
@@ -594,6 +601,16 @@ static class SkillCatalogAST
 
         /// <summary>The field of the first rule an entry breaks; null when it keeps them all.</summary>
         public static string? EntryProblem(CatalogEntry entry) => EntryRules(entry).Where(rule => !rule.Ok).Select(rule => rule.Field).FirstOrDefault();
+
+        /// <summary>A free entry whose `source` is a local test server, in a catalog read from a local test server (owner 2026-12-13, slice 5): only a
+        /// test catalog on this PC points at files on this PC. The published tools never read such a catalog, so for them nothing changes.</summary>
+        public static bool LocalSource(string catalogUrl, CatalogEntry entry) =>
+            entry.Access == SkillAccess.Free && SkillCore.LocalSkillsRemote(catalogUrl) && SkillCore.LocalSkillsRemote(entry.Source);
+
+        /// <summary>The field of the first rule an entry of the catalog at `catalogUrl` breaks: the rules of EntryProblem, with a local source in a
+        /// local catalog (LocalSource) taken as no source.</summary>
+        public static string? EntryProblemAt(string catalogUrl, CatalogEntry entry) =>
+            EntryProblem(LocalSource(catalogUrl, entry) ? entry with { Source = "" } : entry);
 
         /// <summary>A text member that may be absent: "" then; null when it is there and no string.</summary>
         public static string? Text(JsonElement value, string key)
@@ -654,12 +671,12 @@ static class SkillCatalogAST
             return all;
         }
 
-        /// <summary>The access a catalog's word names. No word means free only when the entry has a source; null otherwise.</summary>
+        /// <summary>The access a catalog's word names: "paid" (older catalogs) is read as email. No word means free only when the entry has a source; null otherwise.</summary>
         public static SkillAccess? AccessOf(string word, string source) => word switch
         {
             "free" => SkillAccess.Free,
             "email" => SkillAccess.Email,
-            "paid" => SkillAccess.Paid,
+            "paid" => SkillAccess.Email,
             "" => source.Length == 0 ? null : SkillAccess.Free,
             _ => null,
         };
@@ -694,24 +711,23 @@ static class SkillCatalogAST
             if ((Text(value, "access") is { } word ? AccessOf(word, source) : null) is not { } access) return (null, CatalogProblem.OfEntry(name, "access"));
             if (Flag(value, "default") is not { } isDefault) return (null, CatalogProblem.OfEntry(name, "default"));
             if (Text(value, "request") is not { } request) return (null, CatalogProblem.OfEntry(name, "request"));
-            if (Text(value, "payment") is not { } payment) return (null, CatalogProblem.OfEntry(name, "payment"));
             if (Text(value, "price") is not { } price) return (null, CatalogProblem.OfEntry(name, "price"));
             if (Texts(value, "requires") is not { } requires) return (null, CatalogProblem.OfEntry(name, "requires"));
             if (Texts(value, "platforms") is not { } platforms) return (null, CatalogProblem.OfEntry(name, "platforms"));
             if (Links(value) is not { } links) return (null, CatalogProblem.OfEntry(name, "links"));
             return (new CatalogEntry(name)
             {
-                Description = description, Kind = KindOf(kind), Access = access, IsDefault = isDefault, Source = source, Request = request, Payment = payment,
+                Description = description, Kind = KindOf(kind), Access = access, IsDefault = isDefault, Source = source, Request = request,
                 Price = price, Requires = requires, Platforms = platforms, Links = links,
             }, null);
         }
 
-        /// <summary>One entry of a catalog, read and checked; the problem names the field it is refused for.</summary>
-        public static (CatalogEntry? Entry, CatalogProblem? Problem) Entry(string name, JsonElement value)
+        /// <summary>One entry of the catalog at `catalogUrl` (a file's path for a file), read and checked; the problem names the field it is refused for.</summary>
+        public static (CatalogEntry? Entry, CatalogProblem? Problem) Entry(string catalogUrl, string name, JsonElement value)
         {
             var (entry, problem) = Read(name, value);
             if (problem != null) return (null, problem);
-            string? field = EntryProblem(entry!);
+            string? field = EntryProblemAt(catalogUrl, entry!);
             return field != null ? (null, CatalogProblem.OfEntry(name, field)) : (entry, null);
         }
 
@@ -734,8 +750,9 @@ static class SkillCatalogAST
         }
 
         /// <summary>The entries of a catalog, {"catalog": {"&lt;name&gt;": {...}}}, in its order. A text with no `catalog` lists nothing (an old
-        /// `skills.json` has only its `skills` map); a catalog is taken whole or not at all, so one wrong entry refuses it with the entry's name and field.</summary>
-        public static (List<CatalogEntry>? Entries, CatalogProblem? Problem) Parse(string text)
+        /// `skills.json` has only its `skills` map); a catalog is taken whole or not at all, so one wrong entry refuses it with the entry's name and field.
+        /// `catalogUrl` is where it was read (a file's path for a file, never a local test address): a local test catalog may point at local sources (EntryProblemAt).</summary>
+        public static (List<CatalogEntry>? Entries, CatalogProblem? Problem) Parse(string catalogUrl, string text)
         {
             try
             {
@@ -747,7 +764,7 @@ static class SkillCatalogAST
                 var entries = new List<CatalogEntry>();
                 foreach (var member in catalog.EnumerateObject())
                 {
-                    var (entry, problem) = Entry(member.Name, member.Value);
+                    var (entry, problem) = Entry(catalogUrl, member.Name, member.Value);
                     if (problem != null) return (null, problem);
                     entries.Add(entry!);
                 }
@@ -782,6 +799,10 @@ static class SkillCatalogAST
             return line == null ? "" : TextAST.AsciiTrim(line["description:".Length..]);
         }
 
+        /// <summary>The files of a skill's folder that are the skill's: a name that starts with a dot is the launcher's own (its install record, a copy's
+        /// record), never the skill's.</summary>
+        public static List<string> SkillFiles(IReadOnlyList<string> files) => files.Where(file => !file.StartsWith(".", StringComparison.Ordinal)).ToList();
+
         /// <summary>The entry of a skill no catalog describes: its description from its SKILL.md, its kind from the names of its files.</summary>
         public static CatalogEntry OfFiles(string name, string skillText, IReadOnlyList<string> files) =>
             new(name) { Description = Short(DescriptionOf(skillText)), Kind = KindOfFiles(files) };
@@ -789,18 +810,25 @@ static class SkillCatalogAST
         /// <summary>The entry of a skill the tool carries.</summary>
         public static CatalogEntry OfEmbedded(JointSkill skill) => OfFiles(skill.Name, skill.Text, SkillRecordAST.Files(skill).Select(file => file.Name).ToList());
 
-        /// <summary>The entry of a skill an old manifest lists: a default free download.</summary>
-        public static CatalogEntry OfListed(FolderSkill skill) => new(skill.Name) { Kind = KindOfFiles(skill.Files), IsDefault = true };
 
         /// <summary>A skill found on this PC besides the embedded ones: named in Skills of the defaults file or found in the skills folder. Present: its
-        /// SKILL.md is there; SkillText its text and Files the names of the files beside it (both empty when it is not).</summary>
-        public sealed record LocalSkill(string Name, bool Present, string SkillText, IReadOnlyList<string> Files);
+        /// SKILL.md is there; SkillText its text and Files the names of the files beside it (both empty when it is not). InFolder: its SKILL.md is in the
+        /// skills folder, so `--remove-skill` can delete it; Origin the address its install record names ("" when it has no record: the user's own).</summary>
+        public sealed record LocalSkill(string Name, bool Present, string SkillText, IReadOnlyList<string> Files, bool InFolder, string Origin);
 
-        /// <summary>A row of the page: a skill in one group. Usable: a launch can start on it now.</summary>
-        public sealed record SkillRow(CatalogEntry Entry, bool Usable);
+        /// <summary>A row of the page: a skill in one group. Usable: a launch can start on it now. Origin (an Installed row): where it came from, as the
+        /// page says it; "" for the other groups. Removable: `--remove-skill` is offered. Update: an update is published (a Remote row of an installed skill).</summary>
+        public sealed record SkillRow(CatalogEntry Entry, bool Usable, string Origin, bool Removable, bool Update);
+
+        /// <summary>A row of a group that has no origin, no removal and no update: embedded, local and remote rows of a skill not installed (lean4 skillCatalogPlainRow).</summary>
+        public static SkillRow PlainRow(CatalogEntry entry, bool usable) => new(entry, usable, "", false, false);
 
         /// <summary>The embedded group: the skills the tool carries, always usable.</summary>
-        public static List<SkillRow> EmbeddedRows(IReadOnlyList<JointSkill> embedded) => embedded.Select(skill => new SkillRow(OfEmbedded(skill), true)).ToList();
+        public static List<SkillRow> EmbeddedRows(IReadOnlyList<JointSkill> embedded) => embedded.Select(skill => PlainRow(OfEmbedded(skill), true)).ToList();
+
+        /// <summary>The Skills the defaults name, those the tool knows (`known`, null when the defaults cannot be read): none then (lean4 skillCatalogKnownOf;
+        /// defaults that cannot be read are no error hidden here: the launch reports and refuses them).</summary>
+        public static List<(string Name, string Path)> KnownOf(List<(string Name, string Path)>? known) => known is { } named ? named : new List<(string Name, string Path)>();
 
         /// <summary>The skills found on this PC besides the embedded ones, each with the path of its SKILL.md: those the defaults name (`known`, a
         /// path being read from the working folder), then the tool's folder skills that the skills folder holds (`held`).</summary>
@@ -808,32 +836,75 @@ static class SkillCatalogAST
             known.Select(skill => (skill.Name, PathFromAST.FullPathFrom(skill.Path, workspaceDir)))
                 .Concat(held.Select(name => (name, PathCombineAllAST.CombineAll(skillsFolder, name, "SKILL.md")))).ToList();
 
+        /// <summary>Whether the skill folder `a` comes before or is the folder `b` in the list of installed skills (name order) (lean4 skillCatalogNameBefore).</summary>
+        public static bool NameBefore(string a, string b) => string.CompareOrdinal(a, b) <= 0;
+
+        /// <summary>A folder of the skills folder as an installed skill: its name and the path of its SKILL.md when the name is a skill's name and the file is there (lean4 skillCatalogFoundSkill).</summary>
+        public static (string Name, string Path)? FoundSkill(bool isSkillName, bool fileThere, string name, string file) =>
+            isSkillName && fileThere ? (name, file) : null;
+
+        /// <summary>The kind the catalog gives the skill `name`: null when the catalog has no entry of that name (lean4 skillCatalogEntryKind).</summary>
+        public static SkillKind? EntryKind(IReadOnlyList<CatalogEntry> entries, string name) =>
+            entries.FirstOrDefault(e => e.Name == name) is { } entry ? entry.Kind : null;
+
+        /// <summary>Whether the manifest read now differs from the one the install record holds (its SHA-256 text differs), so the record is rewritten (lean4 skillCatalogRecordStale).</summary>
+        public static bool RecordStale(string manifestHex, string digest) => manifestHex != digest;
+
+        /// <summary>Whether a found skill's SKILL.md is the one in the skills folder (where `--remove-skill` deletes).</summary>
+        public static bool InFolder(string skillsFolder, string name, string path) => path == PathCombineAllAST.CombineAll(skillsFolder, name, "SKILL.md");
+
+        /// <summary>Where an installed skill came from: the source its install record names, "" when it has no record, and the problem in parentheses when its
+        /// record cannot be read (the row then says why, not that the user added the skill).</summary>
+        public static string OriginOf(string? record)
+        {
+            if (record == null) return "";
+            var (installed, problem) = SkillOci.RecordRead(record);
+            return installed != null ? installed.Source : $"({SkillOci.RecordProblemMessage(SkillOci.RecordName, problem!.Value)})";
+        }
+
+        /// <summary>The names of the skills an update note is about: a note with a command (`--update-skill &lt;name&gt;`); the launcher's own file has none.</summary>
+        public static List<string> UpdateNames(IEnumerable<UpdateNote> notes) => notes.Where(note => note.Command.Length > 0).Select(note => note.What).ToList();
+
+        /// <summary>What an Installed row says of its origin: the catalog address, or that the user added it.</summary>
+        public static string OriginWord(string origin) => origin.Length == 0 ? "added by you" : origin;
+
         /// <summary>The local group: the entries of the folder's own `skills.json` catalog alone, in its order, each usable when the skill is found in
         /// the folder (owner 2026-12-10). A folder without one lists none.</summary>
         public static List<SkillRow> LocalRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<LocalSkill> found) =>
-            catalog.Select(entry => new SkillRow(entry, found.Any(skill => skill.Name == entry.Name && skill.Present))).ToList();
+            catalog.Select(entry => PlainRow(entry, found.Any(skill => skill.Name == entry.Name && skill.Present))).ToList();
 
-        /// <summary>The folder group: the skills found in the folder (the Skills of the defaults file and the skills folder) that the folder's
-        /// `skills.json` does not list, in the order found (owner 2026-12-10: no skill is shown twice). A skill whose file is missing is listed as
-        /// not usable, never hidden.</summary>
-        public static List<SkillRow> FolderRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<LocalSkill> found) =>
+        /// <summary>The installed group (was Folder Skills): the skills found in the folder (the Skills of the defaults file and the skills folder) that
+        /// the folder's `skills.json` does not list, in the order found (owner 2026-12-10: no skill is shown twice). Each says where it came from;
+        /// `--remove-skill` is offered for a skill in the skills folder that is not a default (`defaults`: the names a launch downloads again). A skill
+        /// whose file is missing is listed as not usable, never hidden. Its kind is what its files show, the launcher's own files (a name that starts
+        /// with a dot: the install record `.skill-manifest.json`, a copy's `.joint-written.json`) left out; a default is marked so (owner 2026-12-14).</summary>
+        public static List<SkillRow> InstalledRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string> defaults, IReadOnlyList<LocalSkill> found) =>
             found.Where(skill => !catalog.Any(entry => entry.Name == skill.Name))
-                .Select(skill => new SkillRow(OfFiles(skill.Name, skill.SkillText, skill.Files), skill.Present)).ToList();
+                .Select(skill => new SkillRow(OfFiles(skill.Name, skill.SkillText, SkillFiles(skill.Files)) with { IsDefault = defaults.Contains(skill.Name) },
+                    skill.Present, OriginWord(skill.Origin), skill.InFolder && !defaults.Contains(skill.Name), false)).ToList();
 
-        /// <summary>What the folder group says under its heading.</summary>
-        public const string FolderNote = "Found in this folder: the Skills of the defaults file and the skills folder that skills.json does not list.";
+        /// <summary>An installed row with the kind the remote catalog states for the skill, when it names the skill: a download checked the package's kind
+        /// against it, and the names of the files beside a SKILL.md cannot show it (a folder is no file; owner 2026-12-14). Otherwise unchanged.</summary>
+        public static SkillRow WithCatalogKind(IReadOnlyList<CatalogEntry> catalog, SkillRow row) =>
+            catalog.FirstOrDefault(entry => entry.Name == row.Entry.Name) is { } entry ? row with { Entry = row.Entry with { Kind = entry.Kind } } : row;
+
+        /// <summary>An installed row with the manifest address of the remote catalog's free entry of its name, when there is one: an installed skill whose
+        /// SKILL.md is missing is installed again from there (Reinstall, owner 2026-12-15). Otherwise unchanged (lean4 skillCatalogWithCatalogSource).</summary>
+        public static SkillRow WithCatalogSource(IReadOnlyList<CatalogEntry> catalog, SkillRow row) =>
+            catalog.FirstOrDefault(entry => entry.Name == row.Entry.Name && entry.Access == SkillAccess.Free) is { } entry ? row with { Entry = row.Entry with { Source = entry.Source } } : row;
+
+        /// <summary>What the installed group says under its heading.</summary>
+        public const string InstalledNote = "Found in this folder: the Skills of the defaults file and the skills folder that skills.json does not list: skills downloaded, received by email or added by you.";
 
         /// <summary>What the local group says under its heading: why the folder's `skills.json` is not used, else where its rows come from.</summary>
         public static string LocalNote(string problem) =>
             problem.Length != 0 ? problem : "Listed in skills.json of this folder.";
 
-        /// <summary>The remote group: the catalog's entries in its order, then the skills of the old `skills` map that the catalog does not describe.
-        /// Usable when the skill is embedded or found on this PC (`usable` holds those names).</summary>
-        public static List<SkillRow> RemoteRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<FolderSkill> listed, IReadOnlyList<string> usable)
-        {
-            var others = listed.Where(skill => !catalog.Any(entry => entry.Name == skill.Name)).Select(OfListed);
-            return catalog.Concat(others).Select(entry => new SkillRow(entry, usable.Contains(entry.Name))).ToList();
-        }
+        /// <summary>The remote group: the catalog's entries in its order, without those that are installed (`usable`: the names a launch can start on)
+        /// unless an update is published (`updates`), which are tagged.</summary>
+        public static List<SkillRow> RemoteRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string> usable, IReadOnlyList<string> updates) =>
+            catalog.Where(entry => !usable.Contains(entry.Name) || updates.Contains(entry.Name))
+                .Select(entry => new SkillRow(entry, usable.Contains(entry.Name), "", false, usable.Contains(entry.Name) && updates.Contains(entry.Name))).ToList();
 
         /// <summary>The names a launch can start on now: the embedded skills and the skills found on this PC whose file is there.</summary>
         public static List<string> Usable(IReadOnlyList<JointSkill> embedded, IReadOnlyList<LocalSkill> found) =>
@@ -921,17 +992,8 @@ static class SkillCatalogAST
         public static bool Asks(long now, CatalogCache? cache, IReadOnlyList<string> urls) =>
             urls.Count > 0 && !(cache != null && CacheUsed(now, urls, cache));
 
-        /// <summary>The entries of a catalog text with the skills its old `skills` map lists (none when it has no such map).</summary>
-        public static (List<CatalogEntry>? Entries, List<FolderSkill>? Listed, CatalogProblem? Problem) Listing(string text)
-        {
-            var (entries, problem) = Parse(text);
-            if (problem != null) return (null, null, problem);
-            var (skills, _) = SkillFetch.ParseManifest(text);
-            return (entries, skills != null ? skills.ToList() : new List<FolderSkill>(), null);
-        }
-
         /// <summary>Whether an answer is a catalog: only such an answer is kept.</summary>
-        public static bool Keeps((string Url, string Text)? answer) => answer is { } a && Parse(a.Text).Problem == null;
+        public static bool Keeps((string Url, string Text)? answer) => answer is { } a && Parse(a.Url, a.Text).Problem == null;
 
         /// <summary>The cache file when the address did not answer with a catalog at `now`: what was read before for these addresses with the new time of
         /// asking, and with nothing read before, the first address with nothing read.</summary>
@@ -950,31 +1012,31 @@ static class SkillCatalogAST
 
         /// <summary>The remote group from the cache: read on its date when the address answered the last time it was asked, the old list with the reason
         /// when it did not, and nothing but the reason when no catalog was ever read.</summary>
-        public static (RemoteState State, List<CatalogEntry> Entries, List<FolderSkill> Listed) FromCache(string why, CatalogCache cache)
+        public static (RemoteState State, List<CatalogEntry> Entries) FromCache(string why, CatalogCache cache)
         {
-            var (entries, listed, problem) = Listing(cache.Text);
-            if (problem != null || cache.Read == 0) return (RemoteState.OfUnread(cache.Url, Why(why, cache)), new List<CatalogEntry>(), new List<FolderSkill>());
-            if (cache.Asked == cache.Read) return (RemoteState.OfRead(cache.Url, RoundTripUtc(cache.Read)), entries!, listed!);
-            return (RemoteState.OfOld(cache.Url, RoundTripUtc(cache.Read), Why(why, cache)), entries!, listed!);
+            var (entries, problem) = Parse(cache.Url, cache.Text);
+            if (problem != null || cache.Read == 0) return (RemoteState.OfUnread(cache.Url, Why(why, cache)), new List<CatalogEntry>());
+            if (cache.Asked == cache.Read) return (RemoteState.OfRead(cache.Url, RoundTripUtc(cache.Read)), entries!);
+            return (RemoteState.OfOld(cache.Url, RoundTripUtc(cache.Read), Why(why, cache)), entries!);
         }
 
-        /// <summary>What the remote group shows: its state, the catalog's entries and the skills of the old map. `answer` is the address that answered
+        /// <summary>What the remote group shows: its state and the catalog's entries. `answer` is the address that answered
         /// now with its text (null: none was asked, or none answered, with `why`), `cache` what the cache file holds. An answer that is no catalog is
         /// said, not replaced by the cache; with no answer the cache for these addresses is shown, and with neither the first address and why.</summary>
-        public static (RemoteState State, List<CatalogEntry> Entries, List<FolderSkill> Listed) RemoteOf(
+        public static (RemoteState State, List<CatalogEntry> Entries) RemoteOf(
             long now, (string Url, string Text)? answer, string why, CatalogCache? cache, IReadOnlyList<string> urls)
         {
-            if (urls.Count == 0) return (RemoteState.Off(), new List<CatalogEntry>(), new List<FolderSkill>());
+            if (urls.Count == 0) return (RemoteState.Off(), new List<CatalogEntry>());
             if (answer is { } a)
             {
-                var (entries, listed, problem) = Listing(a.Text);
+                var (entries, problem) = Parse(a.Url, a.Text);
                 return problem != null
-                    ? (RemoteState.OfRefused(a.Url, ProblemMessage(problem)), new List<CatalogEntry>(), new List<FolderSkill>())
-                    : (RemoteState.OfRead(a.Url, RoundTripUtc(now)), entries!, listed!);
+                    ? (RemoteState.OfRefused(a.Url, ProblemMessage(problem)), new List<CatalogEntry>())
+                    : (RemoteState.OfRead(a.Url, RoundTripUtc(now)), entries!);
             }
             return cache != null && urls.Contains(cache.Url)
                 ? FromCache(why, cache)
-                : (RemoteState.OfUnread(urls[0], why), new List<CatalogEntry>(), new List<FolderSkill>());
+                : (RemoteState.OfUnread(urls[0], why), new List<CatalogEntry>());
         }
 
         /// <summary>The folder's own catalog (`text`: the content of its `skills.json`, null when it has none): its entries, and why it is not used ("" when
@@ -982,43 +1044,92 @@ static class SkillCatalogAST
         public static (List<CatalogEntry> Entries, string Why) LocalOf(string file, string? text)
         {
             if (text == null) return (new List<CatalogEntry>(), "");
-            var (entries, problem) = Parse(text);
+            var (entries, problem) = Parse(file, text);
             return problem == null ? (entries!, "") : (new List<CatalogEntry>(), $"{file} is not used: {ProblemMessage(problem)}.");
         }
 
-        /// <summary>The mail a request for a skill opens: the catalog's address with the subject filled in (a skill name needs no encoding).</summary>
-        public static string RequestLink(CatalogEntry entry) => $"{entry.Request}?subject=Skill%20request:%20{entry.Name}";
+        /// <summary>The subject of a request mail.</summary>
+        public static string RequestSubject(CatalogEntry entry) => $"Skill request: {entry.Name}";
+
+        /// <summary>The body of a request mail: the skill, its price when there is one, and the launcher's facts, a line each.</summary>
+        public static string RequestBody(CatalogEntry entry, IReadOnlyList<(string Name, string Value)> facts) =>
+            $"Skill: {entry.Name}\n" + (entry.Price.Length == 0 ? "" : $"Price: {entry.Price}\n") + string.Concat(facts.Select(fact => $"{fact.Name}: {fact.Value}\n"));
+
+        /// <summary>The mail a request for a skill opens: the catalog's address, the subject and the body (the skill, its price, the launcher's facts)
+        /// percent-encoded as the Feedback mail is.</summary>
+        public static string RequestLink(CatalogEntry entry, IReadOnlyList<(string Name, string Value)> facts) =>
+            entry.Request + "?subject=" + FeedbackAST.Feedback.Percent(RequestSubject(entry)) + "&body=" + FeedbackAST.Feedback.Percent(RequestBody(entry, facts));
+
+        /// <summary>What an email row says its link does: "Ask for it by email (&lt;price&gt;)", without the price when there is none.</summary>
+        public static string AskText(CatalogEntry entry) => "Ask for it by email" + (entry.Price.Length == 0 ? "" : $" ({entry.Price})");
 
         /// <summary>A link of the page that opens in a new tab, so the first page stays in its own.</summary>
         public static string Anchor(string url, string label) =>
             $"<a href=\"{WebUtility.HtmlEncode(url)}\" target=\"_blank\" rel=\"noopener\">{WebUtility.HtmlEncode(label)}</a>";
 
-        /// <summary>The skill whose row carries the "Send feedback" link.</summary>
+        /// <summary>The skill that sends the launcher's log with the feedback mail.</summary>
         public const string FeedbackSkill = "joint-feedback";
 
-        /// <summary>The "Send feedback" link of the joint-feedback row: a short mail without the log, which the skill adds. "" when there is no link.</summary>
-        public static string FeedbackOffer(string feedbackLink) =>
+        /// <summary>The Feedback section at the top of the skills (owner 2026-12-13; it was on the joint-feedback row): the "Send feedback" link, a
+        /// short mail without the log, and how the joint-feedback skill sends the log with it. "" when there is no link.</summary>
+        public static string FeedbackHtml(string launch, string feedbackLink) =>
             feedbackLink.Length == 0 ? ""
-            : "<br>" + Anchor(feedbackLink, "Send feedback") + " now: a short mail with the launcher's facts. To send its log with it, load the skill.";
+            : "  <h2>Feedback</h2>\n  <p class=\"get\">" + Anchor(feedbackLink, "Send feedback") +
+                $" now: a short mail with the launcher's facts. To send the launcher's log with it, say <code>load {FeedbackSkill}</code> to the harness, or start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {FeedbackSkill}</code></p>\n";
 
-        /// <summary>What a row offers: the words that load a usable skill and the command that starts on it (and the joint-feedback row's mail link); a
-        /// default download that the next launch fetches; where a free skill's files are; the request mail; the payment page.</summary>
-        public static string Offer(string launch, string feedbackLink, SkillRow row)
+        /// <summary>What an installed default skill's row says on a line of its own: the launch installed it and keeps it current (owner 2026-12-14).</summary>
+        public const string DefaultText =
+            "Installed automatically: a default skill, which each launch downloads when it is missing and updates when a new version is published.";
+
+        /// <summary>Whether a row is a default skill the launch installed: a default with an origin (an installed row).</summary>
+        public static bool AutoInstalled(SkillRow row) => row.Entry.IsDefault && row.Origin.Length != 0;
+
+        // ---- Install from the page (owner 2026-12-14, skills-sim B1) ----
+        // The Install button of a free row opens the page itself with `?install=<name>`. The launcher of the session reads the browser's tab
+        // list (DevTools /json/list), sees the request, and writes its answer into the page: the console's question with an Install link that
+        // carries a code only the page holds (`&confirm=<code>`), or why the skill cannot be installed. The script of the page reloads it until
+        // the answer for its request is there (lean4 SkillCatalogAST).
+
+        /// <summary>The query word of a page request: `?install=&lt;name&gt;`.</summary>
+        public const string InstallWord = "install";
+
+        /// <summary>The query word of the answer to the page's question: `&amp;confirm=&lt;code&gt;`.</summary>
+        public const string ConfirmWord = "confirm";
+
+        /// <summary>The link of a free row's Install button: the page itself with the request.</summary>
+        public static string InstallHref(string name) => $"?{InstallWord}={name}";
+
+        /// <summary>The link of the question's Install button: the request with the code the launcher wrote into the page.</summary>
+        public static string ConfirmHref(string name, string code) => $"{InstallHref(name)}&{ConfirmWord}={code}";
+
+        /// <summary>The Install button of a free row.</summary>
+        public static string InstallButton(string name) => $"<a class=\"act\" href=\"{WebUtility.HtmlEncode(InstallHref(name))}\">Install</a>";
+
+        /// <summary>The Reinstall button of an installed row whose SKILL.md is missing: the same request as Install (owner 2026-12-15).</summary>
+        public static string ReinstallButton(string name) => $"<a class=\"act\" href=\"{WebUtility.HtmlEncode(InstallHref(name))}\">Reinstall</a>";
+
+        /// <summary>What a row offers: an update's command; the words that load a usable skill and the command that starts on it, and the command that
+        /// removes it when it can be; a default download that the next launch fetches; the command that downloads a free skill; the request mail of an
+        /// email skill, or that it cannot be requested.</summary>
+        public static string Offer(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
         {
             var entry = row.Entry;
+            if (row.Update)
+                return $"An update is published. Run <code>{WebUtility.HtmlEncode(launch)} --update-skill {WebUtility.HtmlEncode(entry.Name)}</code>";
             if (row.Usable)
                 return $"Say <code>load {WebUtility.HtmlEncode(entry.Name)}</code> to the harness, or start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code>" +
-                    (entry.Name == FeedbackSkill ? FeedbackOffer(feedbackLink) : "");
+                    (row.Removable ? $". Remove it: <code>{WebUtility.HtmlEncode(launch)} --remove-skill {WebUtility.HtmlEncode(entry.Name)}</code>" : "");
             switch (entry.Access)
             {
                 case SkillAccess.Email:
-                    return "Not installed. " + Anchor(RequestLink(entry), "Ask for it by email");
-                case SkillAccess.Paid:
-                    return "Not installed. " + Anchor(entry.Payment, "Buy it" + (entry.Price.Length == 0 ? "" : $" ({entry.Price})"));
+                    return entry.Request.Length == 0 ? "Not installed. It cannot be requested (no request address)."
+                        : "Not installed. " + Anchor(RequestLink(entry, facts), AskText(entry));
                 default:
-                    return entry.IsDefault ? "Not installed. A launch downloads it when the harness's skills folder lacks it."
+                    return row.Origin.Length != 0 && entry.Source.Length != 0
+                        ? $"Its SKILL.md is missing. {ReinstallButton(entry.Name)} it here (its manifest is at <code>{WebUtility.HtmlEncode(entry.Source)}</code>)."
+                        : entry.IsDefault ? "Not installed. A launch downloads it when the harness's skills folder lacks it."
                         : entry.Source.Length == 0 ? "Not available: its SKILL.md is not on this PC."
-                        : $"Not installed. Its files are at <code>{WebUtility.HtmlEncode(entry.Source)}</code>.";
+                        : $"Not installed. {InstallButton(entry.Name)} it here, say <code>install {WebUtility.HtmlEncode(entry.Name)}</code> to the harness, or download it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code> (its manifest is at <code>{WebUtility.HtmlEncode(entry.Source)}</code>).";
             }
         }
 
@@ -1031,8 +1142,13 @@ static class SkillCatalogAST
         /// <summary>An optional line of a row: nothing when there is no text. `text` is markup already.</summary>
         public static string Line(string cls, string text) => text.Length == 0 ? "" : $"\n      <div class=\"{cls}\">{text}</div>";
 
-        /// <summary>One row: the name with its kind, access and state, then the description, the kind's warning, what is needed, the offer and the links.</summary>
-        public static string RowHtml(string launch, string feedbackLink, SkillRow row)
+        /// <summary>The state tag of a row: an update available, auto-installed (a default the launch installed; owner 2026-12-14), installed, or not installed.</summary>
+        public static string StateTag(SkillRow row) =>
+            row.Update ? MarkedTag("warn", "update available") : row.Usable ? MarkedTag("ok", AutoInstalled(row) ? "auto-installed" : "installed") : Tag("not installed");
+
+        /// <summary>One row: the name with its kind, access and state, then the description, the origin of an installed skill, the kind's warning, what is
+        /// needed, the offer and the links.</summary>
+        public static string RowHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
         {
             var entry = row.Entry;
             var needs = new List<string>();
@@ -1042,19 +1158,21 @@ static class SkillCatalogAST
             return $"    <li class=\"skill\">\n      <div><strong>{WebUtility.HtmlEncode(entry.Name)}</strong> " +
                 (entry.Kind == SkillKind.Markdown ? Tag(KindWord(entry.Kind)) : MarkedTag("warn", KindWord(entry.Kind))) + " " +
                 Tag(AccessWord(entry.Access)) + " " +
-                (row.Usable ? MarkedTag("ok", "installed") : Tag("not installed")) + "</div>" +
+                StateTag(row) + "</div>" +
                 Line("desc", WebUtility.HtmlEncode(entry.Description)) +
+                Line("desc", row.Origin.Length == 0 ? "" : WebUtility.HtmlEncode("Origin: " + row.Origin)) +
+                Line("desc", AutoInstalled(row) ? WebUtility.HtmlEncode(DefaultText) : "") +
                 Line("warn", WebUtility.HtmlEncode(KindWarning(entry.Kind))) +
                 Line("desc", WebUtility.HtmlEncode(string.Join("; ", needs))) +
-                Line("get", Offer(launch, feedbackLink, row)) +
+                Line("get", Offer(launch, facts, row)) +
                 Line("links", links) + "\n    </li>\n";
         }
 
         /// <summary>One group: its heading with the count, its note (plain text) and its rows, or that it lists nothing.</summary>
-        public static string GroupHtml(string launch, string feedbackLink, string title, string note, IReadOnlyList<SkillRow> rows) =>
+        public static string GroupHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, string title, string note, IReadOnlyList<SkillRow> rows) =>
             $"  <h2>{WebUtility.HtmlEncode(title)} ({rows.Count})</h2>\n" +
             (note.Length == 0 ? "" : $"  <p class=\"sub\">{WebUtility.HtmlEncode(note)}</p>\n") +
-            (rows.Count == 0 ? "  <p class=\"sub\">None.</p>\n" : "  <ul class=\"skills\">\n" + string.Concat(rows.Select(row => RowHtml(launch, feedbackLink, row))) + "  </ul>\n");
+            (rows.Count == 0 ? "  <p class=\"sub\">None.</p>\n" : "  <ul class=\"skills\">\n" + string.Concat(rows.Select(row => RowHtml(launch, facts, row))) + "  </ul>\n");
 
         /// <summary>Where the section starts in the page.</summary>
         public const string SectionStart = "<!-- skills -->\n";
@@ -1071,26 +1189,225 @@ static class SkillCatalogAST
             "    .tag.ok { border-color: #2e7d32; color: #2e7d32; } .tag.warn { border-color: #b26a00; color: #b26a00; }\n" +
             "    .desc { color: var(--muted); font-size: 14px; } .warn { color: #b26a00; font-size: 14px; } .get, .links { font-size: 14px; margin-top: 4px; }\n" +
             "    li.skill code { background: var(--bg); }\n" +
+            "    .prompt { margin: 16px 0; padding: 10px 12px; border: 1px solid #b26a00; border-radius: 6px; font-size: 14px; } .prompt p { margin: 4px 0; }\n" +
+            "    a.act { display: inline-block; padding: 1px 10px; border-radius: 6px; background: #2e7d32; color: #fff; text-decoration: none; }\n" +
             "  </style>\n";
 
-        /// <summary>The section that lists the four groups. `launch` is the command that runs the tool; `feedbackLink` the mail link of the
-        /// joint-feedback row ("" for none); `localNote` what the local group says under its heading (LocalNote).</summary>
-        public static string Section(string launch, string feedbackLink, IReadOnlyList<SkillRow> embedded, IReadOnlyList<SkillRow> folders, IReadOnlyList<SkillRow> locals, IReadOnlyList<SkillRow> remotes, string localNote, RemoteState remote) =>
-            SectionStart + Style +
-            GroupHtml(launch, feedbackLink, "Embedded Skills", "Carried by this launcher.", embedded) +
-            GroupHtml(launch, feedbackLink, "Folder Skills", FolderNote, folders) +
-            GroupHtml(launch, feedbackLink, "Local Skills", localNote, locals) +
-            GroupHtml(launch, feedbackLink, "Remote Skills", RemoteText(remote), remotes) +
-            SectionEnd;
+        /// <summary>A request of the page: the skill, and the code of the question it answers ("" for a click on a row).</summary>
+        public sealed record PageRequest(string Name, string Code);
+
+        /// <summary>The key the page and the launcher name a request by: the skill, a colon and the code.</summary>
+        public static string RequestKey(PageRequest request) => $"{request.Name}:{request.Code}";
+
+        /// <summary>Whether a character may be in a request's name or code: lower ASCII letters, digits and '-'.</summary>
+        public static bool RequestChar(char c) => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-';
+
+        /// <summary>Whether a word may be in a request: not empty, and of those characters only.</summary>
+        public static bool RequestWord(string word) => word.Length > 0 && word.All(RequestChar);
+
+        /// <summary>The value of a `name=value` pair whose name is `word`; null for any other pair.</summary>
+        public static string? PairValue(string word, string pair) => pair.Split('=') is [var name, var value] && name == word ? value : null;
+
+        /// <summary>The value of `word` in a query's `name=value` pairs; "" when it has none.</summary>
+        public static string QueryValue(IReadOnlyList<string> pairs, string word) => pairs.Select(pair => PairValue(word, pair)).FirstOrDefault(value => value != null) ?? "";
+
+        /// <summary>The request a tab's address carries: the page at `pageUri` (compared without case) with `?install=&lt;name&gt;` and maybe
+        /// `&amp;confirm=&lt;code&gt;`; null for any other address, or a name or code with other characters.</summary>
+        public static PageRequest? RequestOf(string pageUri, string url)
+        {
+            if (url.Split('?') is not [var path, var query]) return null;
+            string[] pairs = query.Split('&');
+            string name = QueryValue(pairs, InstallWord);
+            string code = QueryValue(pairs, ConfirmWord);
+            return TextAST.AsciiLower(path) == TextAST.AsciiLower(pageUri) && RequestWord(name) && (code.Length == 0 || RequestWord(code)) ? new PageRequest(name, code) : null;
+        }
+
+        /// <summary>The address of a page target of a DevTools target list; null for any other target.</summary>
+        public static string? PageUrl(JsonElement target) =>
+            target.ValueKind == JsonValueKind.Object && target.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "page" &&
+            target.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String ? url.GetString() : null;
+
+        /// <summary>The addresses of the pages in a DevTools target list (/json/list); none when it is not one.</summary>
+        public static List<string> PageUrls(string targets)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(targets);
+                return doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.EnumerateArray().Select(PageUrl).OfType<string>().ToList() : new List<string>();
+            }
+            catch (JsonException)
+            {
+                return new List<string>();
+            }
+        }
+
+        /// <summary>Where the page's answer starts.</summary>
+        public const string PromptStart = "<!-- prompt -->\n";
+
+        /// <summary>Where the page's answer ends.</summary>
+        public const string PromptEnd = "<!-- /prompt -->\n";
+
+        /// <summary>The state of an answer that asks: the page shows it and waits for a click.</summary>
+        public const string PromptAsk = "ask";
+
+        /// <summary>The state of an answer that is not ready: the page keeps reloading.</summary>
+        public const string PromptWait = "wait";
+
+        /// <summary>The state of an answer that ends its request: the page drops the request from its address.</summary>
+        public const string PromptDone = "done";
+
+        /// <summary>The page's answer to a request: its key, its state and the markup inside.</summary>
+        public static string PromptHtml(string key, string state, string inner) =>
+            PromptStart + $"  <div id=\"joint-prompt\" class=\"prompt\" data-key=\"{WebUtility.HtmlEncode(key)}\" data-state=\"{state}\">{inner}</div>\n" + PromptEnd;
+
+        /// <summary>The question for a click on a row: the console's words, an Install link that answers it with `code`, and Cancel.</summary>
+        public static string QuestionHtml(string name, string question, string code) =>
+            PromptHtml(RequestKey(new PageRequest(name, "")), PromptAsk,
+                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(ConfirmHref(name, code))}\">Install</a> <a href=\"?\">Cancel</a></p>");
+
+        /// <summary>The answer while the launcher installs: the page keeps reloading.</summary>
+        public static string WaitHtml(PageRequest request) =>
+            PromptHtml(RequestKey(request), PromptWait, $"<p>Installing the {WebUtility.HtmlEncode(request.Name)} skill ...</p>");
+
+        /// <summary>An answer that ends a request: what happened.</summary>
+        public static string AnswerHtml(PageRequest request, string text) => PromptHtml(RequestKey(request), PromptDone, $"<p>{WebUtility.HtmlEncode(text)}</p>");
+
+        /// <summary>A page without its answer.</summary>
+        public static string WithoutPrompt(string page) =>
+            page.Split(PromptStart) is [var before, var after] && after.Split(PromptEnd) is [_, var rest] ? before + rest : page;
+
+        /// <summary>The page with `prompt` at the top of its skills section, after the section's styles, in place of the answer it had; without
+        /// an answer when it has no section.</summary>
+        public static string WithPrompt(string prompt, string page)
+        {
+            string bare = WithoutPrompt(page);
+            string mark = SectionStart + Style;
+            return bare.Split(mark) is [var before, var after] ? before + mark + prompt + after : bare;
+        }
+
+        /// <summary>Where the page says it is asking the launcher.</summary>
+        public const string AskHtml = "  <p id=\"joint-ask\" class=\"prompt\" hidden></p>\n";
+
+        /// <summary>How long the page asks before it says that no launcher answered, in milliseconds.</summary>
+        public const int AskLimit = 20000;
+
+        /// <summary>The script of the section: with a request in its address and no answer for it, the page says so and reloads; an answer that
+        /// waits reloads it too; one that is done drops the request from the address; after the limit it says that no launcher answered.</summary>
+        public static readonly string Script =
+            "  <script>\n" +
+            "  (function () {\n" +
+            "    var q = new URLSearchParams(location.search), name = q.get('install'), p = document.getElementById('joint-prompt'), ask = document.getElementById('joint-ask');\n" +
+            "    if (!name) { if (p) p.hidden = true; return; }\n" +
+            "    var key = name + ':' + (q.get('confirm') || '');\n" +
+            "    if (p && p.getAttribute('data-key') === key) {\n" +
+            "      window.name = '';\n" +
+            "      if (p.getAttribute('data-state') === 'wait') setTimeout(function () { location.reload(); }, 700);\n" +
+            "      if (p.getAttribute('data-state') === 'done') history.replaceState(null, '', location.pathname);\n" +
+            "      return;\n" +
+            "    }\n" +
+            "    if (p) p.hidden = true;\n" +
+            "    var mark = 'joint-ask ' + key + ' ', start = window.name.indexOf(mark) === 0 ? Number(window.name.slice(mark.length)) : Date.now();\n" +
+            "    window.name = mark + start;\n" +
+            "    ask.hidden = false;\n" +
+            "    if (Date.now() - start < " + AskLimit.ToString(CultureInfo.InvariantCulture) + ") { ask.textContent = 'Asking the launcher about ' + name + ' ...'; setTimeout(function () { location.reload(); }, 700); return; }\n" +
+            "    ask.textContent = 'No launcher answered: this page is not open in a running session of the launcher. Say install ' + name + ' to the harness instead.';\n" +
+            "    window.name = '';\n" +
+            "    history.replaceState(null, '', location.pathname);\n" +
+            "  })();\n" +
+            "  </script>\n";
+
+        /// <summary>The section: Feedback at the top, then the four groups (remote, installed, local, embedded). `launch` is the command that runs the
+        /// tool; `feedbackLink` the mail link of the Feedback section ("" for none); `facts` the launcher's facts a request mail carries; `localNote`
+        /// what the local group says under its heading (LocalNote).</summary>
+        public static string Section(string launch, string feedbackLink, IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<SkillRow> embedded, IReadOnlyList<SkillRow> installed, IReadOnlyList<SkillRow> locals, IReadOnlyList<SkillRow> remotes, string localNote, RemoteState remote) =>
+            SectionStart + Style + AskHtml + FeedbackHtml(launch, feedbackLink) +
+            GroupHtml(launch, facts, "Remote Skills", RemoteText(remote), remotes) +
+            GroupHtml(launch, facts, "Installed Skills", InstalledNote, installed) +
+            GroupHtml(launch, facts, "Local Skills", localNote, locals) +
+            GroupHtml(launch, facts, "Embedded Skills", "Carried by this launcher.", embedded) +
+            Script + SectionEnd;
+
+        /// <summary>An update note of the first page (slice 5): what it is about (a launcher file or a skill), the words, a download link ("" for
+        /// none) and a command that applies it ("" for none).</summary>
+        public sealed record UpdateNote(string What, string Text, string Link, string Command);
+
+        /// <summary>The Updates block: a heading with the count and a row a note; "" when there is none.</summary>
+        public static string UpdatesHtml(IReadOnlyList<UpdateNote> notes) =>
+            notes.Count == 0 ? ""
+            : $"  <h2>Updates ({notes.Count})</h2>\n  <ul class=\"skills\">\n" +
+                string.Concat(notes.Select(note =>
+                    $"    <li class=\"skill\">\n      <div><strong>{WebUtility.HtmlEncode(note.What)}</strong> " + MarkedTag("warn", "update") + "</div>" +
+                    Line("desc", WebUtility.HtmlEncode(note.Text)) +
+                    Line("get", (note.Link.Length == 0 ? "" : Anchor(note.Link, "Download it")) +
+                        (note.Link.Length == 0 || note.Command.Length == 0 ? "" : " or run ") +
+                        (note.Command.Length == 0 ? "" : $"<code>{WebUtility.HtmlEncode(note.Command)}</code>")) + "\n    </li>\n")) +
+                "  </ul>\n";
+
+        /// <summary>A page with the Updates block put at the top of its skills section, after the section's styles; the page as it was when it has no
+        /// section or there is no note.</summary>
+        public static string WithUpdates(IReadOnlyList<UpdateNote> notes, string page)
+        {
+            string mark = SectionStart + Style;
+            int at = page.IndexOf(mark, StringComparison.Ordinal);
+            return notes.Count == 0 || at < 0 ? page : page[..(at + mark.Length)] + UpdatesHtml(notes) + page[(at + mark.Length)..];
+        }
+
+        /// <summary>The names a launch downloads again whenever they are missing, so `--remove-skill` refuses them: the catalog's `default: true`
+        /// entries (the older `skills` map is gone, owner 2026-12-15: no backward compatibility).</summary>
+        public static List<string> Defaults(IReadOnlyList<CatalogEntry> catalog) =>
+            catalog.Where(entry => entry.IsDefault).Select(entry => entry.Name).ToList();
+
+        /// <summary>The rows whose name `names` does not hold (Installed: none of Local or Embedded, owner 2026-12-15).</summary>
+        public static List<SkillRow> Apart(IReadOnlyList<string> names, IReadOnlyList<SkillRow> rows) =>
+            rows.Where(row => !names.Contains(row.Entry.Name)).ToList();
+
+        /// <summary>The rows whose name `names` does not hold, and the update rows (Remote: an installed skill shows there only with an update published;
+        /// owner 2026-12-15).</summary>
+        public static List<SkillRow> ApartOrUpdate(IReadOnlyList<string> names, IReadOnlyList<SkillRow> rows) =>
+            rows.Where(row => row.Update || !names.Contains(row.Entry.Name)).ToList();
+
+        /// <summary>A row with a note after its description ("" leaves it as it is).</summary>
+        public static SkillRow WithNote(string note, SkillRow row) =>
+            note.Length == 0 ? row : row with { Entry = row.Entry with { Description = row.Entry.Description.Length == 0 ? note : row.Entry.Description + " " + note } };
+
+        /// <summary>What a row of Installed, Local or Embedded says when the remote catalog offers its name too and Remote does not show it (no update row
+        /// there; owner 2026-12-15); "" otherwise.</summary>
+        public static string RemoteNote(IReadOnlyList<string> remoteNames, IReadOnlyList<string> remoteShown, string name) =>
+            remoteNames.Contains(name) && !remoteShown.Contains(name) ? "The remote catalog also offers it." : "";
+
+        /// <summary>What an Embedded row says when this folder has a skill of its name too, which Installed does not show (owner 2026-12-15); "" otherwise.</summary>
+        public static string FolderNote(IReadOnlyList<string> folderNames, string name) =>
+            folderNames.Contains(name) ? "This folder also has a skill of this name (Skills of the defaults file or the skills folder)." : "";
+
+        /// <summary>The four groups: embedded, installed, local and remote. Local and Embedded list everything; Installed leaves out the names of Local and
+        /// Embedded; Remote leaves out the names of the three others, unless an update is published (owner 2026-12-15). The rows of the first three
+        /// say what the remote catalog also offers.</summary>
+        public static (List<SkillRow> Embedded, List<SkillRow> Installed, List<SkillRow> Local, List<SkillRow> Remote) Groups(IReadOnlyList<JointSkill> embedded,
+            IReadOnlyList<CatalogEntry> localCatalog, IReadOnlyList<LocalSkill> found, IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string> updates)
+        {
+            var embeddedRows = EmbeddedRows(embedded);
+            var locals = LocalRows(localCatalog, found);
+            var installed = Apart(embeddedRows.Concat(locals).Select(row => row.Entry.Name).ToList(),
+                InstalledRows(localCatalog, Defaults(catalog), found).Select(row => WithCatalogSource(catalog, WithCatalogKind(catalog, row))).ToList());
+            var remotes = ApartOrUpdate(embeddedRows.Concat(installed).Concat(locals).Select(row => row.Entry.Name).ToList(),
+                RemoteRows(catalog, Usable(embedded, found), updates));
+            var remoteNames = catalog.Select(entry => entry.Name).ToList();
+            var remoteShown = remotes.Select(row => row.Entry.Name).ToList();
+            var folderNames = found.Select(skill => skill.Name).ToList();
+            return (embeddedRows.Select(row => WithNote(FolderNote(folderNames, row.Entry.Name), WithNote(RemoteNote(remoteNames, remoteShown, row.Entry.Name), row))).ToList(),
+                installed.Select(row => WithNote(RemoteNote(remoteNames, remoteShown, row.Entry.Name), row)).ToList(),
+                locals.Select(row => WithNote(RemoteNote(remoteNames, remoteShown, row.Entry.Name), row)).ToList(), remotes);
+        }
 
         /// <summary>The section from what a tool gathered: the skills it carries, the folder's own catalog (its file and content), the skills found on
-        /// this PC, and what the remote group shows.</summary>
-        public static string SectionOf(string launch, string feedbackLink, IReadOnlyList<JointSkill> embedded, string localFile, string? localText,
-            IReadOnlyList<LocalSkill> found, (RemoteState State, List<CatalogEntry> Entries, List<FolderSkill> Listed) remote)
+        /// this PC, what the remote group shows and the names of the skills with a published update (`updates`). An installed skill is in the installed
+        /// group only, unless an update is published: then it is in the remote group too, tagged (slice 6, owner 2026-12-14).</summary>
+        public static string SectionOf(string launch, string feedbackLink, IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<JointSkill> embedded, string localFile, string? localText,
+            IReadOnlyList<LocalSkill> found, (RemoteState State, List<CatalogEntry> Entries) remote, IReadOnlyList<string> updates)
         {
             var localCatalog = LocalOf(localFile, localText);
-            return Section(launch, feedbackLink, EmbeddedRows(embedded), FolderRows(localCatalog.Entries, found), LocalRows(localCatalog.Entries, found),
-                RemoteRows(remote.Entries, remote.Listed, Usable(embedded, found)), LocalNote(localCatalog.Why), remote.State);
+            var groups = Groups(embedded, localCatalog.Entries, found, remote.Entries, updates);
+            return Section(launch, feedbackLink, facts, groups.Embedded, groups.Installed, groups.Local, groups.Remote, LocalNote(localCatalog.Why), remote.State);
         }
 
         /// <summary>The end of a page's body, which the section goes before.</summary>
@@ -1112,6 +1429,11 @@ static class SkillCatalogAST
             }
             return page;
         }
+
+        /// <summary>The skill --skill names when the tool cannot start on it: a name that is not "" and that `has` does not know (the tool carries it,
+        /// the defaults file or the skills folder has it); null when no skill is named. A tool whose defaults cannot be read has every name, so the
+        /// launch refuses them instead of downloading (lean4 skillCatalogWanted).</summary>
+        public static string? Wanted(string? skill, Func<string, bool> has) => skill is { } name && name.Length > 0 && !has(name) ? name : null;
     }
 }
 
@@ -1136,15 +1458,33 @@ static class SkillCatalogIOAST
         /// <summary>Whether a path is a file that is there.</summary>
         public static bool FileThere(string file) => File.Exists(file) && !Directory.Exists(file);
 
+        /// <summary>The skills in the skills folder: every folder named as a skill that holds a SKILL.md, as name -> path of its SKILL.md, in name
+        /// order. Whether a tool carries it or Skills names it too is the tool's to decide from this list; a catalog skill the launcher downloaded
+        /// is found here (lean4 skillCatalogIOSkillsIn).</summary>
+        public static IReadOnlyDictionary<string, string> SkillsIn(string skillsFolder)
+        {
+            var found = new Dictionary<string, string>();
+            if (Directory.Exists(skillsFolder))
+                foreach (string dir in Directory.GetDirectories(skillsFolder).Select(d => Path.GetFileName(d)).Order(Comparer<string>.Create((a, b) => a == b ? 0 : SkillCatalog.NameBefore(a, b) ? -1 : 1)))
+                {
+                    string file = PathAST.Combine(PathAST.Combine(skillsFolder, dir), "SKILL.md");
+                    if (SkillCatalog.FoundSkill(SkillCore.IsSkillName(dir), FileThere(file), dir, file) is var (name, path)) found[name] = path;
+                }
+            return found;
+        }
+
         /// <summary>A file's text when it is there, null when it is not.</summary>
         public static string? ReadIf(string file) => FileThere(file) ? Utf8.GetString(File.ReadAllBytes(file)) : null;
 
-        /// <summary>A skill found on this PC with what the first page says of it: its SKILL.md's text and the names of the files beside it.</summary>
-        public static SkillCatalog.LocalSkill LocalAt((string Name, string Path) found)
+        /// <summary>A skill found on this PC with what the first page says of it: its SKILL.md's text, the names of the files beside it, whether it is in
+        /// the skills folder `skillsFolder` and the source its install record there names.</summary>
+        public static SkillCatalog.LocalSkill LocalAt(string skillsFolder, (string Name, string Path) found)
         {
-            if (!FileThere(found.Path)) return new SkillCatalog.LocalSkill(found.Name, false, "", new List<string>());
+            bool inFolder = SkillCatalog.InFolder(skillsFolder, found.Name, found.Path);
+            string origin = SkillCatalog.OriginOf(ReadIf(PathAST.Combine(PathAST.Combine(skillsFolder, found.Name), SkillOciAST.SkillOci.RecordName)));
+            if (!FileThere(found.Path)) return new SkillCatalog.LocalSkill(found.Name, false, "", new List<string>(), inFolder, origin);
             var beside = Directory.EnumerateFileSystemEntries(PathDirectoryAST.DirectoryName(found.Path)).Select(entry => Path.GetFileName(entry)).ToList();
-            return new SkillCatalog.LocalSkill(found.Name, true, Utf8.GetString(File.ReadAllBytes(found.Path)), beside);
+            return new SkillCatalog.LocalSkill(found.Name, true, Utf8.GetString(File.ReadAllBytes(found.Path)), beside, inFolder, origin);
         }
 
         /// <summary>The first address that answers, with its text; else why the last one asked did not (curl, with short waits: 2 s to connect, 3 s in
@@ -1163,7 +1503,7 @@ static class SkillCatalogIOAST
 
         /// <summary>What the remote group of the first page shows. The address is asked only when no cache stands in for it (SkillCatalog.Asks), and the
         /// cache file then records the asking, so a launch waits on the network at most once a day, once an hour while the address does not answer.</summary>
-        public static (SkillCatalog.RemoteState State, List<SkillCatalog.CatalogEntry> Entries, List<FolderSkill> Listed) RemoteRead(
+        public static (SkillCatalog.RemoteState State, List<SkillCatalog.CatalogEntry> Entries) RemoteRead(
             string tag, string remote, string builtInRemote, string deskDir)
         {
             string named = Environment.GetEnvironmentVariable("JOINT_SKILLS_CATALOG") ?? "";
@@ -1179,24 +1519,25 @@ static class SkillCatalogIOAST
             return SkillCatalog.RemoteOf(now, answer, why, kept, urls);
         }
 
-        /// <summary>The section of the first page that lists the skills: embedded, local and remote. `found` are the skills of this PC besides the
-        /// embedded ones, each with the path of its SKILL.md; `feedbackLink` the mail link of the joint-feedback row ("" for none).</summary>
-        public static string SectionRead(string tag, string launch, string feedbackLink, string workspaceDir, string deskDir, string remote, string builtInRemote,
-            IReadOnlyList<JointSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
+        /// <summary>The section of the first page that lists the skills: remote, installed, local and embedded. `found` are the skills of this PC besides
+        /// the embedded ones, each with the path of its SKILL.md; `feedbackLink` the mail link of the Feedback section ("" for none); `facts` the
+        /// launcher's facts a request mail carries; `updates` the names of the skills with a published update.</summary>
+        public static string SectionRead(string tag, string launch, string feedbackLink, string workspaceDir, string deskDir, string remote, string builtInRemote, string skillsFolder,
+            IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<string> updates, IReadOnlyList<JointSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
         {
             string localFile = PathAST.Combine(workspaceDir, SkillFetch.ManifestName);
-            return SkillCatalog.SectionOf(launch, feedbackLink, embedded, localFile, ReadIf(localFile), found.Select(LocalAt).ToList(),
-                RemoteRead(tag, remote, builtInRemote, deskDir));
+            return SkillCatalog.SectionOf(launch, feedbackLink, facts, embedded, localFile, ReadIf(localFile), found.Select(skill => LocalAt(skillsFolder, skill)).ToList(),
+                RemoteRead(tag, remote, builtInRemote, deskDir), updates);
         }
 
         /// <summary>The first page with its list of skills. A list that cannot be made does not stop the launch: the page goes without it and the console
         /// says why.</summary>
-        public static string Page(string tag, string launch, string feedbackLink, string page, string workspaceDir, string deskDir, string remote, string builtInRemote,
-            IReadOnlyList<JointSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
+        public static string Page(string tag, string launch, string feedbackLink, string page, string workspaceDir, string deskDir, string remote, string builtInRemote, string skillsFolder,
+            IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<string> updates, IReadOnlyList<JointSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
         {
             try
             {
-                return SkillCatalog.WithSection(page, SectionRead(tag, launch, feedbackLink, workspaceDir, deskDir, remote, builtInRemote, embedded, found));
+                return SkillCatalog.WithSection(page, SectionRead(tag, launch, feedbackLink, workspaceDir, deskDir, remote, builtInRemote, skillsFolder, facts, updates, embedded, found));
             }
             catch (Exception e)
             {
@@ -1205,6 +1546,2095 @@ static class SkillCatalogIOAST
             }
         }
     }
+}
+
+/// <summary>
+/// ArshuCore.SkillManifest, the rules a skill's `skill.json` keeps and its text, the csharp side of lean4/ArshuCore/ArshuCore/SkillManifestRulesAST.lean
+/// (PLAN_SKILLS_DOWNLOAD slices 4 and 5): what a path and a hash may be, which files fit a kind, the caps (50 files, 10 MB a skill, 2 MB a file:
+/// decision 11), why a manifest or a download is refused, and the text the skill's build writes (decision 5). The part ArshuBuildAST's
+/// `--skill-manifest` includes; reading a manifest and downloading by it is SkillManifestAST.cs (the same partial class). A core file for
+/// `#:include ../ArshuCore/SkillManifestRulesAST.cs` (after TextAST.cs and SkillKindAST.cs): no Main; a tool says `using static SkillManifestAST;`.
+/// </summary>
+static partial class SkillManifestAST
+{
+    internal static partial class SkillManifest
+    {
+        /// <summary>The manifest's name, beside the skill's files at its source.</summary>
+        public const string Name = "skill.json";
+
+        /// <summary>At most this many files in a skill.</summary>
+        public const int MaxFiles = 50;
+
+        /// <summary>At most this many bytes in a skill, all files together: 10 MB.</summary>
+        public const long MaxTotal = 10L * 1024 * 1024;
+
+        /// <summary>At most this many bytes in one file: 2 MB.</summary>
+        public const long MaxFile = 2L * 1024 * 1024;
+
+        /// <summary>The longest path, in characters.</summary>
+        public const int MaxPath = 200;
+
+        /// <summary>The most names in a path (folders and the file).</summary>
+        public const int MaxDepth = 8;
+
+        /// <summary>A character of a name in a path: an ASCII letter or digit, `.`, `_` or `-`.</summary>
+        public static bool NameChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-';
+
+        /// <summary>One name of a path: not empty, not `.` or `..`, of name characters only.</summary>
+        public static bool ValidName(string name) => name.Length > 0 && name != "." && name != ".." && name.All(NameChar);
+
+        /// <summary>A path in a skill: names joined by single `/`, so no `..`, no empty part, no leading `/`, no drive and no backslash; at most
+        /// MaxPath characters and MaxDepth names.</summary>
+        public static bool ValidPath(string path)
+        {
+            string[] names = path.Split('/');
+            return path.Length <= MaxPath && names.Length <= MaxDepth && names.All(ValidName);
+        }
+
+        /// <summary>A SHA-256 as the manifest writes it: 64 lower-case hex digits.</summary>
+        public static bool ValidHash(string hash) => hash.Length == 64 && hash.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f');
+
+        /// <summary>A file a markdown skill may carry: the harness only reads it.</summary>
+        public static bool TextFile(string path) => SkillCatalog.Extension(path) is "md" or "txt" or "json" or "csv" or "yaml" or "yml";
+
+        /// <summary>A page file a node skill's helper serves to the browser (slice 5: the Local AI workshop's prebuilt lessons): html, css and svg. Not
+        /// for a markdown skill, which the harness only reads.</summary>
+        public static bool PageFile(string path) => SkillCatalog.Extension(path) is "html" or "htm" or "css" or "svg";
+
+        /// <summary>Whether a file fits the kind the manifest states: a markdown skill carries text only, a node skill text, JavaScript and the pages
+        /// its helper serves, a native or mixed skill anything (it says it runs a program); an unknown kind fits nothing. The kind is checked, not
+        /// believed.</summary>
+        public static bool Fits(SkillCatalog.SkillKind kind, string path) => kind switch
+        {
+            SkillCatalog.SkillKind.Markdown => TextFile(path),
+            SkillCatalog.SkillKind.Node => TextFile(path) || SkillCatalog.ScriptFile(path) || PageFile(path),
+            SkillCatalog.SkillKind.Native => true,
+            SkillCatalog.SkillKind.Mixed => true,
+            _ => false,
+        };
+
+        /// <summary>Why a manifest, or what was downloaded for it, is refused.</summary>
+        public enum ProblemKind { NotJson, NoKind, NoFiles, TooManyFiles, BadPath, BadHash, Duplicate, KindDiffers, Misfit, NoSkillMd, HashMismatch, FileTooBig, TooBig }
+
+        /// <summary>A problem with what it names: a path, a count or size, the kinds (lean4 SkillManifestProblem).</summary>
+        public sealed record Problem(ProblemKind Kind, string Path = "", long Size = 0,
+            SkillCatalog.SkillKind Stated = SkillCatalog.SkillKind.Unknown, SkillCatalog.SkillKind Catalog = SkillCatalog.SkillKind.Unknown);
+
+        /// <summary>The reason in words, as a launch prints it after the skill's name.</summary>
+        public static string ProblemMessage(Problem problem) => problem.Kind switch
+        {
+            ProblemKind.NotJson => $"its {Name} is not JSON",
+            ProblemKind.NoKind => $"its {Name} has no kind of markdown, node, native or mixed",
+            ProblemKind.NoFiles => $"its {Name} has no \"files\" object of paths and SHA-256 hashes",
+            ProblemKind.TooManyFiles => $"it has {problem.Size} files; a skill has at most {MaxFiles}",
+            ProblemKind.BadPath => $"'{problem.Path}' is no path of names (letters, digits, . _ -) joined by /",
+            ProblemKind.BadHash => $"the hash of '{problem.Path}' is no SHA-256 of 64 lower-case hex digits",
+            ProblemKind.Duplicate => $"'{problem.Path}' is listed twice",
+            ProblemKind.KindDiffers => $"its {Name} says {SkillCatalog.KindWord(problem.Stated)}, the catalog {SkillCatalog.KindWord(problem.Catalog)}",
+            ProblemKind.Misfit => $"a {SkillCatalog.KindWord(problem.Stated)} skill may not carry '{problem.Path}'",
+            ProblemKind.NoSkillMd => "it has no SKILL.md",
+            ProblemKind.HashMismatch => $"'{problem.Path}' does not match its SHA-256: nothing was written",
+            ProblemKind.FileTooBig => $"'{problem.Path}' has {problem.Size} bytes; a file has at most {MaxFile}",
+            _ => $"it has {problem.Size} bytes; a skill has at most {MaxTotal}",
+        };
+
+        /// <summary>The first path listed before, if any.</summary>
+        public static string? FirstDuplicate(IEnumerable<string> paths)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var path in paths)
+                if (!seen.Add(path)) return path;
+            return null;
+        }
+
+        /// <summary>The first problem of a manifest's files for its kind: count, paths, hashes, duplicates, the fit to the kind, SKILL.md at the top.</summary>
+        public static Problem? FilesProblem(SkillCatalog.SkillKind kind, IReadOnlyList<(string Path, string Hash)> files)
+        {
+            if (files.Count == 0) return new Problem(ProblemKind.NoFiles);
+            if (files.Count > MaxFiles) return new Problem(ProblemKind.TooManyFiles, Size: files.Count);
+            foreach (var f in files) if (!ValidPath(f.Path)) return new Problem(ProblemKind.BadPath, f.Path);
+            foreach (var f in files) if (!ValidHash(f.Hash)) return new Problem(ProblemKind.BadHash, f.Path);
+            if (FirstDuplicate(files.Select(f => f.Path)) is { } duplicate) return new Problem(ProblemKind.Duplicate, duplicate);
+            foreach (var f in files) if (!Fits(kind, f.Path)) return new Problem(ProblemKind.Misfit, f.Path, Stated: kind);
+            return files.Any(f => f.Path == "SKILL.md") ? null : new Problem(ProblemKind.NoSkillMd);
+        }
+
+        /// <summary>The downloaded files checked before any is written: for each (path, SHA-256 in the manifest, SHA-256 of the bytes, size), the hash
+        /// must match and the file fit the per-file cap; all together fit the per-skill cap. The first problem, or null: then all are written.</summary>
+        public static Problem? DownloadProblem(IReadOnlyList<(string Path, string Want, string Actual, long Size)> got)
+        {
+            foreach (var f in got) if (f.Want != f.Actual) return new Problem(ProblemKind.HashMismatch, f.Path);
+            foreach (var f in got) if (f.Size > MaxFile) return new Problem(ProblemKind.FileTooBig, f.Path, f.Size);
+            long total = got.Sum(f => f.Size);
+            return total > MaxTotal ? new Problem(ProblemKind.TooBig, Size: total) : null;
+        }
+
+        /// <summary>A hex digit, lower case, of a half byte (n &lt; 16).</summary>
+        public static char Nibble(int n) => (char)(n < 10 ? 48 + n : 87 + n);
+
+        /// <summary>Bytes as the manifest writes a SHA-256: two lower-case hex digits a byte.</summary>
+        public static string Hex(IEnumerable<byte> bytes) => string.Concat(bytes.Select(b => $"{Nibble(b / 16)}{Nibble(b % 16)}"));
+
+        /// <summary>The text of a skill's manifest as the skill's build writes it (decision 5): its kind and its files sorted by path, one a line.</summary>
+        public static string Text(SkillCatalog.SkillKind kind, IReadOnlyList<(string Path, string Hash)> files) =>
+            $"{{\n  \"kind\": \"{SkillCatalog.KindWord(kind)}\",\n  \"files\": {{\n" +
+            string.Join(",\n", files.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => $"    \"{f.Path}\": \"{f.Hash}\"")) + "\n  }\n}\n";
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillOci, the csharp side of lean4/ArshuCore/ArshuCore/SkillOciAST.lean: a skill packaged as an OCI artifact (PLAN_SKILLS_DOWNLOAD slice 6,
+/// owner decisions 2026-12-14): an OCI image manifest whose config is `{name, version, kind, description, requires, platforms}` and whose layers are one
+/// raw file each (`vnd.arshu.skill.file.v1`; the title annotation is the file's path, the part annotation the part it belongs to). Here is what the packer
+/// (SkillOciPackAST.cs) and the launchers (SkillOciReadAST.cs) share, and nothing that reads a file or the network: the names, the data (layer, config,
+/// manifest), the part rules and the kind/part check, why a manifest is refused, the rules of the layers, the check of a manifest against its config and
+/// the manifest's JSON text. How a manifest is read, updated and recorded is SkillOciReadAST.cs; what the packer writes is SkillOciPackAST.cs (the same
+/// partial class); download and install are SkillDownloadIOAST.cs. A core file for `#:include ../ArshuCore/SkillOciAST.cs` (after JsonAST.cs, TextAST.cs,
+/// SkillKindAST.cs and SkillManifestRulesAST.cs): no Main; a tool says `using static SkillOciAST;`. lean4's JsonValue is System.Text.Json here
+/// (JsonElement read, JsonNode written; Utf8JsonWriter's default encoder escapes `+` as \u002B as lean4's jsonString does), and lean4's Nat is a long (a number
+/// past it reads as long.MaxValue, which every cap refuses).
+/// </summary>
+static partial class SkillOciAST
+{
+    internal static partial class SkillOci
+    {
+        // ---- Names ----
+
+        /// <summary>The manifest's media type.</summary>
+        public const string ManifestType = "application/vnd.oci.image.manifest.v1+json";
+
+        /// <summary>The manifest's artifact type: a skill.</summary>
+        public const string ArtifactType = "application/vnd.arshu.skill.v1";
+
+        /// <summary>The config's media type.</summary>
+        public const string ConfigType = "application/vnd.arshu.skill.config.v1+json";
+
+        /// <summary>The layer's media type: a file's bytes as they are. The only layer type read for now (tar layers come later).</summary>
+        public const string FileType = "application/vnd.arshu.skill.file.v1";
+
+        /// <summary>The annotation that holds a layer's path.</summary>
+        public const string TitleKey = "org.opencontainers.image.title";
+
+        /// <summary>The annotation that holds a layer's part.</summary>
+        public const string PartKey = "vnd.arshu.skill.part";
+
+        /// <summary>The install record, kept in the skill's folder.</summary>
+        public const string RecordName = ".skill-manifest.json";
+
+        /// <summary>The manifest's file name beside its blobs.</summary>
+        public const string ManifestFile = "manifest.json";
+
+        // ---- The data ----
+
+        /// <summary>One layer: a file of the skill, the part it belongs to, the SHA-256 of its bytes (lower-case hex) and its size.</summary>
+        public sealed record OciLayer(string Path, string Part, string Hex, long Size);
+
+        /// <summary>A skill's config.</summary>
+        public sealed record OciConfig(string Name, string Version, SkillCatalog.SkillKind Kind, string Description, IReadOnlyList<string> Requires, IReadOnlyList<string> Platforms);
+
+        /// <summary>A manifest, read: the config's SHA-256 and size and the layers in the manifest's order.</summary>
+        public sealed record OciManifest(string ConfigHex, long ConfigSize, IReadOnlyList<OciLayer> Layers);
+
+        // ---- Digests ----
+
+        /// <summary>The text of a digest: `sha256:` and the 64 hex digits.</summary>
+        public static string DigestText(string hex) => "sha256:" + hex;
+
+        // ---- Parts ----
+
+        /// <summary>The operating systems a native part names.</summary>
+        public static readonly string[] Oses = { "win", "osx", "linux" };
+
+        /// <summary>The architectures a native part names.</summary>
+        public static readonly string[] Arches = { "x64", "arm64" };
+
+        /// <summary>The native part of one platform.</summary>
+        public static string Platform(string os, string arch) => "native-" + os + "-" + arch;
+
+        /// <summary>A native part: `native-&lt;os&gt;-&lt;arch&gt;` for an operating system and an architecture listed.</summary>
+        public static bool IsNative(string part) => Oses.Any(os => Arches.Any(arch => part == Platform(os, arch)));
+
+        /// <summary>A part: `skill`, `pages`, `code` or a native part.</summary>
+        public static bool ValidPart(string part) => part == "skill" || part == "pages" || part == "code" || IsNative(part);
+
+        /// <summary>A page file a helper serves, images included.</summary>
+        public static bool PageFile(string path) => SkillCatalog.Extension(path) is "html" or "htm" or "css" or "svg" or "png" or "jpg" or "jpeg" or "gif" or "ico" or "webp";
+
+        /// <summary>Whether a file belongs to a part: `skill` the text files, `pages` the pages, `code` the scripts Node.js runs, a native part any file.</summary>
+        public static bool FitsPart(string part, string path) =>
+            part == "skill" ? SkillManifest.TextFile(path)
+            : part == "pages" ? PageFile(path)
+            : part == "code" ? SkillCatalog.ScriptFile(path)
+            : IsNative(part);
+
+        /// <summary>Whether a kind may carry a part: markdown `skill` and `pages`; node also `code`; native `skill`, `pages` and the native parts; mixed
+        /// every part; an unknown kind none.</summary>
+        public static bool KindAllows(SkillCatalog.SkillKind kind, string part) => kind switch
+        {
+            SkillCatalog.SkillKind.Markdown => part == "skill" || part == "pages",
+            SkillCatalog.SkillKind.Node => part == "skill" || part == "pages" || part == "code",
+            SkillCatalog.SkillKind.Native => part == "skill" || part == "pages" || IsNative(part),
+            SkillCatalog.SkillKind.Mixed => ValidPart(part),
+            _ => false,
+        };
+
+        // ---- Why a manifest is refused ----
+
+        /// <summary>Why a manifest, a config or what was downloaded for them is refused.</summary>
+        public enum ProblemKind
+        {
+            NotJson, NotManifest, ArtifactType, LayerType, BadDigest, NoTitle, BadPath, BadPart, Duplicate, MisfitPart, KindPart, NoSkillMd, TooManyFiles,
+            FileTooBig, TooBig, ConfigBad, NameDiffers, KindDiffers, ManifestDigest, SizeMismatch, HashMismatch,
+        }
+
+        /// <summary>A problem with what it names: Text and Other are the strings of the lean4 constructor in order (found and path of a layer type, a
+        /// part and a path, the name the config gives and the one wanted, the digest wanted and the one got), Size a count or size, Stated and Catalog
+        /// the kinds (lean4 SkillOciProblem).</summary>
+        public sealed record SkillOciProblem(ProblemKind Kind, string Text = "", string Other = "", long Size = 0,
+            SkillCatalog.SkillKind Stated = SkillCatalog.SkillKind.Unknown, SkillCatalog.SkillKind Catalog = SkillCatalog.SkillKind.Unknown);
+
+        /// <summary>The reason in words, as a launch prints it after the skill's name.</summary>
+        public static string ProblemMessage(SkillOciProblem problem) => problem.Kind switch
+        {
+            ProblemKind.NotJson => $"its {ManifestFile} is not JSON",
+            ProblemKind.NotManifest => "its manifest is no OCI image manifest (schemaVersion 2, a config and layers)",
+            ProblemKind.ArtifactType => $"its artifactType is '{problem.Text}', not {ArtifactType}",
+            ProblemKind.LayerType => $"the layer '{problem.Other}' has the type {problem.Text}; this launcher reads only {FileType} (a newer launcher may read the other)",
+            ProblemKind.BadDigest => $"{problem.Text} is no sha256 digest of 64 lower-case hex digits",
+            ProblemKind.NoTitle => "a layer has no title (its path)",
+            ProblemKind.BadPath => $"'{problem.Text}' is no path of names (letters, digits, . _ -) joined by /",
+            ProblemKind.BadPart => $"'{problem.Text}' is no part (skill, pages, code or native-<os>-<arch>)",
+            ProblemKind.Duplicate => $"'{problem.Text}' is listed twice",
+            ProblemKind.MisfitPart => $"'{problem.Other}' does not belong to the part '{problem.Text}'",
+            ProblemKind.KindPart => $"a {SkillCatalog.KindWord(problem.Stated)} skill may not carry the part '{problem.Text}'",
+            ProblemKind.NoSkillMd => "it has no SKILL.md in its skill part",
+            ProblemKind.TooManyFiles => $"it has {problem.Size} files; a skill has at most {SkillManifest.MaxFiles}",
+            ProblemKind.FileTooBig => $"'{problem.Text}' has {problem.Size} bytes; a file has at most {SkillManifest.MaxFile}",
+            ProblemKind.TooBig => $"it has {problem.Size} bytes; a skill has at most {SkillManifest.MaxTotal}",
+            ProblemKind.ConfigBad => "its config is no skill config (name, version, kind, description, requires, platforms)",
+            ProblemKind.NameDiffers => $"its config names the skill '{problem.Text}', not '{problem.Other}'",
+            ProblemKind.KindDiffers => $"its config says {SkillCatalog.KindWord(problem.Stated)}, the catalog {SkillCatalog.KindWord(problem.Catalog)}",
+            ProblemKind.ManifestDigest => $"its manifest has the SHA-256 {problem.Other}, not the {problem.Text} that was named",
+            ProblemKind.SizeMismatch => $"'{problem.Text}' does not have the size its manifest declares: nothing was written",
+            _ => $"'{problem.Text}' does not match its SHA-256: nothing was written",
+        };
+
+        // ---- The rules of the layers and of a config's words ----
+
+        /// <summary>The first problem in a manifest's layers that one layer shows: more files than a skill may have, a path that is no path, a part that is
+        /// no part, a digest that is no hash, a file past its cap.</summary>
+        public static SkillOciProblem? LayersFieldProblem(IReadOnlyList<OciLayer> layers)
+        {
+            if (layers.Count > SkillManifest.MaxFiles) return new SkillOciProblem(ProblemKind.TooManyFiles, Size: layers.Count);
+            if (layers.FirstOrDefault(l => !SkillManifest.ValidPath(l.Path)) is { } badPath) return new SkillOciProblem(ProblemKind.BadPath, badPath.Path);
+            if (layers.FirstOrDefault(l => !ValidPart(l.Part)) is { } badPart) return new SkillOciProblem(ProblemKind.BadPart, badPart.Part);
+            if (layers.FirstOrDefault(l => !SkillManifest.ValidHash(l.Hex)) is { } badHash) return new SkillOciProblem(ProblemKind.BadDigest, $"the digest of '{badHash.Path}'");
+            return layers.FirstOrDefault(l => l.Size > SkillManifest.MaxFile) is { } big ? new SkillOciProblem(ProblemKind.FileTooBig, big.Path, Size: big.Size) : null;
+        }
+
+        /// <summary>The first problem of a manifest's layers: a path that is no path, a part that is no part, a digest that is no hash, a file or a skill
+        /// past its cap, a path twice, a file that does not belong to its part, no SKILL.md in the skill part, more files than a skill may have.</summary>
+        public static SkillOciProblem? LayersProblem(IReadOnlyList<OciLayer> layers)
+        {
+            if (LayersFieldProblem(layers) is { } field) return field;
+            long total = layers.Sum(l => l.Size);
+            if (total > SkillManifest.MaxTotal) return new SkillOciProblem(ProblemKind.TooBig, Size: total);
+            if (SkillManifest.FirstDuplicate(layers.Select(l => l.Path)) is { } duplicate) return new SkillOciProblem(ProblemKind.Duplicate, duplicate);
+            if (layers.FirstOrDefault(l => !FitsPart(l.Part, l.Path)) is { } misfit) return new SkillOciProblem(ProblemKind.MisfitPart, misfit.Part, misfit.Path);
+            return layers.Any(l => l.Path == "SKILL.md" && l.Part == "skill") ? null : new SkillOciProblem(ProblemKind.NoSkillMd);
+        }
+
+        /// <summary>A one-line text: no control character.</summary>
+        public static bool Plain(string text) => text.All(c => 32 <= c && c != 127);
+
+        /// <summary>A short word of one line (a version, a requirement, a platform): at most 40 characters.</summary>
+        public static bool Word(string text) => Plain(text) && text.EnumerateRunes().Count() <= 40;
+
+        // ---- Checking a manifest against its config and the catalog ----
+
+        /// <summary>The config against the name wanted (the catalog's, or the one `--install-skill` takes from the config itself), the catalog's kind
+        /// when there is one, and the layers: every layer's part must be allowed by the config's kind.</summary>
+        public static SkillOciProblem? Check(OciManifest manifest, OciConfig config, string wantName, SkillCatalog.SkillKind? catalogKind)
+        {
+            if (config.Name != wantName) return new SkillOciProblem(ProblemKind.NameDiffers, config.Name, wantName);
+            if (catalogKind is { } kind && config.Kind != kind) return new SkillOciProblem(ProblemKind.KindDiffers, Stated: config.Kind, Catalog: kind);
+            return manifest.Layers.FirstOrDefault(l => !KindAllows(config.Kind, l.Part)) is { } layer
+                ? new SkillOciProblem(ProblemKind.KindPart, layer.Part, Stated: config.Kind) : null;
+        }
+
+        /// <summary>The total size of layers, in bytes.</summary>
+        public static long TotalSize(IReadOnlyList<OciLayer> layers) => layers.Sum(l => l.Size);
+
+        // ---- The manifest as JSON text ----
+
+        /// <summary>A JSON value as compact text: no space, members and items in their order, strings as Utf8JsonWriter's default encoder writes them
+        /// (lean4 skillOciRender; the pair is declared in csharp/ToolsStructure/bclSubstitutes.json).</summary>
+        public static string Render(JsonNode node)
+        {
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(buffer)) node.WriteTo(writer);
+            return Encoding.UTF8.GetString(buffer.WrittenSpan);
+        }
+
+        /// <summary>The order of parts: skill, pages, code, then the native ones.</summary>
+        public static int PartRank(string part) => part == "skill" ? 0 : part == "pages" ? 1 : part == "code" ? 2 : 3;
+
+        /// <summary>The layers in the order the packer writes them: by part order, then part name, then path (a stable sort).</summary>
+        public static List<OciLayer> SortLayers(IReadOnlyList<OciLayer> layers) =>
+            layers.OrderBy(l => PartRank(l.Part)).ThenBy(l => l.Part, StringComparer.Ordinal).ThenBy(l => l.Path, StringComparer.Ordinal).ToList();
+
+        /// <summary>A layer as JSON.</summary>
+        public static JsonNode LayerValue(OciLayer layer) => new JsonObject
+        {
+            ["mediaType"] = FileType,
+            ["digest"] = DigestText(layer.Hex),
+            ["size"] = layer.Size,
+            ["annotations"] = new JsonObject { [TitleKey] = layer.Path, [PartKey] = layer.Part },
+        };
+
+        /// <summary>A manifest as JSON: its config and its layers, sorted.</summary>
+        public static JsonNode ManifestValue(string configHex, long configSize, IReadOnlyList<OciLayer> layers) => new JsonObject
+        {
+            ["schemaVersion"] = 2,
+            ["mediaType"] = ManifestType,
+            ["artifactType"] = ArtifactType,
+            ["config"] = new JsonObject { ["mediaType"] = ConfigType, ["digest"] = DigestText(configHex), ["size"] = configSize },
+            ["layers"] = new JsonArray(SortLayers(layers).Select(LayerValue).ToArray()),
+        };
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillOci, what a launcher does with a skill's OCI manifest: the csharp side of lean4/ArshuCore/ArshuCore/SkillOciReadAST.lean
+/// (PLAN_SKILLS_DOWNLOAD slice 6): how a manifest and a config are read (and the problem each refusal names), the checks against the name and the
+/// download, the files this PC wants (the platform's native layers), the paths an update may remove, the files the user already had at install (kept),
+/// the `url@sha256:&lt;hex&gt;` reference, the install record, where the blobs are and what the launcher says. The packer includes none of it. The shared
+/// half is SkillOciAST.cs (the same partial class). A core file for `#:include ../ArshuCore/SkillOciReadAST.cs` (after SkillOciAST.cs and
+/// SkillCoreAST.cs): no Main; a tool says `using static SkillOciAST;`.
+/// </summary>
+static partial class SkillOciAST
+{
+    internal static partial class SkillOci
+    {
+        // ---- Names ----
+
+        /// <summary>The longest config blob the launcher reads: 64 KB.</summary>
+        public const long MaxConfig = 65536;
+
+        // ---- The data ----
+
+        /// <summary>The install record: where the manifest came from, its SHA-256, the manifest as written and the files the user already had at install
+        /// (path, SHA-256 on disk), which an update never replaces, removes nor counts as changed.</summary>
+        public sealed record OciRecord(string Source, string Digest, OciManifest Manifest, IReadOnlyList<(string Path, string Hash)> Kept);
+
+        // ---- Digests ----
+
+        /// <summary>The 64 hex digits of `sha256:&lt;hex&gt;`; null for any other text.</summary>
+        public static string? Digest(string text) =>
+            text.StartsWith("sha256:", StringComparison.Ordinal) && SkillManifest.ValidHash(text[7..]) ? text[7..] : null;
+
+        // ---- Parts ----
+
+        /// <summary>The platform of a Lean target triple: windows, apple (osx) or else linux; aarch64 or arm64 is arm64, else x64.</summary>
+        public static string PlatformOf(string target)
+        {
+            string os = target.Contains("windows", StringComparison.Ordinal) ? "win" : target.Contains("apple", StringComparison.Ordinal) ? "osx" : "linux";
+            string arch = target.StartsWith("aarch64", StringComparison.Ordinal) || target.StartsWith("arm64", StringComparison.Ordinal) ? "arm64" : "x64";
+            return Platform(os, arch);
+        }
+
+        // ---- Reading a manifest ----
+
+        /// <summary>A string member's text; null for any other value.</summary>
+        public static string? StringOf(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        /// <summary>A whole number's value (a number written without a sign, fraction or exponent); null for any other value. A number past a long is
+        /// long.MaxValue.</summary>
+        public static long? NatOf(JsonElement value)
+        {
+            if (value.ValueKind != JsonValueKind.Number) return null;
+            string raw = value.GetRawText();
+            if (raw.Length == 0 || !raw.All(char.IsAsciiDigit)) return null;
+            return long.TryParse(raw, out long n) ? n : long.MaxValue;
+        }
+
+        /// <summary>A layer read from its JSON: the type, the title and part annotations, the digest and the size. The rules over the layers (paths,
+        /// parts, caps, duplicates) are LayersProblem's.</summary>
+        public static (OciLayer? Layer, SkillOciProblem? Problem) ReadLayer(JsonElement value)
+        {
+            var annotations = JsonAST.Member(value, "annotations");
+            string? title = StringOf(JsonAST.Member(annotations, TitleKey));
+            string? part = StringOf(JsonAST.Member(annotations, PartKey));
+            string found = StringOf(JsonAST.Member(value, "mediaType")) ?? "";
+            if (found != FileType) return (null, new SkillOciProblem(ProblemKind.LayerType, found, title ?? ""));
+            if (title == null) return (null, new SkillOciProblem(ProblemKind.NoTitle));
+            if (part == null) return (null, new SkillOciProblem(ProblemKind.BadPart));
+            string? hex = StringOf(JsonAST.Member(value, "digest")) is { } digest ? Digest(digest) : null;
+            if (hex == null) return (null, new SkillOciProblem(ProblemKind.BadDigest, $"the digest of '{title}'"));
+            if (NatOf(JsonAST.Member(value, "size")) is not { } size) return (null, new SkillOciProblem(ProblemKind.BadDigest, $"the size of '{title}'"));
+            return (new OciLayer(title, part, hex, size), null);
+        }
+
+        /// <summary>The config's digest and size as the manifest names them: the config's media type, a digest, a size within MaxConfig.</summary>
+        public static ((string Hex, long Size)? Ref, SkillOciProblem? Problem) ReadConfigRef(JsonElement config)
+        {
+            if (StringOf(JsonAST.Member(config, "mediaType")) != ConfigType) return (null, new SkillOciProblem(ProblemKind.ConfigBad));
+            string? hex = StringOf(JsonAST.Member(config, "digest")) is { } digest ? Digest(digest) : null;
+            if (hex == null) return (null, new SkillOciProblem(ProblemKind.BadDigest, "the digest of the config"));
+            if (NatOf(JsonAST.Member(config, "size")) is not { } size) return (null, new SkillOciProblem(ProblemKind.BadDigest, "the size of the config"));
+            return size > MaxConfig ? (null, new SkillOciProblem(ProblemKind.FileTooBig, "config", Size: size)) : ((hex, size), null);
+        }
+
+        /// <summary>The layers of a manifest's JSON, each read (ReadLayer) and all checked (LayersProblem).</summary>
+        public static (List<OciLayer>? Layers, SkillOciProblem? Problem) ReadLayers(JsonElement root)
+        {
+            var items = JsonAST.Member(root, "layers");
+            if (items.ValueKind != JsonValueKind.Array) return (null, new SkillOciProblem(ProblemKind.NotManifest));
+            var layers = new List<OciLayer>();
+            foreach (var item in items.EnumerateArray())
+            {
+                var (layer, problem) = ReadLayer(item);
+                if (layer == null) return (null, problem);
+                layers.Add(layer);
+            }
+            return LayersProblem(layers) is { } found ? (null, found) : (layers, null);
+        }
+
+        /// <summary>A manifest read from its JSON: schemaVersion 2, the manifest and artifact types, the config (type, digest, size) and the layers, each
+        /// rule's problem named; a manifest is taken whole or not at all.</summary>
+        public static (OciManifest? Manifest, SkillOciProblem? Problem) ParseValue(JsonElement root)
+        {
+            string artifact = StringOf(JsonAST.Member(root, "artifactType")) ?? "";
+            if (NatOf(JsonAST.Member(root, "schemaVersion")) != 2) return (null, new SkillOciProblem(ProblemKind.NotManifest));
+            if (StringOf(JsonAST.Member(root, "mediaType")) != ManifestType) return (null, new SkillOciProblem(ProblemKind.NotManifest));
+            if (artifact != ArtifactType) return (null, new SkillOciProblem(ProblemKind.ArtifactType, artifact));
+            var config = JsonAST.Member(root, "config");
+            if (config.ValueKind == JsonValueKind.Undefined) return (null, new SkillOciProblem(ProblemKind.NotManifest));
+            var (reference, refProblem) = ReadConfigRef(config);
+            if (reference is not { } configRef) return (null, refProblem);
+            var (layers, layersProblem) = ReadLayers(root);
+            return layers == null ? (null, layersProblem) : (new OciManifest(configRef.Hex, configRef.Size, layers), null);
+        }
+
+        /// <summary>A manifest read from its text.</summary>
+        public static (OciManifest? Manifest, SkillOciProblem? Problem) ParseText(string text)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                return ParseValue(doc.RootElement);
+            }
+            catch (JsonException)
+            {
+                return (null, new SkillOciProblem(ProblemKind.NotJson));
+            }
+        }
+
+        /// <summary>The rules of a config: a skill name, a known kind, a version and words, a description of one line of at most 300 characters.</summary>
+        public static bool ConfigValid(OciConfig config) =>
+            SkillCore.IsSkillName(config.Name) && config.Kind != SkillCatalog.SkillKind.Unknown && Word(config.Version) && Plain(config.Description)
+            && config.Description.EnumerateRunes().Count() <= 300 && config.Requires.All(Word) && config.Platforms.All(Word);
+
+        /// <summary>A list-of-strings member that may be absent: empty then; null when it is there and no array of strings.</summary>
+        public static List<string>? Words(JsonElement value, string key)
+        {
+            var member = JsonAST.Member(value, key);
+            if (member.ValueKind == JsonValueKind.Undefined) return new List<string>();
+            if (member.ValueKind != JsonValueKind.Array) return null;
+            var words = new List<string>();
+            foreach (var item in member.EnumerateArray())
+            {
+                if (StringOf(item) is not { } word) return null;
+                words.Add(word);
+            }
+            return words;
+        }
+
+        /// <summary>A config read from its JSON and checked by ConfigValid.</summary>
+        public static (OciConfig? Config, SkillOciProblem? Problem) ConfigParseValue(JsonElement root)
+        {
+            var bad = (null as OciConfig, new SkillOciProblem(ProblemKind.ConfigBad));
+            if (StringOf(JsonAST.Member(root, "name")) is not { } name || StringOf(JsonAST.Member(root, "version")) is not { } version
+                || StringOf(JsonAST.Member(root, "kind")) is not { } kind || StringOf(JsonAST.Member(root, "description")) is not { } description
+                || Words(root, "requires") is not { } requires || Words(root, "platforms") is not { } platforms) return bad!;
+            var config = new OciConfig(name, version, SkillCatalog.KindOf(kind), description, requires, platforms);
+            return ConfigValid(config) ? (config, null) : bad!;
+        }
+
+        /// <summary>A config read from its text.</summary>
+        public static (OciConfig? Config, SkillOciProblem? Problem) ConfigParse(string text)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                return ConfigParseValue(doc.RootElement);
+            }
+            catch (JsonException)
+            {
+                return (null, new SkillOciProblem(ProblemKind.NotJson));
+            }
+        }
+
+        // ---- Checking a manifest against its config and the catalog ----
+
+        /// <summary>The manifest's own SHA-256 against the one named in `--install-skill`: null when they are the same.</summary>
+        public static SkillOciProblem? ManifestDigestProblem(string want, string got) => want == got ? null : new SkillOciProblem(ProblemKind.ManifestDigest, want, got);
+
+        /// <summary>The layers this PC wants: every layer that is not native, and the native ones of `platform` only.</summary>
+        public static List<OciLayer> Wanted(IReadOnlyList<OciLayer> layers, string platform) => layers.Where(l => !IsNative(l.Part) || l.Part == platform).ToList();
+
+        /// <summary>The layers as a slice-5 file list (path, SHA-256), so SkillManifest.Changed and the update notes are reused.</summary>
+        public static List<(string Path, string Hash)> Files(IReadOnlyList<OciLayer> layers) => layers.Select(l => (l.Path, l.Hex)).ToList();
+
+        /// <summary>The bytes of a blob against what the manifest declares: the size, then the SHA-256.</summary>
+        public static SkillOciProblem? BlobProblem(string path, string wantHex, string gotHex, long wantSize, long gotSize) =>
+            gotSize != wantSize ? new SkillOciProblem(ProblemKind.SizeMismatch, path) : wantHex != gotHex ? new SkillOciProblem(ProblemKind.HashMismatch, path) : null;
+
+        /// <summary>The layers downloaded, each with the SHA-256 and size of its bytes, checked before any is written: every size and hash as declared,
+        /// then the caps of SkillManifest.DownloadProblem.</summary>
+        public static SkillOciProblem? DownloadProblem(IReadOnlyList<(OciLayer Layer, string Hex, long Size)> got)
+        {
+            if (got.FirstOrDefault(g => g.Size != g.Layer.Size) is { Layer: not null } sized) return new SkillOciProblem(ProblemKind.SizeMismatch, sized.Layer.Path);
+            if (got.FirstOrDefault(g => g.Hex != g.Layer.Hex) is { Layer: not null } hashed) return new SkillOciProblem(ProblemKind.HashMismatch, hashed.Layer.Path);
+            return SkillManifest.DownloadProblem(got.Select(g => (g.Layer.Path, g.Layer.Hex, g.Hex, g.Size)).ToList()) switch
+            {
+                { Kind: SkillManifest.ProblemKind.FileTooBig } big => new SkillOciProblem(ProblemKind.FileTooBig, big.Path, Size: big.Size),
+                { Kind: SkillManifest.ProblemKind.TooBig } total => new SkillOciProblem(ProblemKind.TooBig, Size: total.Size),
+                _ => null,
+            };
+        }
+
+        // ---- Updates: changed files, removed files, files the user had ----
+
+        /// <summary>The first hash listed for a path (List.lookup); null when the path is not listed.</summary>
+        public static string? Lookup(IReadOnlyList<(string Path, string Hash)> list, string path) => list.FirstOrDefault(f => f.Path == path) is { Path: not null } found ? found.Hash : null;
+
+        /// <summary>The paths the new layers change on disk (SkillManifest.Changed), except the user's: a kept path is never counted as changed, so it
+        /// never makes an endless update note.</summary>
+        public static List<string> Changed(IReadOnlyList<OciLayer> layers, IReadOnlyList<(string Path, string Hash)> onDisk, IReadOnlyList<(string Path, string Hash)> kept) =>
+            SkillManifest.Changed(Files(layers), onDisk).Where(path => !kept.Any(k => k.Path == path)).ToList();
+
+        /// <summary>The paths an update removes: those the old manifest listed and the new one does not, whose SHA-256 on disk still equals the old layer's
+        /// (a changed file is the user's and stays) and that are not a kept path (the user's file was never the launcher's).</summary>
+        public static List<string> Removed(IReadOnlyList<OciLayer> old, IReadOnlyList<OciLayer> updated, IReadOnlyList<(string Path, string Hash)> onDisk, IReadOnlyList<(string Path, string Hash)> kept) =>
+            old.Where(l => !updated.Any(n => n.Path == l.Path) && !kept.Any(k => k.Path == l.Path) && Lookup(onDisk, l.Path) == l.Hex).Select(l => l.Path).ToList();
+
+        /// <summary>The files the user already had at install: for each layer whose path has a file on disk (`onDisk`: path, SHA-256 of the files there),
+        /// that path with the SHA-256 it has. Nothing is written over them.</summary>
+        public static List<(string Path, string Hash)> KeptAtInstall(IReadOnlyList<OciLayer> layers, IReadOnlyList<(string Path, string Hash)> onDisk) =>
+            layers.Select(l => (l.Path, Hash: Lookup(onDisk, l.Path))).Where(f => f.Hash != null).Select(f => (f.Path, f.Hash!)).ToList();
+
+        /// <summary>The layers to write at install: those whose path is not kept.</summary>
+        public static List<OciLayer> ToWrite(IReadOnlyList<OciLayer> layers, IReadOnlyList<(string Path, string Hash)> kept) => layers.Where(l => !kept.Any(k => k.Path == l.Path)).ToList();
+
+        /// <summary>The kept files after an update: those kept before, and a file on disk at the path of a new layer that the old manifest did not list
+        /// is the user's too.</summary>
+        public static List<(string Path, string Hash)> KeptAfter(IReadOnlyList<OciLayer> old, IReadOnlyList<OciLayer> updated, IReadOnlyList<(string Path, string Hash)> onDisk, IReadOnlyList<(string Path, string Hash)> kept) =>
+            kept.Concat(KeptAtInstall(updated.Where(l => !old.Any(o => o.Path == l.Path) && !kept.Any(k => k.Path == l.Path)).ToList(), onDisk)).ToList();
+
+        /// <summary>What an update does with the files of this PC: the layers to download and write, the paths to delete and the kept files after it.</summary>
+        public sealed record OciUpdatePlan(IReadOnlyList<OciLayer> Fetch, IReadOnlyList<string> Remove, IReadOnlyList<(string Path, string Hash)> Kept);
+
+        /// <summary>The update of an installed skill (`record`) to a new manifest for `platform`, with the files on disk (`onDisk`: path, SHA-256 of the
+        /// files at the paths of the old and the new layers). Only the changed and new files are fetched; a kept file is untouched.</summary>
+        public static OciUpdatePlan PlanUpdate(OciRecord record, OciManifest updated, string platform, IReadOnlyList<(string Path, string Hash)> onDisk)
+        {
+            var kept = KeptAfter(record.Manifest.Layers, updated.Layers, onDisk, record.Kept);
+            var wanted = Wanted(updated.Layers, platform);
+            var changed = Changed(wanted, onDisk, kept);
+            return new OciUpdatePlan(wanted.Where(l => changed.Contains(l.Path)).ToList(), Removed(record.Manifest.Layers, updated.Layers, onDisk, kept), kept);
+        }
+
+        /// <summary>The update note's paths: the files that differ and those that go.</summary>
+        public static List<string> UpdatePaths(OciUpdatePlan plan) => plan.Fetch.Select(l => l.Path).Concat(plan.Remove).ToList();
+
+        // ---- `url@sha256:<hex>` ----
+
+        /// <summary>A reference `&lt;url&gt;@sha256:&lt;hex&gt;` split at its last `@sha256:`: the manifest's address and its SHA-256. The address is https or a
+        /// local test server (SkillCore.ValidRemoteOrLocal) and the digest 64 lower-case hex digits; null for any other text.</summary>
+        public static (string Url, string Hex)? Ref(string text)
+        {
+            if (text.Length <= 72) return null;
+            string hex = text[^64..];
+            string head = text[..^64];
+            string url = head[..^8];
+            return head.EndsWith("@sha256:", StringComparison.Ordinal) && SkillManifest.ValidHash(hex) && url.Length > 0 && SkillCore.ValidRemoteOrLocal(url) ? (url, hex) : null;
+        }
+
+        // ---- The install record ----
+
+        /// <summary>A kept file as a member of the record's `kept` object.</summary>
+        public static (string Name, JsonNode? Value) KeptMember((string Path, string Hash) kept) => (kept.Path, JsonValue.Create(kept.Hash));
+
+        /// <summary>A member of the record's `kept` object read: the path and its SHA-256; null when the value is no string.</summary>
+        public static (string Path, string Hash)? KeptRead(string path, JsonElement value) => StringOf(value) is { } hash ? (path, hash) : null;
+
+        /// <summary>The install record as JSON.</summary>
+        public static JsonNode RecordValue(OciRecord record) => new JsonObject
+        {
+            ["source"] = record.Source,
+            ["digest"] = DigestText(record.Digest),
+            ["manifest"] = ManifestValue(record.Manifest.ConfigHex, record.Manifest.ConfigSize, record.Manifest.Layers),
+            ["kept"] = new JsonObject(record.Kept.Select(KeptMember).Select(member => KeyValuePair.Create(member.Name, member.Value))),
+        };
+
+        /// <summary>The install record's text: written into the skill's folder as `.skill-manifest.json`.</summary>
+        public static string RecordText(OciRecord record) => Render(RecordValue(record)) + "\n";
+
+        /// <summary>An install record read from its JSON: the source, the manifest's digest, the manifest and the kept files; null when any is wrong. A
+        /// record without `kept` (not written by this launcher) keeps none.</summary>
+        public static OciRecord? RecordReadValue(JsonElement root)
+        {
+            if (StringOf(JsonAST.Member(root, "source")) is not { } source) return null;
+            if ((StringOf(JsonAST.Member(root, "digest")) is { } digestText ? Digest(digestText) : null) is not { } digest) return null;
+            var manifest = JsonAST.Member(root, "manifest");
+            if (manifest.ValueKind == JsonValueKind.Undefined) return null;
+            if (ParseValue(manifest).Manifest is not { } parsed) return null;
+            var kept = JsonAST.Member(root, "kept");
+            if (kept.ValueKind == JsonValueKind.Undefined) return new OciRecord(source, digest, parsed, new List<(string, string)>());
+            if (kept.ValueKind != JsonValueKind.Object) return null;
+            var files = new List<(string Path, string Hash)>();
+            foreach (var member in kept.EnumerateObject())
+            {
+                if (KeptRead(member.Name, member.Value) is not { } file) return null;
+                files.Add(file);
+            }
+            return new OciRecord(source, digest, parsed, files);
+        }
+
+        /// <summary>Why an install record, or the record beside a harness copy of a skill, cannot be read (lean4 SkillOciRecordProblem).</summary>
+        public enum SkillOciRecordProblem { NotJson, NotRecord }
+
+        /// <summary>The reason in words, after the name of the record's file (lean4 skillOciRecordProblemMessage).</summary>
+        public static string RecordProblemMessage(string file, SkillOciRecordProblem problem) => problem switch
+        {
+            SkillOciRecordProblem.NotJson => $"{file} is not JSON",
+            _ => $"{file} is no record this launcher wrote",
+        };
+
+        /// <summary>An install record read from its text, or why it cannot be (lean4 skillOciRecordRead).</summary>
+        public static (OciRecord? Record, SkillOciRecordProblem? Problem) RecordRead(string text)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                return RecordReadValue(doc.RootElement) is { } record ? (record, null) : (null, SkillOciRecordProblem.NotRecord);
+            }
+            catch (JsonException)
+            {
+                return (null, SkillOciRecordProblem.NotJson);
+            }
+        }
+
+        // ---- Where the blobs are ----
+
+        /// <summary>The folder of a manifest's address, with its trailing `/`.</summary>
+        public static string FolderOf(string url) => url[..(url.LastIndexOf('/') + 1)];
+
+        /// <summary>The address of a blob: `blobs/sha256/&lt;hex&gt;` in the manifest's folder (owner 2026-12-14: plain files, no registry API).</summary>
+        public static string BlobUrl(string manifestUrl, string hex) => FolderOf(manifestUrl) + "blobs/sha256/" + hex;
+
+        // ---- What the launcher says ----
+
+        /// <summary>What is said of a file the user already had at the path of a layer.</summary>
+        public static string KeptText(string tag, string skill, string path) => $"[{tag}] kept your {path} of the {skill} skill: it was there before the install";
+
+        /// <summary>What an install shows before it asks: the skill, its kind, its version, how many files this PC takes and their size.</summary>
+        public static string Summary(OciConfig config, IReadOnlyList<OciLayer> wanted) =>
+            $"{config.Name} {config.Version}, a {SkillCatalog.KindWord(config.Kind)} skill: {wanted.Count} files, {TotalSize(wanted)} bytes";
+    }
+}
+
+/// <summary>The files of a manifest that differ on disk, which only the launcher asks (lean4 skillManifestChanged, in SkillOciReadAST.lean; the packer includes
+/// SkillManifestRulesAST.cs and has no use for it).</summary>
+static partial class SkillManifestAST
+{
+    internal static partial class SkillManifest
+    {
+        /// <summary>The files of a manifest that differ on disk: those whose SHA-256 on disk (`onDisk`: path, SHA-256 of the files there) is not the
+        /// manifest's, or that are not there, in the manifest's order (lean4 skillManifestChanged: the first entry of a path on disk counts).</summary>
+        public static List<string> Changed(IReadOnlyList<(string Path, string Hash)> files, IReadOnlyList<(string Path, string Hash)> onDisk) =>
+            files.Where(f => !onDisk.Any(d => d.Path == f.Path) || onDisk.First(d => d.Path == f.Path).Hash != f.Hash).Select(f => f.Path).ToList();
+    }
+}
+
+/// <summary>
+/// ArshuCore.SkillManifest, the csharp side of lean4/ArshuCore/ArshuCore/SkillManifestAST.lean: the rules of a skill's own manifest `skill.json`
+/// (PLAN_SKILLS_DOWNLOAD slice 4, owner decisions 2026-12-12): {"kind": "&lt;markdown|node|native|mixed&gt;", "files": {"&lt;path&gt;": "&lt;sha256 hex&gt;", ...}}
+/// beside the skill's files at its catalog `source`. What a path may be, how the manifest is read, whether its kind is the catalog's and its files fit
+/// the kind, whether the downloaded bytes match their hashes and fit the caps (50 files, 10 MB a skill, 2 MB a file: decision 11), and when the launcher
+/// asks before it downloads (decision 4). The rules of paths, hashes, kinds and caps and the manifest's text are SkillManifestRulesAST.cs (the same
+/// partial class); the download is SkillDownloadIOAST.cs. A skill is written whole or not at all: every file is downloaded and checked before the
+/// first is written, and a file already on disk is the user's and is kept (decision 12).
+/// A core file for `#:include ../ArshuCore/SkillManifestAST.cs` (after JsonAST.cs, TextAST.cs, SkillCoreAST.cs, SkillFetchAST.cs, SkillCatalogAST.cs and SkillManifestRulesAST.cs):
+/// no Main; a tool says `using static SkillManifestAST;`.
+/// </summary>
+static partial class SkillManifestAST
+{
+    internal static partial class SkillManifest
+    {
+        /// <summary>A skill's manifest, read: its kind and its files (path, SHA-256), in the manifest's order.</summary>
+        public sealed record Manifest(SkillCatalog.SkillKind Kind, IReadOnlyList<(string Path, string Hash)> Files);
+
+        /// <summary>A manifest read from its text, or its first problem (a manifest is taken whole or not at all).</summary>
+        public static (Manifest? Manifest, Problem? Problem) Parse(string text)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                var root = doc.RootElement;
+                var kindValue = JsonAST.Member(root, "kind");
+                var kind = kindValue.ValueKind == JsonValueKind.String ? SkillCatalog.KindOf(kindValue.GetString()!) : SkillCatalog.SkillKind.Unknown;
+                if (kind == SkillCatalog.SkillKind.Unknown) return (null, new Problem(ProblemKind.NoKind));
+                var members = JsonAST.Member(root, "files");
+                if (members.ValueKind != JsonValueKind.Object) return (null, new Problem(ProblemKind.NoFiles));
+                // a hash that is no string is that path's bad hash, never "no files": the problem names the entry that caused it
+                var files = new List<(string Path, string Hash)>();
+                foreach (var member in members.EnumerateObject())
+                {
+                    if (member.Value.ValueKind != JsonValueKind.String) return (null, new Problem(ProblemKind.BadHash, member.Name));
+                    files.Add((member.Name, member.Value.GetString()!));
+                }
+                return FilesProblem(kind, files) is { } problem ? (null, problem) : (new Manifest(kind, files), null);
+            }
+            catch (JsonException)
+            {
+                return (null, new Problem(ProblemKind.NotJson));
+            }
+        }
+
+        /// <summary>A catalog `source` the AST launchers download from: an https address or a local test server (ValidRemoteOrLocal), never "".</summary>
+        public static bool ValidSource(string source) => source.Length > 0 && SkillCore.ValidRemoteOrLocal(source);
+
+        /// <summary>The address of a file of a skill (or of its manifest) at its source, without the source's trailing slashes (SkillFetch.Base); the
+        /// path's `/` stay.</summary>
+        public static string FileUrl(string source, string path) => SkillFetch.Base(source) + "/" + path;
+
+        /// <summary>Whether the launcher asks for a yes before it downloads (decision 4): not for a skill the catalog marks `default` (owner 2026-12-14:
+        /// every default skill is downloaded and updated without a question), nor for a free markdown skill of the default catalog (its owner vouches
+        /// for it), always otherwise; `--repo` and `--install-skill` pass defaultCatalog and isDefault false, so they always ask.</summary>
+        public static bool Asks(SkillCatalog.SkillKind kind, SkillCatalog.SkillAccess access, bool defaultCatalog, bool isDefault) =>
+            !(isDefault || kind == SkillCatalog.SkillKind.Markdown && access == SkillCatalog.SkillAccess.Free && defaultCatalog);
+
+        /// <summary>Whether the catalog marks the skill `name` as a default skill (lean4 skillManifestIsDefault).</summary>
+        public static bool IsDefault(IEnumerable<SkillCatalog.CatalogEntry> entries, string name) =>
+            entries.Any(entry => entry.Name == name && entry.IsDefault);
+
+        /// <summary>What `--skill &lt;name&gt;` downloads for a skill this PC does not have (slice 4 step 3): its catalog entry when it is a free download
+        /// with a source; else null, with why it is not downloaded, or with "" when the catalog lists no skill of that name (the launch then refuses it
+        /// as unknown).</summary>
+        public static (SkillCatalog.CatalogEntry? Entry, string Why) CatalogPick(IEnumerable<SkillCatalog.CatalogEntry> entries, string name)
+        {
+            var entry = entries.FirstOrDefault(e => e.Name == name);
+            if (entry == null) return (null, "");
+            if (entry.Access != SkillCatalog.SkillAccess.Free)
+                return (null, $"the catalog has it {SkillCatalog.AccessWord(entry.Access)}, not as a free download");
+            if (!ValidSource(entry.Source)) return (null, $"its catalog source '{entry.Source}' is no https address or local test server");
+            return (entry, "");
+        }
+
+        // ---- Updates (slice 5, owner 2026-12-13) ----
+
+        /// <summary>The note of a skill whose source has other files than this PC: null when no file differs.</summary>
+        public static SkillCatalog.UpdateNote? UpdateNote(string launch, string name, IReadOnlyList<string> changed) =>
+            changed.Count == 0 ? null
+            : new SkillCatalog.UpdateNote(name, $"Its source has a newer version: {changed.Count} of its files differ ({string.Join(", ", changed)}).", "",
+                $"{launch} --update-skill {name}");
+
+        /// <summary>A download address of a launcher file: an https link or a local test server.</summary>
+        public static bool LauncherUrl(string url) => SkillCatalog.HttpsLink(url) || SkillCore.LocalSkillsRemote(url);
+
+        /// <summary>The launcher files a published defaults file lists in its "Launcher" object, `{"&lt;file name&gt;": {"sha256": "&lt;hex&gt;", "url":
+        /// "&lt;download&gt;"}}`: (file name, SHA-256, download address), in its order; an entry with a wrong name, hash or address is left out, and a
+        /// text without the object lists none.</summary>
+        public static List<(string Name, string Hash, string Url)> LauncherListed(string text)
+        {
+            var listed = new List<(string, string, string)>();
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("Launcher", out var launcher) ||
+                    launcher.ValueKind != JsonValueKind.Object) return listed;
+                foreach (var member in launcher.EnumerateObject())
+                {
+                    if (member.Value.ValueKind != JsonValueKind.Object) continue;
+                    if (!member.Value.TryGetProperty("sha256", out var hash) || hash.ValueKind != JsonValueKind.String) continue;
+                    if (!member.Value.TryGetProperty("url", out var url) || url.ValueKind != JsonValueKind.String) continue;
+                    string h = hash.GetString()!, u = url.GetString()!;
+                    if (ValidName(member.Name) && ValidHash(h) && LauncherUrl(u)) listed.Add((member.Name, h, u));
+                }
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException) { return new List<(string, string, string)>(); }
+            return listed;
+        }
+
+        /// <summary>The note of a launcher whose file (`ownName`, its SHA-256 `ownHash`) is listed with another SHA-256: null when it is not listed or
+        /// the same.</summary>
+        public static SkillCatalog.UpdateNote? LauncherNote(string ownName, string ownHash, IReadOnlyList<(string Name, string Hash, string Url)> listed)
+        {
+            foreach (var (name, hash, url) in listed)
+                if (name == ownName)
+                    return hash == ownHash ? null : new SkillCatalog.UpdateNote(ownName, $"A newer {ownName} is published: its SHA-256 differs from this one's.", url, "");
+            return null;
+        }
+
+        // ---- Slice 6: email skills, the OCI download, install and remove (owner 2026-12-14) ----
+
+        /// <summary>Why `--skill &lt;name&gt;` does not download a skill obtained by email, with how to ask for it: the request mail's link, or that it cannot
+        /// be requested. Null for a name the catalog does not list and for a free skill.</summary>
+        public static string? EmailRefusal(IEnumerable<SkillCatalog.CatalogEntry> entries, string name, IReadOnlyList<(string Name, string Value)> facts)
+        {
+            var entry = entries.FirstOrDefault(e => e.Name == name);
+            if (entry == null || entry.Access != SkillCatalog.SkillAccess.Email) return null;
+            return entry.Request.Length == 0
+                ? $"the {name} skill is obtained by email, but the catalog gives no request address (it cannot be requested)"
+                : $"the {name} skill is obtained by email, not downloaded: {SkillCatalog.AskText(entry)}: {SkillCatalog.RequestLink(entry, facts)}";
+        }
+
+        /// <summary>The catalog skills a launch downloads whenever they are missing, without a question: free entries marked `default` that name a source
+        /// the launcher may download from.</summary>
+        public static List<SkillCatalog.CatalogEntry> DefaultEntries(IEnumerable<SkillCatalog.CatalogEntry> catalog) =>
+            catalog.Where(entry => entry.IsDefault && entry.Access == SkillCatalog.SkillAccess.Free && ValidSource(entry.Source)).ToList();
+
+        /// <summary>Why `--remove-skill &lt;name&gt;` refuses: an embedded skill, a default skill (the next launch downloads it again and nothing remembers a
+        /// removal), or a name that is not in the skills folder; null when it may go.</summary>
+        public static string? RemoveProblem(string name, IReadOnlyList<string> embedded, IReadOnlyList<string> defaults, IReadOnlyList<string> inFolder) =>
+            embedded.Contains(name) ? $"the {name} skill is embedded: the launcher carries it"
+            : defaults.Contains(name) ? $"the {name} skill is a default skill: the next launch downloads it again"
+            : !inFolder.Contains(name) ? $"the {name} skill is not in the skills folder"
+            : null;
+
+        /// <summary>Why `--install-skill` refuses a skill that is installed already: an update is `--update-skill`.</summary>
+        public static string? InstallProblem(string name, IReadOnlyList<string> installed) =>
+            installed.Contains(name) ? $"the {name} skill is installed already: use --update-skill {name}" : null;
+
+        /// <summary>The question before a download or an install that asks: what it is, where from and into which folder.</summary>
+        public static string InstallQuestion(string summary, string warning, string source) => $"{summary}. {warning} Install it from {source}? [y/N] ";
+
+        /// <summary>The note of an installed skill whose manifest at its source differs from the record's: the files that differ or go.</summary>
+        public static SkillCatalog.UpdateNote? OciNote(string launch, string name, SkillOci.OciUpdatePlan plan) => UpdateNote(launch, name, SkillOci.UpdatePaths(plan));
+
+        /// <summary>How a question before a download or an install is answered.</summary>
+        public enum SkillAnswer { Yes, No, Ask }
+
+        /// <summary>How a question is answered. A download answers yes to `--yes` anywhere; an install (`alwaysAsk`) asks on a console whatever `--yes`
+        /// says, and `--yes` answers only a run with no console (`inputRedirected`). With no console and no `--yes` the answer is no.</summary>
+        public static SkillAnswer Answer(bool alwaysAsk, bool yes, bool inputRedirected) =>
+            alwaysAsk ? (inputRedirected ? (yes ? SkillAnswer.Yes : SkillAnswer.No) : SkillAnswer.Ask)
+            : yes ? SkillAnswer.Yes : inputRedirected ? SkillAnswer.No : SkillAnswer.Ask;
+
+        // ---- Install from the page (owner 2026-12-14, skills-sim B1) ----
+
+        /// <summary>The page's question before an install: the console's words without its [y/N].</summary>
+        public static string PageQuestion(string summary, string warning, string source) => $"{summary}. {warning} Install it from {source}?";
+
+        /// <summary>What the page says of a skill that is installed: how to use it.</summary>
+        public static string PageInstalled(string name) => $"The {name} skill is installed: say load {name} to the harness.";
+
+        /// <summary>What the page says when a skill is not installed, and why.</summary>
+        public static string PageRefused(string name, string why) => $"The {name} skill is not installed: {why}.";
+
+        /// <summary>Why the page does not install a skill the catalog does not give as a free download: how to ask for an email skill (its
+        /// request mail carries the launcher's `facts`), the pick's reason, or that the catalog lists no such skill.</summary>
+        public static string PageWhy(IReadOnlyList<SkillCatalog.CatalogEntry> entries, string name, string why, IReadOnlyList<(string Name, string Value)> facts) =>
+            EmailRefusal(entries, name, facts) ?? (why.Length == 0 ? $"the catalog lists no {name} skill" : why);
+
+        /// <summary>What the page says of an Install link whose question is no longer the launcher's.</summary>
+        public static string PageStale(string name) =>
+            $"This question about the {name} skill was answered already or is out of date: click Install on its row again.";
+    }
+}
+
+/// <summary>
+/// The SHA-256 of bytes, the csharp twin of lean4/ArshuCore/ArshuCore/Sha256Native.lean (the C is lean4/ArshuCore/native/sha256.c): ArshuBuildAST's
+/// `--skill-manifest` writes the hashes of a skill's `skill.json` with it, and the launchers check a download and the update notes by it
+/// (SkillDownloadIOAST). The csharp side uses the framework's own hash, so this file declares no P/Invoke. A core file for
+/// `#:include ../ArshuCore/Sha256Native.cs`: no Main; a tool says `using static Sha256Native;`.
+/// </summary>
+static class Sha256Native
+{
+    /// <summary>SHA256.HashData: the SHA-256 of the bytes, 32 bytes.</summary>
+    internal static byte[] Hash(byte[] data) => SHA256.HashData(data);
+}
+
+/// <summary>
+/// ArshuCore.SkillDownloadIO, the csharp side of lean4/ArshuCore/ArshuCore/SkillDownloadIOAST.lean: the download, update, install and removal of skills
+/// packaged as OCI artifacts (PLAN_SKILLS_DOWNLOAD slices 4 to 6) and the update notes of the first page, shared by the Launcher AST and the Launcher Web
+/// AST. A catalog skill's `source` is the address of its OCI manifest (SkillOci): the manifest and the config are read and checked, the wanted layers are
+/// downloaded into a folder of their own and checked (size, hash, caps) before the first is written into the skill's folder, and the manifest is kept
+/// there as the install record (the origin on the Installed row and the base of the update check). A file already at a layer's path is the user's and is
+/// kept. Every decision is SkillOciAST.cs's, SkillManifestAST.cs's or SkillCarryAST.cs's; here are the reads, the downloads (curl: it ships with Windows
+/// 10+, macOS and Linux), the writes and what is said. `tag` is the tool's name in its console lines. A core file for
+/// `#:include ../ArshuCore/SkillDownloadIOAST.cs` (after TextAST.cs, ProcessAST.cs, PathAST.cs, PathDirectoryAST.cs, Sha256Native.cs, SkillCatalogAST.cs,
+/// SkillCatalogIOAST.cs, SkillManifestAST.cs, SkillOciAST.cs and SkillCarryAST.cs): no Main; a tool says `using static SkillDownloadIOAST;`.
+/// </summary>
+static class SkillDownloadIOAST
+{
+    internal static class SkillDownloadIO
+    {
+        // ---- Reads ----
+
+        /// <summary>Downloads one address into a file (folders made), waiting at most `seconds`; null, or why not.</summary>
+        public static string? FetchFile(string url, string dest, int seconds)
+        {
+            var (output, code) = ProcessAST.RunTool("curl", new[] { "-fsSL", "--max-time", seconds.ToString(), "--create-dirs", "-o", dest, url });
+            return ProcessAST.ToolExitProblem(output, code);
+        }
+
+        /// <summary>Downloads one blob into a file, at most `size` bytes (what its manifest declares); null, or why not.</summary>
+        public static string? FetchBlob(string url, string dest, long size)
+        {
+            var (output, code) = ProcessAST.RunTool("curl", new[] { "-fsSL", "--max-time", "60", "--max-filesize", size.ToString(), "--create-dirs", "-o", dest, url });
+            return ProcessAST.ToolExitProblem(output, code);
+        }
+
+        /// <summary>The text at an address, waiting at most `seconds`; or null with why it could not be read.</summary>
+        public static (string? Text, string Why) Read(string url, int seconds)
+        {
+            var (output, code) = ProcessAST.RunTool("curl", new[] { "-fsSL", "--max-time", seconds.ToString(), url });
+            return ProcessAST.ToolReadResult(output, code);
+        }
+
+        /// <summary>The SHA-256 of bytes as the manifest writes it.</summary>
+        public static string Hash(byte[] bytes) => SkillManifest.Hex(Sha256Native.Hash(bytes));
+
+        /// <summary>The SHA-256 of a file as the manifest writes it; null when it is not there.</summary>
+        public static string? FileHash(string path) => SkillCatalogIO.FileThere(path) ? Hash(File.ReadAllBytes(path)) : null;
+
+        /// <summary>The files at `paths` under `folder` that are there, each with the SHA-256 of what is there.</summary>
+        public static List<(string Path, string Hash)> OnDisk(string folder, IEnumerable<string> paths) =>
+            paths.Select(path => (Path: path, Hash: FileHash(PathAST.Combine(folder, path)))).Where(f => f.Hash != null).Select(f => (f.Path, f.Hash!)).ToList();
+
+        /// <summary>The install record of an installed skill, read from its folder: null when it has none, else the record or why it cannot be read (lean4
+        /// skillDownloadIOReadRecord).</summary>
+        public static (SkillOci.OciRecord? Record, SkillOci.SkillOciRecordProblem? Problem)? ReadRecord(string folder) =>
+            SkillCatalogIO.ReadIf(PathAST.Combine(folder, SkillOci.RecordName)) is { } text ? SkillOci.RecordRead(text) : null;
+
+        /// <summary>The platform this PC takes native layers of: the Lean target triple's os and architecture, as SkillOci.PlatformOf reads it.</summary>
+        public static string Platform =>
+            SkillOci.PlatformOf((RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "aarch64" : "x86_64") + "-" +
+                (OperatingSystem.IsWindows() ? "pc-windows-gnu" : OperatingSystem.IsMacOS() ? "apple-darwin" : "unknown-linux-gnu"));
+
+        /// <summary>A manifest fetched and read: the SHA-256 of its text, the manifest and its config.</summary>
+        public sealed record Fetched(string ManifestHex, SkillOci.OciManifest Manifest, SkillOci.OciConfig Config);
+
+        /// <summary>What a fetch of a manifest is (lean4 FetchProblemKind): it or the config could not be read at the address, or the Core's rules refuse
+        /// what was read.</summary>
+        public enum FetchProblemKind { ManifestUnread, ConfigUnread, Refused }
+
+        /// <summary>Why a manifest or its config cannot be used (lean4 FetchProblem).</summary>
+        public sealed record FetchProblem(FetchProblemKind Kind, string Url = "", string Why = "", SkillOci.SkillOciProblem? Refusal = null);
+
+        /// <summary>The problem in words (lean4 skillDownloadIOFetchProblemMessage).</summary>
+        public static string FetchProblemMessage(FetchProblem problem) => problem.Kind switch
+        {
+            FetchProblemKind.ManifestUnread => $"could not read {problem.Url} ({problem.Why})",
+            FetchProblemKind.ConfigUnread => $"could not read the config {problem.Url} ({problem.Why})",
+            _ => SkillOci.ProblemMessage(problem.Refusal!),
+        };
+
+        /// <summary>The manifest at `url` (at most `seconds`) and its config, downloaded into `staging`, checked and read. `digestProblem`: what is wrong with
+        /// the manifest's SHA-256, checked before the manifest is read. Or why they cannot be used (lean4 skillDownloadIOFetchManifestChecked).</summary>
+        public static (Fetched? Fetched, FetchProblem? Problem) FetchManifestChecked(string url, string staging, Func<string, SkillOci.SkillOciProblem?> digestProblem, int seconds)
+        {
+            (Fetched?, FetchProblem?) Refused(SkillOci.SkillOciProblem refusal) => (null, new FetchProblem(FetchProblemKind.Refused, Refusal: refusal));
+            string file = PathAST.Combine(staging, SkillOci.ManifestFile);
+            if (FetchFile(url, file, seconds) is { } why) return (null, new FetchProblem(FetchProblemKind.ManifestUnread, url, why));
+            byte[] bytes = File.ReadAllBytes(file);
+            string hex = Hash(bytes);
+            if (digestProblem(hex) is { } wrongDigest) return Refused(wrongDigest);
+            string text;
+            try
+            {
+                text = new System.Text.UTF8Encoding(false, true).GetString(bytes);
+            }
+            catch (System.Text.DecoderFallbackException)
+            {
+                return Refused(new SkillOci.SkillOciProblem(SkillOci.ProblemKind.NotJson));
+            }
+            var (manifest, problem) = SkillOci.ParseText(text);
+            if (manifest == null) return Refused(problem!);
+            string configUrl = SkillOci.BlobUrl(url, manifest.ConfigHex);
+            string configFile = PathAST.Combine(staging, $"config-{manifest.ConfigHex}");
+            if (FetchBlob(configUrl, configFile, manifest.ConfigSize) is { } configWhy) return (null, new FetchProblem(FetchProblemKind.ConfigUnread, configUrl, configWhy));
+            byte[] configBytes = File.ReadAllBytes(configFile);
+            if (SkillOci.BlobProblem("config", manifest.ConfigHex, Hash(configBytes), manifest.ConfigSize, configBytes.Length) is { } blobProblem) return Refused(blobProblem);
+            string configText;
+            try
+            {
+                configText = new System.Text.UTF8Encoding(false, true).GetString(configBytes);
+            }
+            catch (System.Text.DecoderFallbackException)
+            {
+                return Refused(new SkillOci.SkillOciProblem(SkillOci.ProblemKind.ConfigBad));
+            }
+            var (config, configProblem) = SkillOci.ConfigParse(configText);
+            return config == null ? Refused(configProblem!) : (new Fetched(hex, manifest, config), null);
+        }
+
+        /// <summary>The manifest at `url` and its config, whatever SHA-256 the manifest has (a catalog source, an installed skill's record) (lean4
+        /// skillDownloadIOFetchManifest).</summary>
+        public static (Fetched? Fetched, FetchProblem? Problem) FetchManifest(string url, string staging, int seconds) =>
+            FetchManifestChecked(url, staging, _ => null, seconds);
+
+        /// <summary>The manifest at `url` and its config, the manifest having the SHA-256 `want` (`--install-skill &lt;url&gt;@sha256:&lt;hex&gt;`) (lean4
+        /// skillDownloadIOFetchManifestNamed).</summary>
+        public static (Fetched? Fetched, FetchProblem? Problem) FetchManifestNamed(string url, string staging, string want, int seconds) =>
+            FetchManifestChecked(url, staging, hex => SkillOci.ManifestDigestProblem(want, hex), seconds);
+
+        /// <summary>Downloads each layer into the staging folder, in order: the layer with the SHA-256 and the size of the bytes, and why the first that
+        /// could not be downloaded was not ("" when all were).</summary>
+        public static (List<(SkillOci.OciLayer Layer, string Hex, long Size)> Got, string Why) Stage(string manifestUrl, string staging, IReadOnlyList<SkillOci.OciLayer> layers)
+        {
+            var got = new List<(SkillOci.OciLayer, string, long)>();
+            foreach (var layer in layers)
+            {
+                string url = SkillOci.BlobUrl(manifestUrl, layer.Hex);
+                if (FetchBlob(url, PathAST.Combine(staging, layer.Path), layer.Size) is { } why) return (got, $"could not download {url} ({why})");
+                byte[] bytes = File.ReadAllBytes(PathAST.Combine(staging, layer.Path));
+                got.Add((layer, Hash(bytes), bytes.Length));
+            }
+            return (got, "");
+        }
+
+        // ---- The question ----
+
+        /// <summary>Asks `prompt` (and answers it as SkillManifest.Answer says): `yesLine` is said when `--yes` answers it, and with no console and no
+        /// `--yes` the answer is no.</summary>
+        public static bool Confirm(string prompt, string yesLine, bool alwaysAsk, bool yes, bool inputRedirected)
+        {
+            switch (SkillManifest.Answer(alwaysAsk, yes, inputRedirected))
+            {
+                case SkillManifest.SkillAnswer.Yes:
+                    Console.WriteLine(yesLine);
+                    return true;
+                case SkillManifest.SkillAnswer.No:
+                    return false;
+                default:
+                    Console.Write(prompt);
+                    Console.Out.Flush();
+                    return TextAST.AsciiLower(TextAST.AsciiTrim(Console.ReadLine() ?? "")) is "y" or "yes";
+            }
+        }
+
+        /// <summary>The question before a download that needs one (decision 4): what the skill is, its kind's warning and where it comes from.</summary>
+        public static bool Allowed(string tag, string source, SkillOci.OciConfig config, IReadOnlyList<SkillOci.OciLayer> wanted, SkillCatalog.SkillKind kind, SkillCatalog.SkillAccess access,
+            bool defaultCatalog, bool isDefault, bool yes, bool inputRedirected) =>
+            !SkillManifest.Asks(kind, access, defaultCatalog, isDefault) ||
+            Confirm($"[{tag}] " + SkillManifest.InstallQuestion(SkillOci.Summary(config, wanted), SkillCatalog.KindTexts(kind).Warning, source),
+                $"[{tag}] {config.Name} is a {SkillCatalog.KindWord(kind)} skill: downloaded without a question (--yes).", false, yes, inputRedirected);
+
+        // ---- Install and download ----
+
+        /// <summary>Writes the layers staged in `staging` into the skill's folder, replacing what is there, and says each.</summary>
+        public static void WriteLayers(string tag, string name, string folder, string staging, IReadOnlyList<SkillOci.OciLayer> layers)
+        {
+            foreach (var layer in layers)
+            {
+                string target = PathAST.Combine(folder, layer.Path);
+                Directory.CreateDirectory(PathDirectoryAST.DirectoryName(target));
+                File.WriteAllBytes(target, File.ReadAllBytes(PathAST.Combine(staging, layer.Path)));
+                Console.WriteLine($"[{tag}] downloaded {name}/{layer.Path}");
+            }
+        }
+
+        /// <summary>Installs a fetched skill from `source`: the layers this PC wants, except a file already at a layer's path (the user's: kept and said),
+        /// are downloaded and checked, then written, and the install record written with the kept files. Null, or why nothing was written.</summary>
+        public static string? Install(string tag, string skillsFolder, string source, string staging, Fetched fetched)
+        {
+            string name = fetched.Config.Name;
+            string folder = PathAST.Combine(skillsFolder, name);
+            var wanted = SkillOci.Wanted(fetched.Manifest.Layers, Platform);
+            var kept = SkillOci.KeptAtInstall(wanted, OnDisk(folder, wanted.Select(l => l.Path)));
+            var toWrite = SkillOci.ToWrite(wanted, kept);
+            var (got, why) = Stage(source, staging, toWrite);
+            if (why.Length > 0) return why;
+            if (SkillOci.DownloadProblem(got) is { } problem) return SkillOci.ProblemMessage(problem);
+            WriteLayers(tag, name, folder, staging, toWrite);
+            foreach (var file in kept) Console.WriteLine(SkillOci.KeptText(tag, name, file.Path));
+            File.WriteAllText(PathAST.Combine(folder, SkillOci.RecordName), SkillOci.RecordText(new SkillOci.OciRecord(source, fetched.ManifestHex, fetched.Manifest, kept)));
+            return null;
+        }
+
+        /// <summary>Runs `action` with a folder of its own for the downloads, removed afterwards.</summary>
+        public static T WithStaging<T>(Func<string, T> action)
+        {
+            string staging = Directory.CreateTempSubdirectory().FullName;
+            try
+            {
+                return action(staging);
+            }
+            finally
+            {
+                Directory.Delete(staging, true);
+            }
+        }
+
+        /// <summary>Downloads a free catalog skill that its folder lacks, by the manifest at its `source`: read and checked against the entry's name and
+        /// kind first, the question asked (decision 4), then every wanted layer downloaded and checked before the first is written. Null, or why
+        /// nothing was written.</summary>
+        public static string? FetchSkill(string tag, string skillsFolder, SkillCatalog.CatalogEntry entry, bool defaultCatalog, bool yes, bool inputRedirected) =>
+            WithStaging(staging =>
+            {
+                var (fetched, fetchProblem) = FetchManifest(entry.Source, staging, 20);
+                if (fetched == null) return FetchProblemMessage(fetchProblem!);
+                if (SkillOci.Check(fetched.Manifest, fetched.Config, entry.Name, entry.Kind) is { } problem) return SkillOci.ProblemMessage(problem);
+                var wanted = SkillOci.Wanted(fetched.Manifest.Layers, Platform);
+                if (!Allowed(tag, entry.Source, fetched.Config, wanted, entry.Kind, entry.Access, defaultCatalog, entry.IsDefault, yes, inputRedirected))
+                    return $"a {SkillCatalog.KindWord(entry.Kind)} skill is downloaded only after a yes on the console or --yes";
+                return Install(tag, skillsFolder, entry.Source, staging, fetched);
+            });
+
+        /// <summary>What --install-skill says when it installs nothing: the skill is not installed, and why; 1 (lean4 skillDownloadIOInstallRefused).</summary>
+        public static int InstallRefused(string why)
+        {
+            Console.WriteLine($"Error: the skill is not installed: {why}.");
+            return 1;
+        }
+
+        /// <summary>The checks before a skill named by `--install-skill` is installed: its config's own name is the skill's, no skill of that name is installed
+        /// already, and the question is answered yes (the console always asks, `--yes` answers only a run with no console). Null, or why not (lean4
+        /// skillDownloadIOInstallRefAllowed).</summary>
+        public static string? InstallRefAllowed(string tag, string skillsFolder, string url, Fetched fetched, bool yes, bool inputRedirected)
+        {
+            string name = fetched.Config.Name;
+            if (SkillOci.Check(fetched.Manifest, fetched.Config, name, null) is { } problem) return SkillOci.ProblemMessage(problem);
+            var installed = SkillCatalogIO.SkillsIn(skillsFolder).Keys.ToList();
+            if (SkillManifest.InstallProblem(name, installed) is { } installedWhy) return installedWhy;
+            var wanted = SkillOci.Wanted(fetched.Manifest.Layers, Platform);
+            var kind = fetched.Config.Kind;
+            if (!Confirm($"[{tag}] " + SkillManifest.InstallQuestion(SkillOci.Summary(fetched.Config, wanted), SkillCatalog.KindTexts(kind).Warning, url),
+                    $"[{tag}] {name} is a {SkillCatalog.KindWord(kind)} skill: installed without a question (--yes, no console).", true, yes, inputRedirected))
+                return $"the {name} skill is installed only after a yes";
+            return null;
+        }
+
+        /// <summary>The install of a skill that `--install-skill` fetched: the checks (InstallRefAllowed), then the install. 0 when installed, 1 with why when
+        /// not (lean4 skillDownloadIOInstallFetched).</summary>
+        public static int InstallFetched(string tag, string skillsFolder, string url, string staging, Fetched fetched, bool yes, bool inputRedirected)
+        {
+            if (InstallRefAllowed(tag, skillsFolder, url, fetched, yes, inputRedirected) is { } why) return InstallRefused(why);
+            if (Install(tag, skillsFolder, url, staging, fetched) is { } installWhy) return InstallRefused(installWhy);
+            Console.WriteLine($"[{tag}] the {fetched.Config.Name} skill is installed from {url}.");
+            return 0;
+        }
+
+        /// <summary>The `--install-skill &lt;url&gt;@sha256:&lt;hex&gt;` run: the manifest must have the SHA-256 named; its config's own name is the skill's; a
+        /// skill installed already is refused; what it is is shown and the question asked (the console always asks, `--yes` answers only a run with no
+        /// console); then as a download. 0 when installed, 1 with why when not.</summary>
+        public static int InstallRef(string tag, string skillsFolder, string reference, bool yes, bool inputRedirected)
+        {
+            if (SkillOci.Ref(reference) is not { } parsed) return InstallRefused($"'{reference}' is no <https address of a manifest>@sha256:<64 hex digits>");
+            var (url, hex) = parsed;
+            return WithStaging(staging =>
+            {
+                var (fetched, fetchProblem) = FetchManifestNamed(url, staging, hex, 20);
+                if (fetched == null) return InstallRefused(FetchProblemMessage(fetchProblem!));
+                return InstallFetched(tag, skillsFolder, url, staging, fetched, yes, inputRedirected);
+            });
+        }
+
+        // ---- Update ----
+
+        /// <summary>The update of an installed skill: its manifest read at the record's source (at most `seconds`) and checked against the skill's name
+        /// (and the catalog's kind when there is one), and what it does on this PC (SkillOci.PlanUpdate). Or why it cannot.</summary>
+        public static ((Fetched Fetched, SkillOci.OciUpdatePlan Plan)? Planned, FetchProblem? Problem) Plan(string skillsFolder, string name, string staging, SkillCatalog.SkillKind? catalogKind, SkillOci.OciRecord record, int seconds)
+        {
+            var (fetched, fetchProblem) = FetchManifest(record.Source, staging, seconds);
+            if (fetched == null) return (null, fetchProblem);
+            if (SkillOci.Check(fetched.Manifest, fetched.Config, name, catalogKind) is { } problem) return (null, new FetchProblem(FetchProblemKind.Refused, Refusal: problem));
+            var onDisk = OnDisk(PathAST.Combine(skillsFolder, name), record.Manifest.Layers.Concat(fetched.Manifest.Layers).Select(l => l.Path));
+            return ((fetched, SkillOci.PlanUpdate(record, fetched.Manifest, Platform, onDisk)), null);
+        }
+
+        /// <summary>What is said when an update does not go on (lean4 skillDownloadIOUpdateRefusedText).</summary>
+        public static string UpdateRefusedText(string name, string why) => $"Error: the {name} skill is not updated: {why}.";
+
+        /// <summary>The update of the skill `name` whose install record is `record`: the manifest at the record's source is read; only the changed and new
+        /// files are downloaded, checked together and written over the old ones; a file the new manifest no longer lists goes if it is still as the old
+        /// manifest wrote it; the user's files (kept) are never touched; the record is rewritten. A default skill is updated without a question.
+        /// `sayCurrent` says a skill that is up to date (`--update-skill`; a launch's update of its default skills says nothing then). 0 when the skill
+        /// is up to date or updated, 1 with why when it is not (lean4 skillDownloadIOUpdateRecorded).</summary>
+        public static int UpdateRecorded(string tag, string skillsFolder, string name, IReadOnlyList<SkillCatalog.CatalogEntry> entries, bool defaultCatalog, bool yes, bool inputRedirected,
+            bool sayCurrent, SkillOci.OciRecord record)
+        {
+            string folder = PathAST.Combine(skillsFolder, name);
+            int Refused(string why)
+            {
+                Console.WriteLine(UpdateRefusedText(name, why));
+                return 1;
+            }
+            return WithStaging(staging =>
+            {
+                var (planned, planProblem) = Plan(skillsFolder, name, staging, SkillCatalog.EntryKind(entries, name), record, 20);
+                if (planned is not { } both) return Refused(FetchProblemMessage(planProblem!));
+                var (fetched, plan) = both;
+                if (SkillOci.UpdatePaths(plan).Count == 0)
+                {
+                    if (SkillCatalog.RecordStale(fetched.ManifestHex, record.Digest))
+                        File.WriteAllText(PathAST.Combine(folder, SkillOci.RecordName), SkillOci.RecordText(new SkillOci.OciRecord(record.Source, fetched.ManifestHex, fetched.Manifest, plan.Kept)));
+                    if (sayCurrent) Console.WriteLine($"[{tag}] the {name} skill is up to date with {record.Source}.");
+                    return 0;
+                }
+                var kind = fetched.Config.Kind;
+                if (!Allowed(tag, record.Source, fetched.Config, plan.Fetch, kind, SkillCatalog.SkillAccess.Free, defaultCatalog, SkillManifest.IsDefault(entries, name), yes,
+                    inputRedirected))
+                    return Refused($"a {SkillCatalog.KindWord(kind)} skill is updated only after a yes on the console or --yes");
+                var (got, stageWhy) = Stage(record.Source, staging, plan.Fetch);
+                if (stageWhy.Length > 0) return Refused(stageWhy);
+                if (SkillOci.DownloadProblem(got) is { } problem) return Refused(SkillOci.ProblemMessage(problem));
+                WriteLayers(tag, name, folder, staging, plan.Fetch);
+                foreach (string path in plan.Remove)
+                {
+                    File.Delete(PathAST.Combine(folder, path));
+                    Console.WriteLine($"[{tag}] removed {name}/{path}: the new manifest no longer lists it");
+                }
+                File.WriteAllText(PathAST.Combine(folder, SkillOci.RecordName), SkillOci.RecordText(new SkillOci.OciRecord(record.Source, fetched.ManifestHex, fetched.Manifest, plan.Kept)));
+                Console.WriteLine($"[{tag}] the {name} skill is updated: {plan.Fetch.Count} files replaced, {plan.Remove.Count} removed, from {record.Source}.");
+                return 0;
+            });
+        }
+
+        /// <summary>The `--update-skill &lt;name&gt;` run: the skill's install record is read from its folder (a skill that is not there, has no record or has one
+        /// that cannot be read is refused with why) and the skill is updated by it (UpdateRecorded). 0 when the skill is up to date or updated, 1 with why when
+        /// it is not.</summary>
+        public static int Update(string tag, string skillsFolder, string name, IReadOnlyList<SkillCatalog.CatalogEntry> entries, bool defaultCatalog, bool yes, bool inputRedirected)
+        {
+            string folder = PathAST.Combine(skillsFolder, name);
+            int Refused(string why)
+            {
+                Console.WriteLine(UpdateRefusedText(name, why));
+                return 1;
+            }
+            if (!Directory.Exists(folder)) return Refused($"it is not in {skillsFolder}; start on it with --skill {name} to download it");
+            if (ReadRecord(folder) is not { } read)
+                return Refused($"it has no {SkillOci.RecordName}: the launcher did not install it (--install-skill <url>@sha256:<hex> installs one)");
+            return read.Problem is { } problem
+                ? Refused(SkillOci.RecordProblemMessage(SkillOci.RecordName, problem))
+                : UpdateRecorded(tag, skillsFolder, name, entries, defaultCatalog, yes, inputRedirected, true, read.Record!);
+        }
+
+        /// <summary>The update notes of the installed skills: one whose install record's manifest (read for at most 5 s) differs from the record's and lists
+        /// files that differ on disk or go. A skill with no record gives no note; one whose record cannot be read is named on the console (`tag`) and gives
+        /// none; a manifest that cannot be read gives none (the first page does not wait on a network that is not there).</summary>
+        public static List<SkillCatalog.UpdateNote> SkillNotes(string tag, string skillsFolder, string launch, IReadOnlyList<SkillCatalog.CatalogEntry> entries)
+        {
+            var notes = new List<SkillCatalog.UpdateNote>();
+            foreach (string name in SkillCatalogIO.SkillsIn(skillsFolder).Keys)
+            {
+                if (ReadRecord(PathAST.Combine(skillsFolder, name)) is not { } read) continue;
+                if (read.Problem is { } problem)
+                {
+                    Console.WriteLine($"[{tag}] the {name} skill is not checked for updates: {SkillOci.RecordProblemMessage(SkillOci.RecordName, problem)}.");
+                    continue;
+                }
+                var note = WithStaging(staging =>
+                {
+                    var (planned, _) = Plan(skillsFolder, name, staging, SkillCatalog.EntryKind(entries, name), read.Record!, 5);
+                    return planned is { } both ? SkillManifest.OciNote(launch, name, both.Plan) : null;
+                });
+                if (note != null) notes.Add(note);
+            }
+            return notes;
+        }
+
+        // ---- Removal ----
+
+        /// <summary>What a removal says of a harness copy it keeps: it was edited or has no record, or its record cannot be read (`record`: null when it has
+        /// none) (lean4 skillDownloadIOKeptText).</summary>
+        public static string KeptText(string harness, string skill, string dir, (List<(string Path, string Hash)>? Files, SkillOci.SkillOciRecordProblem? Problem)? record) =>
+            record is { Problem: { } problem } ? SkillCarryKeptUnreadableByRemoveText(harness, skill, dir, problem) : SkillCarryKeptByRemoveText(harness, skill, dir);
+
+        /// <summary>Removes one harness copy of a skill: deleted when the launcher wrote it and nobody changed it (or with `--yes`), else named and kept (a
+        /// copy whose record cannot be read, with the problem).</summary>
+        public static void RemoveCopy(string tag, string skill, bool yes, (string Harness, string Dir) copy)
+        {
+            var (harness, dir) = copy;
+            if (!Directory.Exists(dir)) return;
+            var record = SkillCarryReadWritten(dir);
+            var written = SkillCarryRecordedOnly(record);
+            var onDisk = SkillCarryReadHashes(dir, SkillCarryRecordedFiles(written).Select(f => f.Path));
+            if (SkillCarryDeleteCopy(SkillCarryRemovable(written, onDisk), yes))
+            {
+                Directory.Delete(dir, true);
+                Console.WriteLine($"[{tag}] removed the {skill} skill's copy of {harness}: {dir}");
+            }
+            else Console.WriteLine($"[{tag}] {KeptText(harness, skill, dir, record)}");
+        }
+
+        /// <summary>The `--remove-skill &lt;name&gt;` run: refused for an embedded or default skill or a name not in the skills folder; asks (or `--yes`);
+        /// deletes the skill's folder and the harness copies the launcher wrote and the user did not change (`copies`: harness name and folder of its copy);
+        /// an edited copy is named and kept unless `--yes`. 0 when removed, 1 with why when not.</summary>
+        public static int Remove(string tag, string skillsFolder, string name, IReadOnlyList<string> embedded, IReadOnlyList<string> defaults,
+            IReadOnlyList<(string Harness, string Dir)> copies, bool yes, bool inputRedirected)
+        {
+            int Refused(string why)
+            {
+                Console.WriteLine($"Error: {why}.");
+                return 1;
+            }
+            var inFolder = SkillCatalogIO.SkillsIn(skillsFolder).Keys.ToList();
+            if (SkillManifest.RemoveProblem(name, embedded, defaults, inFolder) is { } problem) return Refused($"the {name} skill is not removed: {problem}");
+            string folder = PathAST.Combine(skillsFolder, name);
+            if (!Confirm($"[{tag}] Remove the {name} skill from {folder} and its harness copies? [y/N] ", $"[{tag}] removing the {name} skill without a question (--yes).", false, yes, inputRedirected))
+                return Refused($"the {name} skill is removed only after a yes on the console or --yes");
+            foreach (var copy in copies) RemoveCopy(tag, name, yes, copy);
+            Directory.Delete(folder, true);
+            Console.WriteLine($"[{tag}] the {name} skill is removed from {skillsFolder}.");
+            return 0;
+        }
+
+        // ---- The first page and the launch ----
+
+        /// <summary>The update note of the launcher's own file `ownFile`: the defaults file `defaultsFileName` at `remote` (read for at most 5 s) lists
+        /// another SHA-256 for its name. None when `remote` is "", the file cannot be read, or it lists the same or nothing.</summary>
+        public static List<SkillCatalog.UpdateNote> LauncherNotes(string remote, string defaultsFileName, string ownFile)
+        {
+            if (remote.Length == 0) return new();
+            var (text, _) = Read(SkillManifest.FileUrl(remote, defaultsFileName), 5);
+            if (text == null) return new();
+            string ownHash = Hash(File.ReadAllBytes(ownFile));
+            return SkillManifest.LauncherNote(Path.GetFileName(ownFile), ownHash, SkillManifest.LauncherListed(text)) is { } note ? new() { note } : new();
+        }
+
+        /// <summary>The update notes of a tool's first page: its own file `ownFile` against the defaults file at `launcherRemote`, then the installed skills
+        /// whose manifest at their record's source differs (slice 6; lean4 skillDownloadIONotes).</summary>
+        public static List<SkillCatalog.UpdateNote> Notes(string tag, string launcherRemote, string defaultsFileName, string ownFile, string skillsFolder, string launch,
+            IReadOnlyList<SkillCatalog.CatalogEntry> entries) =>
+            LauncherNotes(launcherRemote, defaultsFileName, ownFile).Concat(SkillNotes(tag, skillsFolder, launch, entries)).ToList();
+
+        /// <summary>The `--remove-skill &lt;name&gt;` run of a tool: the catalog at `remote` read (cached in `deskDir`; `builtIn` the built-in catalog), whose
+        /// default skills and the `carried` ones (the tool's embedded and folder skills) are refused, then the skill and its harness copies in the working
+        /// folder are removed (Remove) (lean4 skillDownloadIORemoveFrom).</summary>
+        public static int RemoveFrom(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string workspaceDir, string name,
+            IReadOnlyList<string> carried, bool yes, bool inputRedirected)
+        {
+            var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+            return Remove(tag, skillsFolder, name, carried, SkillManifest.DefaultEntries(entries).Select(entry => entry.Name).ToList(),
+                SkillCarryCopyFolders(workspaceDir, name), yes, inputRedirected);
+        }
+
+        /// <summary>The `--update-skill &lt;name&gt;` run of a tool: the catalog at `remote` read (cached in `deskDir`), then the skill's changed files
+        /// replaced. The built-in catalog is `builtIn`: only its free markdown skills are downloaded without a question (lean4 skillDownloadIOUpdateFrom).</summary>
+        public static int UpdateFrom(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string name, bool yes, bool inputRedirected)
+        {
+            var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+            return Update(tag, skillsFolder, name, entries, remote == builtIn, yes, inputRedirected);
+        }
+
+        /// <summary>The free catalog skill `name` that --skill names and this PC does not have, downloaded into the skills folder before the launch
+        /// decides (slice 4): true when it was. One that is not downloaded is said with why (an email skill with the link to ask for it: `facts` the
+        /// launcher's facts the request mail carries); the launch then refuses it as unknown (lean4 skillDownloadIOEnsure).</summary>
+        public static bool Ensure(string tag, string remote, string builtIn, string deskDir, string skillsFolder, IReadOnlyList<(string Name, string Value)> facts, string name, bool yes, bool inputRedirected)
+        {
+            var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+            var (picked, pickWhy) = SkillManifest.CatalogPick(entries, name);
+            if (picked is not { } entry)
+            {
+                if (SkillManifest.EmailRefusal(entries, name, facts) is { } email) Console.WriteLine($"[{tag}] {email}.");
+                else if (pickWhy.Length > 0) Console.WriteLine($"[{tag}] the {name} skill is not downloaded: {pickWhy}.");
+                return false;
+            }
+            Console.WriteLine($"[{tag}] downloading the {name} skill from {entry.Source} into {skillsFolder}");
+            if (FetchSkill(tag, skillsFolder, entry, remote == builtIn, yes, inputRedirected) is { } why)
+            {
+                Console.WriteLine($"[{tag}] the {name} skill is not downloaded: {why}.");
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>The default skills of a launch, without a question (owner 2026-12-14): the catalog's `default: true` free entries whose folder lacks a
+        /// SKILL.md are downloaded, and one installed with a record is updated when its manifest changed (silent when it is up to date). The older
+        /// `skills` list is gone (owner 2026-12-15: no backward compatibility; lean4 skillDownloadIODefaults).</summary>
+        public static void Defaults(string tag, string remote, string builtIn, string deskDir, string skillsFolder, bool yes, bool inputRedirected)
+        {
+            var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+            foreach (var entry in SkillManifest.DefaultEntries(entries))
+            {
+                string folder = PathAST.Combine(skillsFolder, entry.Name);
+                if (SkillCatalogIO.FileThere(PathAST.Combine(folder, "SKILL.md")))
+                {
+                    if (ReadRecord(folder) is { Record: { } record })
+                        _ = UpdateRecorded(tag, skillsFolder, entry.Name, entries, remote == builtIn, yes, inputRedirected, false, record);
+                    continue;
+                }
+                Console.WriteLine($"[{tag}] downloading the default {entry.Name} skill from {entry.Source} into {skillsFolder}");
+                if (FetchSkill(tag, skillsFolder, entry, remote == builtIn, yes, inputRedirected) is { } why)
+                    Console.WriteLine($"[{tag}] the {entry.Name} skill is not downloaded: {why}.");
+            }
+        }
+
+        // ---- Install from the page (owner 2026-12-14, skills-sim B1) ----
+        // While a session runs, the launcher reads the browser's tab list and answers the first page's requests (SkillCatalog: the Install
+        // button of a free row opens the page with `?install=<name>`). A click gets the console's question with an Install link that carries a
+        // new code; only that link installs, with the same download as `--skill <name>` (lean4 SkillDownloadIOAST).
+
+        /// <summary>What the page's requests left: the key of the answer the page shows, and the code of each question asked, by skill.</summary>
+        public sealed record PageAsked(string Shown, IReadOnlyList<(string Name, string Code)> Codes);
+
+        /// <summary>The page's requests answered on a thread of their own: the thread, and what tells it to stop.</summary>
+        public sealed record PageServing(Thread Worker, CancellationTokenSource Stop);
+
+        /// <summary>A new code for a question: 16 hex digits from the system's random source.</summary>
+        public static string Code() => SkillManifest.Hex(RandomNumberGenerator.GetBytes(8));
+
+        /// <summary>The question for a click on the row of `name` (null when there is none), and else what the page says instead: installed
+        /// already, not a free download of the catalog, or its manifest not read or not the entry's.</summary>
+        public static (string? Question, string Text) PageQuestion(IReadOnlyList<SkillCatalog.CatalogEntry> entries, string skillsFolder, string name, IReadOnlyList<(string Name, string Value)> facts)
+        {
+            if (SkillCatalogIO.FileThere(PathAST.Combine(PathAST.Combine(skillsFolder, name), "SKILL.md"))) return (null, SkillManifest.PageInstalled(name));
+            var (picked, why) = SkillManifest.CatalogPick(entries, name);
+            if (picked is not { } entry) return (null, SkillManifest.PageRefused(name, SkillManifest.PageWhy(entries, name, why, facts)));
+            return WithStaging(staging =>
+            {
+                var (fetched, fetchProblem) = FetchManifest(entry.Source, staging, 20);
+                if (fetched == null) return ((string?)null, SkillManifest.PageRefused(name, FetchProblemMessage(fetchProblem!)));
+                if (SkillOci.Check(fetched.Manifest, fetched.Config, entry.Name, entry.Kind) is { } problem) return (null, SkillManifest.PageRefused(name, SkillOci.ProblemMessage(problem)));
+                var wanted = SkillOci.Wanted(fetched.Manifest.Layers, Platform);
+                return (SkillManifest.PageQuestion(SkillOci.Summary(fetched.Config, wanted), SkillCatalog.KindTexts(entry.Kind).Warning, entry.Source), "");
+            });
+        }
+
+        /// <summary>Installs the skill a question was answered for, as `--skill &lt;name&gt;` downloads it: what the page says afterwards.</summary>
+        public static string PageInstall(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string name, IReadOnlyList<(string Name, string Value)> facts)
+        {
+            var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+            var (picked, why) = SkillManifest.CatalogPick(entries, name);
+            if (picked is not { } entry) return SkillManifest.PageRefused(name, SkillManifest.PageWhy(entries, name, why, facts));
+            Console.WriteLine($"[{tag}] the first page installs the {name} skill from {entry.Source} into {skillsFolder}");
+            return FetchSkill(tag, skillsFolder, entry, remote == builtIn, true, true) is { } failed ? SkillManifest.PageRefused(name, failed) : SkillManifest.PageInstalled(name);
+        }
+
+        /// <summary>Answers one request of the page through `write`, which puts an answer into the page: a click gets the question with a new
+        /// code (or what the page says instead), the Install link of the question installs, and any other code is out of date.</summary>
+        public static PageAsked PageAnswer(string tag, string remote, string builtIn, string deskDir, string skillsFolder, IReadOnlyList<(string Name, string Value)> facts, Action<string> write, PageAsked state,
+            SkillCatalog.PageRequest request)
+        {
+            string key = SkillCatalog.RequestKey(request);
+            var others = state.Codes.Where(asked => asked.Name != request.Name).ToList();
+            if (request.Code.Length == 0)
+            {
+                var (_, entries) = SkillCatalogIO.RemoteRead(tag, remote, builtIn, deskDir);
+                var (question, text) = PageQuestion(entries, skillsFolder, request.Name, facts);
+                if (question == null)
+                {
+                    write(SkillCatalog.AnswerHtml(request, text));
+                    return state with { Shown = key };
+                }
+                string code = Code();
+                write(SkillCatalog.QuestionHtml(request.Name, question, code));
+                return new PageAsked(key, others.Prepend((request.Name, code)).ToList());
+            }
+            if (state.Codes.FirstOrDefault(asked => asked.Name == request.Name).Code == request.Code)
+            {
+                write(SkillCatalog.WaitHtml(request));
+                write(SkillCatalog.AnswerHtml(request, PageInstall(tag, remote, builtIn, deskDir, skillsFolder, request.Name, facts)));
+                return new PageAsked(key, others);
+            }
+            write(SkillCatalog.AnswerHtml(request, SkillManifest.PageStale(request.Name)));
+            return state with { Shown = key };
+        }
+
+        /// <summary>Answers the first request of the tab list (`tabs`) that the page does not show the answer to; the state as it was when there
+        /// is none.</summary>
+        public static PageAsked PageStep(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string pageUri, IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs,
+            Action<string> write, PageAsked state) =>
+            SkillCatalog.PageUrls(tabs()).Select(url => SkillCatalog.RequestOf(pageUri, url)).OfType<SkillCatalog.PageRequest>()
+                .FirstOrDefault(request => SkillCatalog.RequestKey(request) != state.Shown) is { } next
+                ? PageAnswer(tag, remote, builtIn, deskDir, skillsFolder, facts, write, state, next)
+                : state;
+
+        /// <summary>Looks at the page's requests every 700 ms until `stop` is cancelled. What a step prints goes to `note` (the launcher's log),
+        /// not to the console the harness has; a step that fails is noted and the state kept.</summary>
+        public static void PageLoop(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string pageUri, IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs,
+            Action<string> write, Action<string> note, CancellationToken stop, PageAsked state)
+        {
+            while (!stop.WaitHandle.WaitOne(700))
+            {
+                TextWriter console = Console.Out;
+                var captured = new StringWriter();
+                Console.SetOut(captured);
+                try
+                {
+                    state = PageStep(tag, remote, builtIn, deskDir, skillsFolder, pageUri, facts, tabs, write, state);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    Console.WriteLine($"[{tag}] a request of the first page failed: {e.Message}");
+                }
+                finally
+                {
+                    Console.SetOut(console);
+                }
+                if (captured.ToString() is { Length: > 0 } text) note(text);
+            }
+        }
+
+        /// <summary>Answers the first page's requests while the session runs, on a thread of its own: `pageFile` is the page, `pageUri` its address
+        /// in the browser, `facts` the launcher's facts a request mail carries, `tabs` reads the browser's tab list, `refresh` gives the page with
+        /// its lists as they are now and `note` keeps what the answers print. PageStop ends it.</summary>
+        public static PageServing PageServe(string tag, string remote, string builtIn, string deskDir, string skillsFolder, string pageFile, string pageUri,
+            IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs, Func<string> refresh, Action<string> note)
+        {
+            var stop = new CancellationTokenSource();
+            Action<string> write = prompt => File.WriteAllText(pageFile, SkillCatalog.WithPrompt(prompt, refresh()), new UTF8Encoding(false));
+            var worker = new Thread(() => PageLoop(tag, remote, builtIn, deskDir, skillsFolder, pageUri, facts, tabs, write, note, stop.Token, new PageAsked("", new List<(string Name, string Code)>())))
+                { IsBackground = true };
+            worker.Start();
+            return new PageServing(worker, stop);
+        }
+
+        /// <summary>Stops answering the page's requests and waits for the thread: an answer it is writing is finished first.</summary>
+        public static void PageStop(PageServing serving)
+        {
+            serving.Stop.Cancel();
+            serving.Worker.Join();
+            serving.Stop.Dispose();
+        }
+    }
+}
+
+/// <summary>
+/// ArshuCore.ConversationCore, the csharp side of lean4/ArshuCore/ArshuCore/ConversationCoreAST.lean: the pure part of where a harness keeps
+/// its transcripts and of the context of a restart (the claude project folder name, the pi session folder name and the codex cwd needle of a workspace folder), as a nested
+/// class of its own (ConversationCore.ClaudeFolder = conversationCoreClaudeFolder). A core file for `#:include ../ArshuCore/ConversationCoreAST.cs`:
+/// static members, no Main. HasUserMessage and LastConversation read the harness's transcript files.
+/// </summary>
+static class ConversationCoreAST
+{
+    /// <summary>The transcript folder rules: functions of the workspace folder text only (no file is read), so a lean4 port can prove them.</summary>
+    internal static class ConversationCore
+    {
+        /// <summary>The claude project folder name of a workspace folder: every character that is not an ASCII letter or digit becomes '-'.</summary>
+        public static string ClaudeFolder(string workspaceDir) => new string(workspaceDir.EnumerateRunes().SelectMany(ClaudeFolderChar).ToArray());
+
+        /// <summary>What one character becomes in the claude project folder name: itself when it is an ASCII letter or digit, else '-' once for each UTF-16 unit it takes (a code point above U+FFFF, two units, gives "--"), as Claude Code's JavaScript replace does.</summary>
+        public static char[] ClaudeFolderChar(Rune c) => c.IsAscii && char.IsAsciiLetterOrDigit((char)c.Value) ? new[] { (char)c.Value } : c.Value > 0xFFFF ? new[] { '-', '-' } : new[] { '-' };
+
+        public static bool PiSeparator(char c) => c is '/' or '\\';
+
+        /// <summary>The pi session folder name: "--", the folder without its leading '/' and '\', its '/' '\' ':' as '-', and "--".</summary>
+        public static string PiFolder(string workspaceDir) =>
+            "--" + new string(workspaceDir.TrimStart('/', '\\').Select(c => PiSeparator(c) || c == ':' ? '-' : c).ToArray()) + "--";
+
+        /// <summary>What the first line of a codex transcript holds for a workspace folder: "cwd":"&lt;folder with '\' doubled&gt;".</summary>
+        public static string CodexNeedle(string workspaceDir) => "\"cwd\":\"" + workspaceDir.Replace("\\", "\\\\") + "\"";
+
+        /// <summary>The context a launch really starts with: full resumes the last conversation of the folder, which only the harness that ran it can continue, so after a switch to another harness (FromHarness names the old one) full becomes summary; every other case is as asked.</summary>
+        public static string? EffectiveContext(string? context, string? fromHarness, string startName) =>
+            context == "full" && fromHarness != null && fromHarness != startName ? "summary" : context;
+
+        /// <summary>Why a --context value cannot start the restarted harness: only new, summary and full are values; null for them (new carries nothing over, summary starts on a summary of the last conversation, full continues it).</summary>
+        public static string? ContextProblem(string name) => name switch
+        {
+            "new" or "summary" or "full" => null,
+            _ => $"Error: --context '{name}' is not new, summary or full.",
+        };
+
+        public const string HandoffFile = ".joint/panel/handoff.md";
+        public const string HandoffPrompt = "read .joint/panel/handoff.md and continue";
+
+        /// <summary>The words of a one-shot call that resumes the last conversation of the folder and prints the reply: claude --resume (the id of that conversation) -p, pi -c -p, codex exec resume --last --skip-git-repo-check (the folder is often no trusted git repository).</summary>
+        public static string[] SummaryArgs(string agent, string conversationId)
+        {
+            string question = "Summarize this conversation for a colleague who takes over in a new session: the goal, the decisions made, the paths changed, the unfinished work and the last request. Answer with the summary only.";
+            return agent == "codex" ? new[] { "exec", "resume", "--last", "--skip-git-repo-check", question } : agent == "claude" ? new[] { "--resume", conversationId, "-p", question } : new[] { "-c", "-p", question };
+        }
+
+        /// <summary>The text a transcript's bytes are read as: a transcript the harness is still writing can end inside a character, and the needles are ASCII, so every byte from 128 up is read as '?'.</summary>
+        public static string TranscriptText(byte[] bytes) => new string(bytes.Select(b => b < 128 ? (char)b : '?').ToArray());
+
+        /// <summary>Whether the text holds the needle.</summary>
+        public static bool Mentions(string needle, string contents) => needle.Length > 0 && contents.Contains(needle, StringComparison.Ordinal);
+
+        /// <summary>Whether the transcript text holds a message of the user (claude: "type":"user"; codex and pi: "role":"user"); an empty or just-created session does not.</summary>
+        public static bool HasUserText(string contents) => Mentions("\"type\":\"user\"", contents) || Mentions("\"role\":\"user\"", contents);
+
+        /// <summary>Whether the transcript holds a message of the user: the file's bytes read as TranscriptText.</summary>
+        public static bool HasUserMessage(FileInfo file)
+        {
+            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            return HasUserText(TranscriptText(bytes.ToArray()));
+        }
+
+        /// <summary>Where the transcripts of a harness's last conversation are looked for: the folders whose own files are transcripts (Flat: claude and pi), the folders whose whole tree is searched (Tree: codex's dated folders), and what the first line of a tree transcript must hold (Needle: the codex cwd, empty for the others, so any first line holds it).</summary>
+        public sealed record ConversationPlan(string[] Flat, string[] Tree, string Needle);
+
+        /// <summary>
+        /// The places to look for the transcripts of a harness in a workspace folder. Claude keeps them in .claude/projects/&lt;path, every character but a letter or digit as -&gt;, pi in
+        /// .pi/agent/sessions/--&lt;path with / \ : as -&gt;--, codex in dated folders under .codex/sessions whose first line names the folder.
+        /// </summary>
+        public static ConversationPlan Plan(string home, string workspaceDir, string agent) =>
+            agent == "codex" ? new ConversationPlan(Array.Empty<string>(), new[] { CombineAll(home, ".codex", "sessions") }, CodexNeedle(workspaceDir))
+            : agent == "claude" ? new ConversationPlan(new[] { CombineAll(home, ".claude", "projects", ClaudeFolder(workspaceDir)) }, Array.Empty<string>(), "")
+            : new ConversationPlan(new[] { CombineAll(home, ".pi", "agent", "sessions", PiFolder(workspaceDir)) }, Array.Empty<string>(), "");
+
+        /// <summary>The files a harness keeps its conversations in: those with the extension jsonl.</summary>
+        public static IEnumerable<FileInfo> Transcripts(IEnumerable<FileInfo> files) => files.Where(f => f.Extension == ".jsonl" && f.Name.Length > ".jsonl".Length);
+
+        /// <summary>Whether the first line of a transcript holds the needle; an empty needle is held by every line.</summary>
+        public static bool FirstLineNames(string needle, string line) => needle.Length == 0 || Mentions(needle, line);
+
+        /// <summary>The transcripts of the plan's folders (the files of a flat folder, the files of a tree whose first line holds the needle); a folder that does not exist has none.</summary>
+        public static List<FileInfo> Candidates(ConversationPlan plan)
+        {
+            var flat = plan.Flat.Where(Directory.Exists).SelectMany(d => new DirectoryInfo(d).EnumerateFiles());
+            var tree = plan.Tree.Where(Directory.Exists).SelectMany(d => new DirectoryInfo(d).EnumerateFiles("*", SearchOption.AllDirectories));
+            var named = Transcripts(tree).Where(f =>
+            {
+                using var reader = new StreamReader(new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+                return FirstLineNames(plan.Needle, reader.ReadLine() ?? "");
+            });
+            return Transcripts(flat).Concat(named).ToList();
+        }
+
+        /// <summary>The newest so far after one more item: the item replaces it only when strictly newer, so of equal times the first stays.</summary>
+        public static (T Item, TTime Time)? Newer<T, TTime>((T Item, TTime Time)? best, (T Item, TTime Time) item) where TTime : IComparable<TTime> =>
+            best is null || best.Value.Time.CompareTo(item.Time) < 0 ? item : best;
+
+        /// <summary>The item with the newest time; of equal times the first.</summary>
+        public static T? Newest<T, TTime>(IEnumerable<(T Item, TTime Time)> items) where T : class where TTime : IComparable<TTime> =>
+            items.Aggregate(((T Item, TTime Time)?)null, Newer).GetValueOrDefault().Item;
+
+        /// <summary>
+        /// The transcript of the folder's last conversation of the harness under the user's home (its newest transcript that holds a user message), or
+        /// null when the folder has none.
+        /// </summary>
+        public static FileInfo? LastConversation(string home, string workspaceDir, string agent) =>
+            Newest(Candidates(Plan(home, workspaceDir, agent)).Where(HasUserMessage).Select(f => (f, f.LastWriteTimeUtc)));
+    }
+}
+
+/// <summary>
+/// ArshuCore.HarnessCore, the csharp side of lean4/ArshuCore/ArshuCore/HarnessCoreAST.lean: the harnesses a terminal can start (claude, codex, pi) and
+/// what the Launcher, Session and Editor and their Web tools say about them (the one named, the names, the resumed command, the skill file in the
+/// launch folder, the bootstrap prompt and the harness that summarizes). What a tool owns (its install skill) comes in as a parameter. A core file for
+/// `#:include ../ArshuCore/HarnessCoreAST.cs`: no Main; a tool says `using static HarnessCoreAST;`.
+/// </summary>
+static class HarnessCoreAST
+{
+    /// <summary>
+    /// A harness the terminal can start: its command, the folder it reads a project's skills from (under the folder
+    /// the launcher runs from), how a prompt starts one of them, and how to install it.
+    /// </summary>
+    internal sealed record Harness(string Name, string Command, string SkillsDir, string SkillPrefix, string InstallWindows, string InstallUnix);
+
+    private static readonly Harness[] Table =
+    {
+        new("claude", "claude", ".claude/skills", "/",
+            "irm https://claude.ai/install.ps1 | iex   (PowerShell)", "curl -fsSL https://claude.ai/install.sh | bash"),
+        new("codex", "codex", ".agents/skills", "$",
+            "npm install -g @openai/codex   (Node.js first: winget install --id OpenJS.NodeJS.LTS -e)",
+            "npm install -g @openai/codex   (Node.js first), or on macOS brew install --cask codex"),
+        new("pi", "pi", ".agents/skills", "/skill:",
+            "npm install -g @earendil-works/pi-coding-agent   (Node.js first: winget install --id OpenJS.NodeJS.LTS -e)",
+            "npm install -g @earendil-works/pi-coding-agent   (Node.js first)"),
+    };
+
+    /// <summary>The harnesses a terminal can start, in the order the errors name them.</summary>
+    internal static Harness[] Harnesses() => Table;
+
+    internal static Harness? FindHarness(string name) => Array.Find(Table, h => h.Name == name);
+
+    internal static string HarnessNames() => string.Join(", ", Table.Select(h => h.Name));
+
+    /// <summary>Where the harness finds the named skill in the launch folder: &lt;SkillsDir&gt;/&lt;name&gt;/SKILL.md.</summary>
+    internal static string HarnessSkillFile(string workspaceDir, Harness harness, string name) =>
+        FullPathFrom(CombineAll(workspaceDir, harness.SkillsDir, name, "SKILL.md"), workspaceDir);
+
+    /// <summary>The harness a launch starts: for --context full its command carries the resume flags; any other context leaves it as it is. The resume words: claude -c, codex resume --last, pi -c.</summary>
+    internal static Harness ResumedHarness(Harness harness, string? context) =>
+        context == "full" ? harness with { Command = harness.Command + (harness.Name == "codex" ? " resume --last" : " -c") } : harness;
+
+    /// <summary>The first message of a bootstrap: the tool's install skill, told what is missing.</summary>
+    internal static string BootstrapPrompt(string installSkill, Harness harness, IReadOnlyList<(string Token, string Why)> missing) =>
+        $"{harness.SkillPrefix}{installSkill} missing {string.Join(" ", missing.Select(m => m.Token))}";
+
+    /// <summary>The harness that summarizes the folder's last conversation: the one that ran it (FromHarness) when the restart switched harness, else the one that starts.</summary>
+    internal static Harness SummarizingHarness(Harness starting, string? fromHarness) =>
+        fromHarness != null && fromHarness != starting.Name ? FindHarness(fromHarness) ?? starting : starting;
+
+    /// <summary>A launch hands the last conversation of the folder to a summarizing harness exactly when the context asked for is "summary".</summary>
+    internal static bool SummarizesContext(string? context) => context == "summary";
+
+    /// <summary>The line a launcher (tool) says after it saved the defaults; no default skill reads as the chooser skill asking.</summary>
+    internal static string DefaultsSavedLine(string tool, string chooser, string file, string defaultSkill, string position, string ratio) =>
+        $"[{tool}] defaults saved to {file}: skill {(defaultSkill.Length == 0 ? "(none: " + chooser + " asks)" : defaultSkill)}, position {position}, ratio {ratio}";
+
+    /// <summary>The files a harness's command may be on PATH as: .exe then .cmd on Windows, the command itself elsewhere.</summary>
+    internal static List<string> HarnessExecutables(bool windows, string command) => windows ? new List<string> { command + ".exe", command + ".cmd" } : new List<string> { command };
+
+    /// <summary>A folder skill is lost when neither the harness's skills folder nor the skills folder holds it.</summary>
+    internal static bool SkillLost(bool installed, bool holds) => !installed && !holds;
+
+    /// <summary>The launcher's command as the help names it: the binary, in quotes when its path holds a space, then the arguments.</summary>
+    internal static string LaunchCommandText(string binary, string args)
+    {
+        string launcher = binary.Contains(' ') ? $"\"{binary}\"" : binary;
+        return args.Length == 0 ? launcher : $"{launcher} {args}";
+    }
+
+    /// <summary>The per-session markers a launcher started from inside a Claude session (its ! prefix or Bash tool) inherits.</summary>
+    internal static readonly string[] ParentClaudeSessionMarkers = { "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDE_EFFORT" };
+
+    /// <summary>Why the folder has no conversation to summarize.</summary>
+    internal static string HandoffNone(string name) =>
+        $"Error: --context summary: {name} has no earlier conversation in this folder to summarize; --context new starts without it.";
+
+    /// <summary>Why the summary failed: the harness exited with an error or said nothing; null when it answered. The exit code is shown unsigned, as lean4's UInt32.</summary>
+    internal static string? HandoffProblem(string name, int exit, string stderr, string summary) =>
+        exit != 0 || summary.Length == 0
+            ? $"Error: --context summary: {name} could not summarize the last conversation of this folder (exit {unchecked((uint)exit)}: {stderr}); --context new starts without it." : null;
+
+    /// <summary>The program that runs the harness: cmd on Windows, which resolves the harness's .exe or .cmd, else the harness itself.</summary>
+    internal static string HandoffProgram(bool windows, string harnessPath) => windows ? "cmd.exe" : harnessPath;
+
+    /// <summary>The words before the harness's own arguments: cmd's /c and the harness's command on Windows.</summary>
+    internal static List<string> HandoffLead(bool windows, string command) => windows ? new List<string> { "/c", command } : new List<string>();
+
+    /// <summary>Writes the summary to the handoff file of the workspace.</summary>
+    internal static string? WriteHandoffFile(string workspaceDir, string summary)
+    {
+        string file = Path.Combine(workspaceDir, ConversationCoreAST.ConversationCore.HandoffFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, summary + "\n", new UTF8Encoding(false));
+        return null;
+    }
+
+    /// <summary>Characters the terminal's command line (cmd, wt, sh) treats specially; a first message holds none of them.</summary>
+    internal static readonly char[] SpecialChars = { '"', '\'', '`', ';', '&', '|', '<', '>', '^', '%', '!', '\r', '\n' };
+}
+
+/// <summary>
+/// ArshuCore.SkillCarry, the csharp side of lean4/ArshuCore/ArshuCore/SkillCarryAST.lean: the text of the skills a tool carries (the embedded ones and
+/// the ones read from the skills folder, and the launch commands written into them), shared by the Launcher, Session and Editor and their Web tools. What a tool owns (its embedded and folder
+/// skills, its install skill, its defaults file name) comes in as a parameter. A core file for `#:include ../ArshuCore/SkillCarryAST.cs`: no Main;
+/// a tool says `using static SkillCarryAST;`. A harness copy of a skill carries a record of what the launcher wrote (`.joint-written.json`): an update
+/// refreshes an unchanged copy and never an edited one (after JsonAST.cs, Sha256Native.cs, SkillManifestRulesAST.cs, SkillOciAST.cs and SkillOciReadAST.cs).
+/// </summary>
+static class SkillCarryAST
+{
+    /// <summary>Whether the tool carries the skill: it is embedded or read from the skills folder.</summary>
+    internal static bool IsCarriedSkill(string name, JointSkill[] embedded, FolderSkill[] folder) =>
+        Array.Exists(embedded, s => s.Name == name) || Array.Exists(folder, s => s.Name == name);
+
+    /// <summary>
+    /// The skills a launch can start besides the carried ones: those named in Skills, then those found in the skills folder
+    /// (name -> SKILL.md path) that the tool does not carry and Skills does not name. A name is listed once: an entry in
+    /// Skills wins over the folder.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> KnownSkills(IReadOnlyDictionary<string, string> configured, IReadOnlyDictionary<string, string>? found, JointSkill[] embedded, FolderSkill[] folder)
+    {
+        var known = new Dictionary<string, string>(configured);
+        if (found != null) AddFoundSkills(embedded, folder, known, found);
+        return known;
+    }
+
+    /// <summary>Adds each found skill the tool does not carry and the list does not name yet, in found order.</summary>
+    internal static void AddFoundSkills(JointSkill[] embedded, FolderSkill[] folder, Dictionary<string, string> known, IReadOnlyDictionary<string, string> found)
+    {
+        foreach (var (name, path) in found)
+            if (!known.ContainsKey(name) && !IsCarriedSkill(name, embedded, folder)) known[name] = path;
+    }
+
+    /// <summary>The names of the skills the tool carries, the embedded ones first, as the errors list them.</summary>
+    internal static string CarriedSkillNames(JointSkill[] embedded, FolderSkill[] folder) =>
+        string.Join(", ", embedded.Select(s => s.Name).Concat(folder.Select(s => s.Name)));
+
+    /// <summary>What is lost and where it comes from, for the doctor and a launch.</summary>
+    internal static string LostSkillsWhy(IReadOnlyList<string> lost, string skillsFolder, string remote, string installSkill, string defaultsFileName) =>
+        $"{string.Join(", ", lost)} not in {skillsFolder}: " + (remote.Length == 0
+            ? "copy the skills folder that ships with the tool there"
+            : $"{installSkill} downloads them from {remote} (SkillsRemote in {defaultsFileName})");
+
+    /// <summary>The embedded skills name the published tool's defaults file and stay byte-identical with it; what lands on disk names this tool's own.</summary>
+    internal static string OwnDefaultsName(string text, string publishedName, string ownName) => text.Replace(publishedName, ownName);
+
+    /// <summary>The embedded skills write {{launch}}, {{launch --doctor}} and {{launch --harness claude}} for the command that runs the launcher.</summary>
+    internal static string LaunchText(string launch, string launchDoctor, string launchClaude, string text) =>
+        text.Replace("{{launch --doctor}}", launchDoctor).Replace("{{launch --harness claude}}", launchClaude).Replace("{{launch}}", launch);
+
+    /// <summary>What a removal looks at, for each harness other than this one (its skills folder differs) and each skill: the harness, the skill and its files with the text this
+    /// launch writes (lean4 skillCarryTargets).</summary>
+    internal static List<(Harness Other, string Skill, IEnumerable<(string Name, string Written)> Files)> SkillCarryTargets(Harness harness, IEnumerable<(string Skill, IEnumerable<(string Name, string Written)> Files)> skills) =>
+        Harnesses().Where(h => h.SkillsDir != harness.SkillsDir).SelectMany(other => skills.Select(s => (other, s.Skill, s.Files))).ToList();
+
+    /// <summary>The path when the condition holds, null otherwise: a place to act on only when something is so (lean4 skillCarryPathIf).</summary>
+    internal static string? SkillCarryPathIf(bool holds, string path) => holds ? path : null;
+
+    /// <summary>Whether a file's content (null: the file is not there) is what this launch writes, so the file may go: a copy the user edited stays (lean4 skillCarryIsWritten).</summary>
+    internal static bool SkillCarryIsWritten(string? content, string written) => content == written;
+
+    /// <summary>Whether a folder is empty, from the count of its entries (null: it is not a folder) (lean4 skillCarryDirEmptied).</summary>
+    internal static bool SkillCarryDirEmptied(int? entries) => entries == 0;
+
+    /// <summary>What is said of a removed file (lean4 skillCarryRemovedText).</summary>
+    internal static string SkillCarryRemovedText(string tag, string skill, string name, string otherName, string file) => $"[{tag}] removed the {skill} skill's {name} of {otherName}: {file}";
+
+    /// <summary>What is said of a file that could not be removed (lean4 skillCarryRemoveError).</summary>
+    internal static string SkillCarryRemoveError(string skill, string otherName, string dir, string cause) => $"Error: could not remove the {skill} skill of {otherName} from {dir} ({cause}).";
+
+    /// <summary>Removes a file of a skill when it holds what this launch writes (lean4 skillCarryRemoveFile).</summary>
+    internal static void SkillCarryRemoveFile(string tag, string skill, string otherName, string dir, (string Name, string Written) entry)
+    {
+        string file = Combine(dir, entry.Name);
+        string? content = SkillCarryPathIf(File.Exists(file), file) is { } there ? File.ReadAllText(there) : null;
+        if (SkillCarryPathIf(SkillCarryIsWritten(content, entry.Written), file) is not { } path) return;
+        File.Delete(path);
+        Console.WriteLine(SkillCarryRemovedText(tag, skill, entry.Name, otherName, path));
+    }
+
+    /// <summary>Removes a skill's folder when it is empty (lean4 skillCarryRemoveEmpty).</summary>
+    internal static void SkillCarryRemoveEmpty(string dir)
+    {
+        int? entries = SkillCarryPathIf(Directory.Exists(dir), dir) is { } path ? Directory.EnumerateFileSystemEntries(path).Count() : null;
+        if (SkillCarryPathIf(SkillCarryDirEmptied(entries), dir) is { } empty) Directory.Delete(empty);
+    }
+
+    /// <summary>Removes the files of a skill from a folder, and the folder when that empties it (lean4 skillCarryClear).</summary>
+    internal static void SkillCarryClear(string tag, string skill, string otherName, string dir, IEnumerable<(string Name, string Written)> files)
+    {
+        foreach (var entry in files) SkillCarryRemoveFile(tag, skill, otherName, dir, entry);
+        SkillCarryRemoveEmpty(dir);
+    }
+
+    /// <summary>Removes one skill of one other harness: null, or why a file could not be removed (lean4 skillCarryRemoveTarget).</summary>
+    internal static string? SkillCarryRemoveTarget(string tag, string workspaceDir, (Harness Other, string Skill, IEnumerable<(string Name, string Written)> Files) target)
+    {
+        string dir = DirectoryName(HarnessSkillFile(workspaceDir, target.Other, target.Skill));
+        try
+        {
+            SkillCarryClear(tag, target.Skill, target.Other.Name, dir, target.Files);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return SkillCarryRemoveError(target.Skill, target.Other.Name, dir, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Removes the skills a tool writes from the skills folders of the other harnesses (a harness change leaves the earlier one's behind): `skills` are
+    /// the skill names with each file's name and the text this launch writes (launch commands substituted, line breaks as written); only a file identical
+    /// to that text goes, so a copy edited by the user is kept, and the folder it empties. `tag` is the tool's console tag. Null, or why a file could not
+    /// be removed (lean4 removeOtherHarnessSkills).
+    /// </summary>
+    internal static string? RemoveOtherHarnessSkills(string tag, string workspaceDir, Harness harness, IEnumerable<(string Skill, IEnumerable<(string Name, string Written)> Files)> skills) =>
+        SkillCarryTargets(harness, skills).Select(target => SkillCarryRemoveTarget(tag, workspaceDir, target)).FirstOrDefault(error => error != null);
+
+    // ---- Harness copies follow updates (PLAN_SKILLS_DOWNLOAD slice 6, A4) ----
+
+    /// <summary>The record the launcher writes beside a harness copy of a skill: the SHA-256 of every file it wrote (lean4 skillCarryWrittenName).</summary>
+    internal const string SkillCarryWrittenName = ".joint-written.json";
+
+    /// <summary>The record as JSON: `{"files": {"&lt;path&gt;": "&lt;sha256&gt;"}}` (lean4 skillCarryWrittenValue).</summary>
+    internal static JsonNode SkillCarryWrittenValue(IReadOnlyList<(string Path, string Hash)> files) => new JsonObject { ["files"] = new JsonObject(files.Select(SkillOciAST.SkillOci.KeptMember).Select(member => KeyValuePair.Create(member.Name, member.Value))) };
+
+    /// <summary>The record's text, as the launcher writes it (lean4 skillCarryWrittenText).</summary>
+    internal static string SkillCarryWrittenText(IReadOnlyList<(string Path, string Hash)> files) => SkillOciAST.SkillOci.Render(SkillCarryWrittenValue(files)) + "\n";
+
+    /// <summary>The files a record names, from its JSON; null when it is no record (lean4 skillCarryWrittenReadValue).</summary>
+    internal static List<(string Path, string Hash)>? SkillCarryWrittenReadValue(JsonElement root)
+    {
+        var members = JsonAST.Member(root, "files");
+        if (members.ValueKind != JsonValueKind.Object) return null;
+        var files = new List<(string Path, string Hash)>();
+        foreach (var member in members.EnumerateObject())
+        {
+            if (SkillOciAST.SkillOci.KeptRead(member.Name, member.Value) is not { } file) return null;
+            files.Add(file);
+        }
+        return files;
+    }
+
+    /// <summary>The files a record's text names, or why it cannot be read (lean4 skillCarryWrittenRead).</summary>
+    internal static (List<(string Path, string Hash)>? Files, SkillOciAST.SkillOci.SkillOciRecordProblem? Problem) SkillCarryWrittenRead(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            return SkillCarryWrittenReadValue(doc.RootElement) is { } files ? (files, null) : (null, SkillOciAST.SkillOci.SkillOciRecordProblem.NotRecord);
+        }
+        catch (JsonException)
+        {
+            return (null, SkillOciAST.SkillOci.SkillOciRecordProblem.NotJson);
+        }
+    }
+
+    /// <summary>The files a record names when there is one; none: the launcher wrote no file there that a refresh may delete (lean4 skillCarryRecordedFiles).</summary>
+    internal static IReadOnlyList<(string Path, string Hash)> SkillCarryRecordedFiles(IReadOnlyList<(string Path, string Hash)>? written) =>
+        written switch
+        {
+            null => Array.Empty<(string Path, string Hash)>(),
+            { } files => files,
+        };
+
+    /// <summary>Whether every file the launcher wrote still has the SHA-256 it wrote (`onDisk`: path, SHA-256 of the files there): the copy is unchanged
+    /// (lean4 skillCarryUnchanged).</summary>
+    internal static bool SkillCarryUnchanged(IReadOnlyList<(string Path, string Hash)> written, IReadOnlyList<(string Path, string Hash)> onDisk) =>
+        written.All(w => SkillOciAST.SkillOci.Lookup(onDisk, w.Path) == w.Hash);
+
+    /// <summary>Whether two file lists (path, SHA-256) name the same files with the same hashes (lean4 skillCarrySame).</summary>
+    internal static bool SkillCarrySame(IReadOnlyList<(string Path, string Hash)> a, IReadOnlyList<(string Path, string Hash)> b) =>
+        a.All(f => SkillOciAST.SkillOci.Lookup(b, f.Path) == f.Hash) && b.All(f => SkillOciAST.SkillOci.Lookup(a, f.Path) == f.Hash);
+
+    /// <summary>Whether a copy without a record is byte-equal to what the launcher writes now: it has every file of the source, with the same SHA-256
+    /// (lean4 skillCarryAdopt).</summary>
+    internal static bool SkillCarryAdopt(IReadOnlyList<(string Path, string Hash)> source, IReadOnlyList<(string Path, string Hash)> onDisk) =>
+        source.Count > 0 && source.All(f => SkillOciAST.SkillOci.Lookup(onDisk, f.Path) == f.Hash);
+
+    /// <summary>What a launch does with a harness copy of a skill (lean4 CopyAction).</summary>
+    internal enum CopyAction { Write, Refresh, Adopt, Current, Keep }
+
+    /// <summary>What to do with a harness copy: `source` the files the launcher would write (path, SHA-256), `written` the record beside the copy (null: no
+    /// record), `onDisk` the files of the copy with their SHA-256 (null: the copy is not there). A copy that is not there is written. One with a record is
+    /// refreshed when it is unchanged and the source differs, left as it is when it is unchanged and the same, and kept when a file of it changed. One
+    /// without a record is adopted (its record written, nothing else) when it is byte-equal to the source, and else kept: it cannot be told from an edit
+    /// (lean4 skillCarryAction).</summary>
+    internal static CopyAction SkillCarryAction(IReadOnlyList<(string Path, string Hash)> source, IReadOnlyList<(string Path, string Hash)>? written, IReadOnlyList<(string Path, string Hash)>? onDisk) =>
+        onDisk == null ? CopyAction.Write
+        : written != null ? (SkillCarryUnchanged(written, onDisk) ? (SkillCarrySame(source, written) ? CopyAction.Current : CopyAction.Refresh) : CopyAction.Keep)
+        : SkillCarryAdopt(source, onDisk) ? CopyAction.Adopt : CopyAction.Keep;
+
+    /// <summary>The paths a refresh deletes: files the launcher wrote that the source no longer has (lean4 skillCarryStale).</summary>
+    internal static List<string> SkillCarryStale(IReadOnlyList<(string Path, string Hash)> source, IReadOnlyList<(string Path, string Hash)> written) =>
+        written.Where(w => SkillOciAST.SkillOci.Lookup(source, w.Path) == null).Select(w => w.Path).ToList();
+
+    /// <summary>What is said of an edited copy that is kept (lean4 skillCarryKeptText).</summary>
+    internal static string SkillCarryKeptText(string harness, string skill, string folder) => $"{harness} keeps its edited copy of {skill}; delete {folder} to take the new one";
+
+    /// <summary>The SHA-256 of bytes as the manifests write it (lean4 skillCarryHash).</summary>
+    internal static string SkillCarryHash(byte[] bytes) => SkillManifestAST.SkillManifest.Hex(Sha256Native.Hash(bytes));
+
+    /// <summary>The SHA-256 of each of the files at `paths` under `dir` that is there (lean4 skillCarryReadHashes).</summary>
+    internal static List<(string Path, string Hash)> SkillCarryReadHashes(string dir, IEnumerable<string> paths)
+    {
+        var hashes = new List<(string Path, string Hash)>();
+        foreach (string path in paths)
+        {
+            string file = Combine(dir, path);
+            if (File.Exists(file) && !Directory.Exists(file)) hashes.Add((path, SkillCarryHash(File.ReadAllBytes(file))));
+        }
+        return hashes;
+    }
+
+    /// <summary>The record beside the harness copy in `dir`: null when it has none, else the files it names or why it cannot be read (lean4
+    /// skillCarryReadWritten). Files and Problem are both null only when there is no record.</summary>
+    internal static (List<(string Path, string Hash)>? Files, SkillOciAST.SkillOci.SkillOciRecordProblem? Problem)? SkillCarryReadWritten(string dir)
+    {
+        string file = Combine(dir, SkillCarryWrittenName);
+        return File.Exists(file) && !Directory.Exists(file) ? SkillCarryWrittenRead(File.ReadAllText(file)) : null;
+    }
+
+    /// <summary>What is said of a harness copy whose record cannot be read: it is kept, as an edited one is, for it cannot be told from an edit (lean4
+    /// skillCarryUnreadableText).</summary>
+    internal static string SkillCarryUnreadableText(string harness, string skill, string folder, SkillOciAST.SkillOci.SkillOciRecordProblem problem) =>
+        $"{harness} keeps its copy of {skill}: {SkillOciAST.SkillOci.RecordProblemMessage(SkillCarryWrittenName, problem)}; delete {folder} to take the new one";
+
+    /// <summary>Does what SkillCarryAction decides for the harness copy of a skill in `dir`, whose record names `written` (null: it has none): the files of
+    /// `source` (path, bytes) are written or refreshed and the record written, or only the record, or nothing; null, or what is said when an edited copy is
+    /// kept (lean4 skillCarryApplyRecorded).</summary>
+    internal static string? SkillCarryApplyRecorded(string harnessName, string skill, string dir, IReadOnlyList<(string Path, byte[] Bytes)> source,
+        IReadOnlyList<(string Path, string Hash)>? written)
+    {
+        var sourceHashes = source.Select(f => (f.Path, Hash: SkillCarryHash(f.Bytes))).ToList();
+        string recordFile = Combine(dir, SkillCarryWrittenName);
+        var copy = Directory.Exists(dir) ? SkillCarryReadHashes(dir, source.Select(f => f.Path).Concat(SkillCarryRecordedFiles(written).Select(f => f.Path))) : null;
+        switch (SkillCarryAction(sourceHashes, written, copy))
+        {
+            case CopyAction.Keep:
+                return SkillCarryKeptText(harnessName, skill, dir);
+            case CopyAction.Current:
+                return null;
+            case CopyAction.Adopt:
+                File.WriteAllText(recordFile, SkillCarryWrittenText(sourceHashes));
+                return null;
+            default:
+                foreach (string path in SkillCarryStale(sourceHashes, SkillCarryRecordedFiles(written))) File.Delete(Combine(dir, path));
+                foreach (var (path, bytes) in source)
+                {
+                    Directory.CreateDirectory(DirectoryName(Combine(dir, path)));
+                    File.WriteAllBytes(Combine(dir, path), bytes);
+                }
+                File.WriteAllText(recordFile, SkillCarryWrittenText(sourceHashes));
+                return null;
+        }
+    }
+
+    /// <summary>Does what SkillCarryAction decides for the harness copy of a skill in `dir` (SkillCarryApplyRecorded), after reading the record beside it: a
+    /// copy whose record cannot be read is kept and the problem said. Null, or what is said when a copy is kept (lean4 skillCarryApply).</summary>
+    internal static string? SkillCarryApply(string harnessName, string skill, string dir, IReadOnlyList<(string Path, byte[] Bytes)> source)
+    {
+        var record = SkillCarryReadWritten(dir);
+        if (record is not { } read) return SkillCarryApplyRecorded(harnessName, skill, dir, source, null);
+        return read.Problem is { } problem ? SkillCarryUnreadableText(harnessName, skill, dir, problem) : SkillCarryApplyRecorded(harnessName, skill, dir, source, read.Files);
+    }
+
+    /// <summary>Writes the harness copy of one carried skill (SkillCarryApply) from its source files and says so, each line after `[tag]`; a copy written
+    /// for the first time names each of its files. Null, or why a file could not be written (lean4 skillCarryCopy).</summary>
+    internal static string? SkillCarryCopy(string tag, string workspaceDir, Harness harness, string skill, IReadOnlyList<(string Path, byte[] Bytes)> source)
+    {
+        string dir = DirectoryName(HarnessSkillFile(workspaceDir, harness, skill));
+        bool fresh = !Directory.Exists(dir);
+        try
+        {
+            if (SkillCarryApply(harness.Name, skill, dir, source) is { } line) Console.WriteLine($"[{tag}] {line}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Error: could not write the {skill} skill to {dir} ({e.Message}); run the launcher from a folder you can write to.";
+        }
+        if (fresh)
+            foreach (var (name, _) in source) Console.WriteLine($"[{tag}] installed the {skill} skill's {name} for {harness.Name}: {Combine(dir, name)}");
+        return null;
+    }
+
+    /// <summary>The files of a harness copy a removal may delete: those of the record when the copy is unchanged (every file still as written), none and
+    /// why when it is edited or has no record. `onDisk` the files of the copy (path, SHA-256) (lean4 skillCarryRemovable).</summary>
+    internal static bool SkillCarryRemovable(IReadOnlyList<(string Path, string Hash)>? written, IReadOnlyList<(string Path, string Hash)> onDisk) =>
+        written != null && SkillCarryUnchanged(written, onDisk);
+
+    /// <summary>Whether a removal of the skill deletes a harness copy: an unchanged one always, an edited one or one with no record only with `--yes`
+    /// (lean4 skillCarryDeleteCopy).</summary>
+    internal static bool SkillCarryDeleteCopy(bool removable, bool yes) => removable || yes;
+
+    /// <summary>What is said of a harness copy a removal keeps (lean4 skillCarryKeptByRemoveText).</summary>
+    internal static string SkillCarryKeptByRemoveText(string harness, string skill, string folder) =>
+        $"{harness} keeps its copy of {skill} in {folder}: it was edited or has no record (--yes removes it too)";
+
+    /// <summary>What is said of a harness copy a removal keeps, whose record cannot be read (lean4 skillCarryKeptUnreadableByRemoveText).</summary>
+    internal static string SkillCarryKeptUnreadableByRemoveText(string harness, string skill, string folder, SkillOciAST.SkillOci.SkillOciRecordProblem problem) =>
+        $"{harness} keeps its copy of {skill} in {folder}: {SkillOciAST.SkillOci.RecordProblemMessage(SkillCarryWrittenName, problem)} (--yes removes it too)";
+
+    /// <summary>The files of the record when it can be read; null when the copy has no record or its record cannot be read (a removal then keeps the copy
+    /// unless `--yes`, and says why) (lean4 skillCarryRecordedOnly).</summary>
+    internal static IReadOnlyList<(string Path, string Hash)>? SkillCarryRecordedOnly((List<(string Path, string Hash)>? Files, SkillOciAST.SkillOci.SkillOciRecordProblem? Problem)? record) =>
+        record switch
+        {
+            null => null,
+            { Problem: not null } => null,
+            { } read => read.Files,
+        };
+
+    /// <summary>The names of the skills the tool carries, the embedded ones first (the names `--remove-skill` refuses) (lean4 skillCarryNames).</summary>
+    internal static List<string> SkillCarryNames(IEnumerable<JointSkill> embedded, IEnumerable<FolderSkill> folder) =>
+        embedded.Select(skill => skill.Name).Concat(folder.Select(skill => skill.Name)).ToList();
+
+    /// <summary>One more harness's copy folder in the list of (harness names, folder): a folder already there gains the harness's name ("codex/pi") (lean4
+    /// skillCarryAddCopyFolder).</summary>
+    internal static List<(string Harness, string Dir)> SkillCarryAddCopyFolder(List<(string Harness, string Dir)> copies, string harness, string dir) =>
+        copies.Any(copy => copy.Dir == dir)
+            ? copies.Select(copy => copy.Dir == dir ? (copy.Harness + "/" + harness, dir) : copy).ToList()
+            : copies.Append((harness, dir)).ToList();
+
+    /// <summary>The folders of a skill's harness copies in the working folder, with the names of the harnesses that share each (codex and pi share one)
+    /// (lean4 skillCarryCopyFolders).</summary>
+    internal static List<(string Harness, string Dir)> SkillCarryCopyFolders(string workspaceDir, string name) =>
+        Harnesses().Aggregate(new List<(string Harness, string Dir)>(), (copies, h) => SkillCarryAddCopyFolder(copies, h.Name, DirectoryName(HarnessSkillFile(workspaceDir, h, name))));
 }
 
 /// <summary>
@@ -1464,6 +3894,25 @@ static class FeedbackAST
         /// <summary>What a launcher prints when its log cannot be written: the launch goes on, the log stops.</summary>
         public static string LauncherLogFailedLine(string tag, string file, string why) =>
             $"[{tag}] the launcher log {file} cannot be written ({why}); the launch goes on without it.";
+
+        /// <summary>The environment variable that names the user: USERNAME on Windows, USER elsewhere (lean4 feedbackUserVariable).</summary>
+        public static string UserVariable(bool windows) => windows ? "USERNAME" : "USER";
+
+        /// <summary>The program that opens a link or a folder where there is no shell execute: `open` on macOS, `xdg-open` elsewhere (lean4 feedbackOpenProgram).</summary>
+        public static string OpenProgram(bool osx) => osx ? "open" : "xdg-open";
+
+        /// <summary>The exit code of --feedback-send: 1 when the mail program did not open (it has a problem), else 0 (lean4 feedbackSendExit).</summary>
+        public static int SendExit(string? mailProblem) => mailProblem != null ? 1 : 0;
+
+        /// <summary>Whether opening the log's folder is skipped: the log has stopped, or it already has its folder (the folder is opened once) (lean4 launcherLogOpenSkipped).</summary>
+        public static bool LauncherLogOpenSkipped(bool stopped, string? file) => stopped || file != null;
+
+        /// <summary>Whether the log still waits for its folder: it has not stopped and no folder was given (lean4 launcherLogWaits).</summary>
+        public static bool LauncherLogWaits(bool stopped, string? file) => !stopped && file == null;
+
+        /// <summary>The lines held before the folder is known after a text: unchanged when the text ended no line, else with the text's kept lines added (lean4 launcherLogHeldAfter).</summary>
+        public static List<string> LauncherLogHeldAfter(List<string> held, IReadOnlyList<string> lines, string kept) =>
+            lines.Count == 0 ? held : held.Append(kept).ToList();
     }
 }
 
@@ -1544,7 +3993,7 @@ static class LauncherLogAST
                 s.Pending = rest;
                 if (s.File is not string file)
                 {
-                    if (lines.Count != 0) s.Held.Add(kept);
+                    s.Held = FeedbackAST.Feedback.LauncherLogHeldAfter(s.Held, lines, kept);
                 }
                 else if ((lines.Count == 0 ? null : WriteLines(file, kept)) is string reason)
                 {
@@ -1607,7 +4056,7 @@ static class LauncherLogAST
             lock (log.State)
             {
                 LauncherLogState s = log.State;
-                if (s.Stopped || s.File != null) return;
+                if (FeedbackAST.Feedback.LauncherLogOpenSkipped(s.Stopped, s.File)) return;
                 if (Prepare(file, string.Concat(s.Held)) is string reason)
                 {
                     s.Held = new();
@@ -1626,7 +4075,7 @@ static class LauncherLogAST
         /// <summary>Whether the log still waits for its folder: it has not stopped and no folder was given.</summary>
         public static bool Waiting(LauncherLogHandle log)
         {
-            lock (log.State) return !log.State.Stopped && log.State.File == null;
+            lock (log.State) return FeedbackAST.Feedback.LauncherLogWaits(log.State.Stopped, log.State.File);
         }
 
         /// <summary>Whether the last text printed did not end its line.</summary>
@@ -3560,6 +6009,40 @@ class ArshuCostAST
     /// <summary>What a watch that did not get the lock says: another watcher holds it.</summary>
     internal static string? AlreadyWatching(bool acquired, int owner) => acquired ? null : $"already watching, pid {owner}";
 
+    /// <summary>The folder of the store that holds the watcher's copies of its program, one folder per build.</summary>
+    internal const string WatcherFolder = "watcher";
+
+    /// <summary>Where the watch of a folder keeps the copies of its program: &lt;folder&gt;/.joint-cost/watcher.</summary>
+    internal static string WatcherRoot(string folder) => Combine(Combine(folder, StoreFolder), WatcherFolder);
+
+    /// <summary>The name of a build's copy: the size of the program (of its assembly here) and the ticks of its last write.</summary>
+    internal static string WatcherKey(long size, Instant written) => $"{size}-{(written - DateTimeOffset.UnixEpoch).Ticks}";
+
+    /// <summary>The mark of a copy being made: &lt;build&gt;.staging&lt;pid&gt;.</summary>
+    internal const string StagingMark = ".staging";
+
+    /// <summary>How old a copy in the making may be before it is taken as abandoned: ten minutes.</summary>
+    internal static readonly TimeSpan StagingAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>Whether a copy folder of another build is removed: any but a copy in the making younger than StagingAge (another launch's).</summary>
+    internal static bool Prunable(string name, Instant written, Instant now) =>
+        name.Split(StagingMark).Length == 1 || now - written >= StagingAge;
+
+    /// <summary>The watch log line of a watch that moved to its copy.</summary>
+    internal static string MovedText(string copy) => $"watch moved to {copy}";
+
+    /// <summary>The mark of a copy folder set aside to be removed: &lt;build&gt;.removed&lt;pid&gt;.</summary>
+    internal const string RemovedMark = ".removed";
+
+    /// <summary>Where a copy folder is set aside before it is removed: &lt;folder&gt;.removed&lt;pid&gt;, or the folder itself when it was set
+    /// aside already (a copy a watcher still ran from when it was moved, which only now can go), so its name never grows.</summary>
+    internal static string AsideOf(string folder, int pid) =>
+        folder.Split(RemovedMark).Length == 1 ? $"{folder}{RemovedMark}{pid}" : folder;
+
+    /// <summary>The watch log line of a copy of another build that could not be removed (a watcher still runs from it): a later watch
+    /// removes it.</summary>
+    internal static string KeptText(string folder, string reason) => $"watch copy kept: {folder} ({reason})";
+
     /// <summary>The end of a round of a cancelled watch: the exit code 0 after its final snapshot.</summary>
     internal static int? CancelExit(bool cancelled) => cancelled ? 0 : null;
 
@@ -4158,9 +6641,103 @@ class ArshuCostAST
         return rows;
     }
 
-    /// <summary>The watcher of one harness until it ends.</summary>
+    /// <summary>Copies the program's files into a build folder: staged in &lt;build&gt;.staging&lt;pid&gt;, then moved into place, so a build
+    /// folder that exists is complete. When another watch made the same copy first, this one's staging is removed.</summary>
+    private static void StageCopy(string build, List<string> files, int pid)
+    {
+        string staging = $"{build}{StagingMark}{pid}";
+        MakeDir(staging);
+        foreach (var file in files) File.Copy(file, Combine(staging, Path.GetFileName(file)), true);
+        try { Directory.Move(staging, build); }
+        catch (IOException) when (DirExists(build)) { Directory.Delete(staging, true); }
+    }
+
+    /// <summary>Removes one copy folder, set aside first (AsideOf), so a build folder is either whole or gone. A copy a watcher still
+    /// runs from cannot be removed (its program is in use; Windows may also refuse to move it): the line that says so is returned for
+    /// the watch log, and a later watch removes the rest.</summary>
+    private static string? RemoveCopy(string folder, int pid)
+    {
+        try
+        {
+            string aside = AsideOf(folder, pid);
+            if (aside != folder) Directory.Move(folder, aside);
+            Directory.Delete(aside, true);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return KeptText(folder, e.Message); }
+    }
+
+    /// <summary>Removes the copies of other builds from the copies' folder (Prunable: a copy in the making is left to its watch); the
+    /// lines of the copies kept.</summary>
+    private static List<string> PruneCopies(string root, string key, int pid)
+    {
+        Instant now = DateTimeOffset.UtcNow;
+        return Directory.GetDirectories(root)
+            .Where(folder => Path.GetFileName(folder) != key && Prunable(Path.GetFileName(folder), LastWrite(folder), now))
+            .Select(folder => RemoveCopy(folder, pid)).OfType<string>().ToList();
+    }
+
+    /// <summary>The program the watch copies: what names its build, the file the copy runs, the files copied, and whether the copy starts
+    /// through the dotnet host. A managed build (dotnet run's output) is its own files (its assembly, the apphost unless the dotnet host
+    /// started it, runtimeconfig, deps) named by the assembly; a NativeAOT binary, which has no assembly beside it, is all four alone.
+    /// (RuntimeFeature cannot tell them apart: dotnet run builds a file-based program with the AOT feature switches on.)</summary>
+    private static (string Identity, string Run, List<string> Files, bool Host) ProgramFiles()
+    {
+        string program = Environment.ProcessPath ?? throw new IOException("the path of this program is unknown");
+        string dir = AppContext.BaseDirectory, name = AppDomain.CurrentDomain.FriendlyName;
+        string assembly = Path.Combine(dir, name + ".dll");
+        if (!File.Exists(assembly)) return (program, program, new List<string> { program }, false);
+        bool host = Path.GetFileNameWithoutExtension(program).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+        var files = new List<string> { assembly };
+        if (!host) files.Add(program);
+        files.AddRange(new[] { Path.Combine(dir, name + ".runtimeconfig.json"), Path.Combine(dir, name + ".deps.json") }.Where(File.Exists));
+        return (assembly, host ? assembly : program, files, host);
+    }
+
+    /// <summary>Starts the copy with the watch's arguments (through the dotnet host when that started this one); it outlives this
+    /// process, which does not wait for it. Hidden on Windows; elsewhere it keeps this process's streams, which the launcher detached.</summary>
+    private static void StartCopy(string copy, bool host, string[] args)
+    {
+        var start = new ProcessStartInfo(host ? "dotnet" : copy);
+        if (host) start.ArgumentList.Add(copy);
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        if (OperatingSystem.IsWindows()) { start.UseShellExecute = true; start.WindowStyle = ProcessWindowStyle.Hidden; }
+        try { Process.Start(start)?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception e) { throw new IOException($"cannot start {copy} ({e.Message})", e); }
+    }
+
+    /// <summary>The watch runs from a copy of its program in the folder's .joint-cost/watcher, made once per build, never from the
+    /// program's own build: it outlives the session by up to its idle time, and a rebuild or an update of the program meanwhile must not
+    /// find it in use (skills-sim 2026-12-14). A watch started elsewhere copies the program, starts the copy with the same arguments
+    /// (this process's own: a launcher that carries the reader passes --cost too), logs the move and ends with 0; null when this
+    /// process is the copy (its program lies under the copies' folder), which watches.</summary>
+    private static int? MoveWatch(string folder, string harness)
+    {
+        var (identity, run, files, host) = ProgramFiles();
+        string root = WatcherRoot(folder);
+        if (UnderFolder(Path.GetDirectoryName(identity)!, root)) return null;
+        string key = WatcherKey(new FileInfo(identity).Length, LastWrite(identity));
+        string build = Combine(root, key);
+        int pid = ProcessId();
+        if (!DirExists(build))
+        {
+            MakeDir(root);
+            File.WriteAllText(Combine(root, ".gitignore"), "*\n");
+            StageCopy(build, files, pid);
+        }
+        var kept = PruneCopies(root, key, pid);
+        string copy = Combine(build, Path.GetFileName(run));
+        StartCopy(copy, host, Environment.GetCommandLineArgs()[1..]);
+        string log = WatchPaths(folder, harness).Log;
+        Instant now = DateTimeOffset.UtcNow;
+        foreach (var line in kept.Append(MovedText(copy))) AppendLog(log, LogLine(now, line));
+        return 0;
+    }
+
+    /// <summary>The watcher of one harness until it ends; a watch not yet running from its copy moves there first.</summary>
     private static int RunWatch(CostArgs a, string folder, string home, (string Harness, TimeSpan Interval, TimeSpan Idle) target)
     {
+        if (MoveWatch(folder, target.Harness) is int moved) return moved;
         using var cancel = new CancellationTokenSource();
         InstallCancel(cancel);
         try { return Watch(folder, target.Harness, target.Interval, target.Idle, () => WatchSnapshot(a, folder, home), rows => LatestChange(home, folder, target.Harness, rows), cancel.Token); }
@@ -4553,9 +7130,10 @@ class RunJointLauncher
     /// (FindBrowser's order) or the path of a Chromium-based browser.
     /// </summary>
     sealed record JointDefaults(string DefaultHarness, string DefaultSkill, string DefaultPosition, string DefaultRatio,
-        IReadOnlyDictionary<string, string> Skills, string DefaultBrowser, string SkillsRemote);
+        IReadOnlyDictionary<string, string> Skills, string DefaultBrowser, string SkillsRemote, string LauncherRemote);
 
-    private static readonly JointDefaults InitialDefaults = new("", "", "left:right", "1:2", new Dictionary<string, string>(), "", "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills");
+    private static readonly JointDefaults InitialDefaults = new("", "", "left:right", "1:2", new Dictionary<string, string>(), "", "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills",
+        "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main");
     private static readonly string[] DefaultsKeys = { "DefaultHarness", "DefaultSkill", "DefaultPosition", "DefaultRatio", "DefaultBrowser" };
 
     /// <summary>Every line the launcher prints is kept, with its UTC time, in .joint/joint-launcher/launcher.log (LauncherLogAST): the log is told the
@@ -4575,8 +7153,8 @@ class RunJointLauncher
                 Console.WriteLine(CdpPortError);
                 return 1;
             }
-            string? harnessName = null, skillName = null, skillArgs = null, position = null, ratio = null, groupName = null;
-            bool doctor = false, newTerminal = false, showStatusPage = false, feedback = false, feedbackSend = false;
+            string? harnessName = null, skillName = null, skillArgs = null, position = null, ratio = null, groupName = null, updateSkill = null, installSkill = null, removeSkill = null;
+            bool doctor = false, newTerminal = false, showStatusPage = false, feedback = false, feedbackSend = false, yes = false;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
@@ -4586,7 +7164,8 @@ class RunJointLauncher
                 else if (a == "--status-page") showStatusPage = true;
                 else if (a == "--feedback") feedback = true;
                 else if (a == "--feedback-send") feedbackSend = true;
-                else if (a is "--harness" or "--skill" or "--skillargs" or "--position" or "--ratio" or "--group")
+                else if (a == "--yes") yes = true;
+                else if (a is "--harness" or "--skill" or "--skillargs" or "--position" or "--ratio" or "--group" or "--update-skill" or "--install-skill" or "--remove-skill")
                 {
                     if (++i >= args.Length)
                     {
@@ -4599,6 +7178,9 @@ class RunJointLauncher
                     else if (a == "--skillargs") skillArgs = args[i].Trim();
                     else if (a == "--position") position = args[i].ToLowerInvariant();
                     else if (a == "--group") groupName = args[i].Trim();
+                    else if (a == "--update-skill") updateSkill = args[i];
+                    else if (a == "--install-skill") installSkill = args[i];
+                    else if (a == "--remove-skill") removeSkill = args[i];
                     else ratio = args[i];
                 }
                 else
@@ -4619,6 +7201,18 @@ class RunJointLauncher
             // --status-page opens no session: it writes the open session's first page again and opens it in a new tab.
             if (showStatusPage && !doctor) return ShowStatusPage(Directory.GetCurrentDirectory());
             bool skipHarness = !doctor && !newTerminal && (caller != null || Console.IsInputRedirected);
+            // --update-skill replaces the changed files of an installed catalog skill and opens no session.
+            if (updateSkill != null && !doctor) return UpdateCatalogSkill(Directory.GetCurrentDirectory(), updateSkill, yes);
+            // --install-skill installs the skill an OCI manifest describes and --remove-skill removes an installed one; neither opens a session.
+            if (installSkill != null && !doctor) return SkillDownloadIO.InstallRef("joint-launcher", FindSkillsFolder(), installSkill, yes, Console.IsInputRedirected);
+            if (removeSkill != null && !doctor) return RemoveSkillRun(Directory.GetCurrentDirectory(), removeSkill, yes);
+            // The free catalog skill --skill names is downloaded before anything refuses the launch, so inside a harness `--skill <name> --yes`
+            // installs it for loading here (--doctor, --status-page, --feedback and --feedback-send change nothing).
+            if (!doctor && !feedback && !feedbackSend && !showStatusPage)
+            {
+                DefaultCatalogSkills(Directory.GetCurrentDirectory(), yes);
+                EnsureCatalogSkill(Directory.GetCurrentDirectory(), skillName, yes);
+            }
             if (skipHarness && (skillName != null || skillArgs != null || groupName != null))
             {
                 Console.WriteLine(caller != null
@@ -4716,8 +7310,6 @@ class RunJointLauncher
                     return 1;
                 }
             }
-            // A folder skill neither the harness's skills folder nor the skills folder holds is downloaded (not by --doctor, which changes nothing).
-            if (harness != null && LostSkills(workspaceDir, harness, FindSkillsFolder()).Count > 0) FetchMissingSkills(FindSkillsFolder(), defaults.SkillsRemote);
             // Only a launch that opens its own harness makes the defaults file, so only that one is a first run; inside a harness it would say so every time.
             if (!File.Exists(defaultsFile) && !skipHarness) Doctor(workspaceDir, defaultsFile, harnessName, firstRun: true);
             // 3. The embedded skills in the harness's skills folder (a copy already there is kept).
@@ -4922,7 +7514,7 @@ class RunJointLauncher
             {
                 Console.WriteLine(browser.HasExited
                     ? $"Error: the browser exited with code {browser.ExitCode} before its DevTools protocol answered on 127.0.0.1:{CdpPort}." +
-                      (isWindows ? "" : $"\nIts output ({browserLog}):\n{TailOf(browserLog)}")
+                      (isWindows ? "" : $"\nIts output ({browserLog}):\n{TailOf(browserLog)}") + InCodexSandbox()
                     : $"Error: the browser opened but its DevTools protocol never answered on 127.0.0.1:{CdpPort}.");
                 CloseSession(browser);
                 return 1;
@@ -4971,7 +7563,19 @@ class RunJointLauncher
                 Console.WriteLine($"[joint-launcher] this terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}; exiting it closes the browser.");
                 // Windows ends this process as soon as the handler returns, so closing the console closes the browser in the handler.
                 using var hungUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => CloseSession(browser));
-                int exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
+                // The first page's Install buttons ask this process while the harness runs (owner 2026-12-14); what the answers print goes to the log.
+                var serving = SkillDownloadIO.PageServe("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, deskDir, FindSkillsFolder(), statusPage,
+                    new Uri(statusPage).AbsoluteUri, FeedbackFacts(LaunchCommand()), () => StatusPageGet(CdpPort, "/json/list"), () => WithSkills(File.ReadAllText(statusPage), workspaceDir, defaults, deskDir),
+                    text => LauncherLog.TakeText("joint-launcher", log, text));
+                int exitCode;
+                try
+                {
+                    exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
+                }
+                finally
+                {
+                    SkillDownloadIO.PageStop(serving);
+                }
                 CloseSession(browser);
                 RemoveSessionFile(sessionFile);
                 return exitCode;
@@ -5144,6 +7748,23 @@ class RunJointLauncher
                 for (int pid = harness; chain.Count < MaxParents && processes.TryGetValue(pid, out var process); pid = process.Parent)
                     chain.Add((pid, Path.GetFileNameWithoutExtension(process.Name).ToLowerInvariant()));
             }
+            // A pipeline in a harness's Git bash (pi's shell tool: `timeout 120 dotnet run ... | tail`) runs the launch under a forked subshell that has
+            // exited, which ends the walk short of the harness. The processes on this console still lead there: the one whose parent is alive and not on
+            // the console is the shell the harness started, and the walk goes on from it.
+            else if (!chain.Exists(p => p.Name == "windowsterminal") && !chain.Exists(p => Multiplexers.Contains(p.Name)))
+            {
+                var attached = new uint[64];
+                uint count = GetConsoleProcessList(attached, (uint)attached.Length);
+                var onConsole = attached.Take((int)Math.Min(count, (uint)attached.Length)).Select(id => (int)id).ToHashSet();
+                foreach (int root in onConsole)
+                {
+                    if (chain.Exists(p => p.Pid == root) || !processes.TryGetValue(root, out var start) || onConsole.Contains(start.Parent) || !processes.ContainsKey(start.Parent))
+                        continue;
+                    for (int pid = root; chain.Count < MaxParents && processes.TryGetValue(pid, out var process); pid = process.Parent)
+                        chain.Add((pid, Path.GetFileNameWithoutExtension(process.Name).ToLowerInvariant()));
+                    break;
+                }
+            }
             return chain;
         }
         for (int pid = Environment.ProcessId; pid > 1 && chain.Count < MaxParents;)
@@ -5188,6 +7809,8 @@ class RunJointLauncher
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+    [DllImport("kernel32.dll")]
+    static extern uint GetConsoleProcessList([Out] uint[] processes, uint count);
     [DllImport("kernel32.dll", EntryPoint = "Process32FirstW", CharSet = CharSet.Unicode)]
     static extern bool Process32First(IntPtr snapshot, ref ProcessEntry32 entry);
     [DllImport("kernel32.dll", EntryPoint = "Process32NextW", CharSet = CharSet.Unicode)]
@@ -5810,6 +8433,14 @@ Answer 'refused no new window appeared'
     /// keeps the tab at a prompt in the workspace when the harness exits; cmd resolves the harness's .exe or .cmd from
     /// PATH; the prompt holds no cmd or wt metacharacter (SkillPrompt).
     /// </summary>
+    /// <summary>
+    /// The hint for a start that failed inside Codex (CODEX_THREAD_ID): Codex runs its shell commands in a sandbox, where on Windows the
+    /// browser exits at once and wt.exe is denied; the launch works when Codex runs the command outside the sandbox. Empty elsewhere.
+    /// </summary>
+    static string InCodexSandbox() => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CODEX_THREAD_ID")) ? "" :
+        "\nThis runs inside Codex, whose sandbox stops the browser and the terminal from starting: run the launcher outside the sandbox" +
+        " (approve running the command without the sandbox, or start codex with --sandbox danger-full-access).";
+
     static string? OpenWindowsTerminal(string workspaceDir, string title, string harnessCommand, string skillPrompt, Rect area)
     {
         var terminalsBefore = new HashSet<IntPtr>(TopLevelWindows(TerminalWindowClass));
@@ -5818,8 +8449,13 @@ Answer 'refused no new window appeared'
             wt.ArgumentList.Add(arg);
         if (skillPrompt.Length > 0) wt.ArgumentList.Add(skillPrompt);
         // wt.exe hands the window to WindowsTerminal.exe and exits, so the new window is found as the one that was not
-        // there before.
-        Process.Start(wt)?.Dispose();
+        // there before. A start that is refused (a harness's sandbox denies the WindowsApps alias) is an error the caller
+        // reports and closes the browser on, not an exception that leaves the browser open and the log without a line.
+        try { Process.Start(wt)?.Dispose(); }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return $"Error: cannot start Windows Terminal (wt.exe: {e.Message})." + InCodexSandbox();
+        }
         if (WaitForWindow(TerminalWindowClass, hwnd => !terminalsBefore.Contains(hwnd)) is not IntPtr window)
             return NeverAppeared("the Windows Terminal window");
         Place(window, area);
@@ -5980,76 +8616,6 @@ Answer 'refused no new window appeared'
             : PlaywrightPackage(workspaceDir) == null ? "Playwright is not installed (node <skills folder>/joint-browser/browser.mjs setup)" : null;
     }
 
-    static readonly HttpClient SkillHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
-
-    /// <summary>Downloads one address: its bytes, else why not (an HTTP error status fails, as curl -f does).</summary>
-    static (byte[]? Body, string Why) Download(string url)
-    {
-        try
-        {
-            using var response = SkillHttp.GetAsync(url).GetAwaiter().GetResult();
-            return response.IsSuccessStatusCode ? (response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult(), "") : (null, $"HTTP {(int)response.StatusCode}");
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        {
-            return (null, e.Message);
-        }
-    }
-
-    /// <summary>Downloads one file to dest; null, or why not.</summary>
-    static string? FetchFile(string url, string dest)
-    {
-        var (body, why) = Download(url);
-        if (body == null) return why;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            File.WriteAllBytes(dest, body);
-            return null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return e.Message;
-        }
-    }
-
-    /// <summary>The skills to download: those the manifest at SkillsRemote lists, else the built-in list with the reason the manifest was not used.</summary>
-    static (FolderSkill[] Skills, string Note) FetchSkillList(string remote)
-    {
-        string url = SkillFetch.ManifestUrl(remote);
-        var (body, why) = Download(url);
-        if (body == null) return (FolderSkills, $"could not read {url} ({why})");
-        var (skills, problem) = SkillFetch.ParseManifest(Encoding.UTF8.GetString(body));
-        return skills != null ? (skills, "") : (FolderSkills, $"{url} is no skill manifest ({SkillFetch.ProblemMessage(problem!.Value)})");
-    }
-
-    /// <summary>
-    /// Downloads the files of the listed skills that the skills folder lacks, from SkillsRemote: a binary-only install has no skills folder beside it,
-    /// and joint-launcher and joint-browser are not embedded. A file already there is the user's and is kept. True when a file was written; a failure
-    /// is printed with its address and the launch goes on without that skill.
-    /// </summary>
-    static bool FetchMissingSkills(string skillsFolder, string remote)
-    {
-        if (remote.Length == 0) return false;
-        var (skills, note) = FetchSkillList(remote);
-        if (note.Length > 0) Console.WriteLine($"[joint-launcher] skill manifest not used: {note}; the built-in list is used.");
-        var missing = SkillFetch.Missing(skills, (name, file) => File.Exists(Path.Combine(skillsFolder, name, file)));
-        if (missing.Count == 0) return false;
-        Console.WriteLine($"[joint-launcher] downloading {missing.Count} skill file(s) from {remote} into {skillsFolder}");
-        bool wrote = false;
-        foreach (var (name, file) in missing)
-        {
-            string url = SkillFetchFile.Url(remote, name, file);
-            if (FetchFile(url, Path.Combine(skillsFolder, name, file)) is { } why) Console.WriteLine($"[joint-launcher] could not download {url}: {why}");
-            else
-            {
-                Console.WriteLine($"[joint-launcher] downloaded {name}/{file}");
-                wrote = true;
-            }
-        }
-        return wrote;
-    }
-
     /// <summary>
     /// The defaults file's values, or the initial defaults when the file does not exist yet. A file that exists but
     /// lacks a key, holds a value of the wrong kind or a value a launch would refuse (DefaultHarness not supported,
@@ -6147,12 +8713,27 @@ Answer 'refused no new window appeared'
                 }
                 skillsRemote = TextAST.AsciiTrim(remoteElement.GetString()!);
             }
-            if (!SkillCore.ValidSkillsRemote(skillsRemote))
+            if (!SkillCore.ValidRemoteOrLocal(skillsRemote))
             {
-                error = Fix($"has SkillsRemote '{skillsRemote}' (use \"\" for no download, or an https URL of letters, digits and . _ ~ / -)");
+                error = Fix($"has SkillsRemote '{skillsRemote}' (use \"\" for no download, an https URL of letters, digits and . _ ~ / -, or http://127.0.0.1:<port>/ for a local test server)");
                 return null;
             }
-            return new JointDefaults(harness, defaultSkill, position, values["DefaultRatio"], skills, values["DefaultBrowser"], skillsRemote);
+            string launcherRemote = InitialDefaults.LauncherRemote;
+            if (doc.RootElement.TryGetProperty("LauncherRemote", out var launcherElement))
+            {
+                if (launcherElement.ValueKind != JsonValueKind.String)
+                {
+                    error = Fix("has no string LauncherRemote");
+                    return null;
+                }
+                launcherRemote = TextAST.AsciiTrim(launcherElement.GetString()!);
+            }
+            if (!SkillCore.ValidRemoteOrLocal(launcherRemote))
+            {
+                error = Fix($"has LauncherRemote '{launcherRemote}' (use \"\" for no update check, an https URL of letters, digits and . _ ~ / -, or http://127.0.0.1:<port>/ for a local test server)");
+                return null;
+            }
+            return new JointDefaults(harness, defaultSkill, position, values["DefaultRatio"], skills, values["DefaultBrowser"], skillsRemote, launcherRemote);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)   // GetString() throws the latter on a lone surrogate escape
         {
@@ -6175,6 +8756,7 @@ Answer 'refused no new window appeared'
         json.WriteEndObject();
         json.WriteString("DefaultBrowser", defaults.DefaultBrowser);
         json.WriteString("SkillsRemote", defaults.SkillsRemote);
+        json.WriteString("LauncherRemote", defaults.LauncherRemote);
         json.WriteEndObject();
     }
 
@@ -6337,40 +8919,38 @@ Answer 'refused no new window appeared'
             : $"{InstallSkill} downloads them from {remote} (SkillsRemote in {DefaultsFileName})");
 
     /// <summary>
-    /// Writes each skill file the harness's skills folder lacks, an embedded skill's from the tool and a folder skill's from
-    /// skillsFolder; a copy already there is the user's and is kept. Null, or why a file could not be written.
+    /// Writes the harness copy of each carried skill (the shared SkillCarryApply): an embedded skill's files from the tool and a folder skill's from
+    /// skillsFolder. A copy is written when missing, refreshed when the source differs and nobody changed it, adopted when it equals what this launch
+    /// writes, and kept (and named once) when it was edited; the `.joint-written.json` record says what was written. Null, or why a file could not be written.
     /// </summary>
     static string? InstallSkills(string workspaceDir, Harness harness, string skillsFolder)
     {
-        string? Write(string skill, string name, Func<string> text)
+        byte[] Carried(string text) => new UTF8Encoding(false).GetBytes(LaunchText(text).ReplaceLineEndings("\n"));
+        string? Apply(string skill, IReadOnlyList<(string Path, byte[] Bytes)> source)
         {
             string dir = Path.GetDirectoryName(HarnessSkillFile(workspaceDir, harness, skill))!;
-            string file = Path.Combine(dir, name);
-            if (File.Exists(file)) return null;
+            bool fresh = !Directory.Exists(dir);
             try
             {
-                Directory.CreateDirectory(dir);
-                File.WriteAllText(file, LaunchText(text()).ReplaceLineEndings("\n"), new UTF8Encoding(false));
+                if (SkillCarryApply(harness.Name, skill, dir, source) is { } line) Console.WriteLine($"[joint-launcher] {line}");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return $"Error: could not write the {skill} skill's {name} to {file} ({e.Message}); run the launcher from a folder you can write to.";
+                return $"Error: could not write the {skill} skill to {dir} ({e.Message}); run the launcher from a folder you can write to.";
             }
-            Console.WriteLine($"[joint-launcher] installed the {skill} skill's {name} for {harness.Name}: {file}");
+            if (fresh)
+                foreach (var (name, _) in source) Console.WriteLine($"[joint-launcher] installed the {skill} skill's {name} for {harness.Name}: {Path.Combine(dir, name)}");
             return null;
         }
         foreach (var skill in EmbeddedSkills)
-            foreach (var (name, text) in skill.Files())
-                if (Write(skill.Name, name, () => text + "\n") is string error) return error;
+            if (Apply(skill.Name, skill.Files().Select(file => (file.Name, Carried(file.Text + "\n"))).ToList()) is string error) return error;
         foreach (var skill in FolderSkills)
         {
             if (!FolderHolds(skillsFolder, skill) && !SkillInstalled(workspaceDir, harness, skill.Name, skill.Files))
                 Console.WriteLine($"[joint-launcher] the {skill.Name} skill is not in {skillsFolder}; --doctor says how to get it.");
-            foreach (string name in skill.Files)
-            {
-                string source = Path.Combine(skillsFolder, skill.Name, name);
-                if (File.Exists(source) && Write(skill.Name, name, () => File.ReadAllText(source)) is string error) return error;
-            }
+            var held = skill.Files.Where(name => File.Exists(Path.Combine(skillsFolder, skill.Name, name))).ToList();
+            if (held.Count == 0) continue;
+            if (Apply(skill.Name, held.Select(name => (name, Carried(File.ReadAllText(Path.Combine(skillsFolder, skill.Name, name))))).ToList()) is string error) return error;
         }
         return null;
     }
@@ -6465,6 +9045,9 @@ Answer 'refused no new window appeared'
         Console.WriteLine($"       {LaunchCommand("--doctor [--harness claude|codex|pi]")}");
         Console.WriteLine($"       {LaunchCommand("--status-page")}");
         Console.WriteLine($"       {LaunchCommand("--feedback | --feedback-send")}");
+        Console.WriteLine($"       {LaunchCommand("--update-skill <name> [--yes]")}");
+        Console.WriteLine($"       {LaunchCommand("--install-skill <url>@sha256:<hex> [--yes]")}");
+        Console.WriteLine($"       {LaunchCommand("--remove-skill <name> [--yes]")}");
         Console.WriteLine("""
 
 Opens a joint session: the terminal it runs in, with its AI harness, and a shared Chromium-based browser (DevTools
@@ -6484,6 +9067,10 @@ is needed; runJointLauncher.json is created there on the first session.
                          all are written to the harness's skills folder
                          (.claude/skills, .agents/skills for codex and pi) when missing, never over a copy already there;
                          other skills are found as <name>/SKILL.md in the skills folder without an entry, or named with their SKILL.md path in Skills of runJointLauncher.json (an entry wins over the folder).
+                         A name none of these knows is downloaded into the skills folder when the remote catalog lists it as a
+                         free skill with a skill.json (every file checked against its SHA-256 before any is written); inside a
+                         harness it is downloaded too, then loaded there. Only a free markdown skill of the built-in catalog
+                         is downloaded without a yes on the console or --yes.
   --skillargs "<args>"   the skill's own arguments, e.g. --skill my-review --skillargs "login page".
                          Letters, digits, spaces and - _ , . / = : only (it is typed into the terminal's command line).
   --group <name>         the session group this launch is tracked in (default: Default; for this run only, never saved).
@@ -6509,13 +9096,30 @@ is needed; runJointLauncher.json is created there on the first session.
                          Sends nothing; the joint-feedback skill shows it to the user first.
   --feedback-send        open the mail program with a mail to the launcher's author (the facts, the note the joint-feedback
                          skill wrote, the file to attach) and the folder that holds the file. Sends nothing: the user sends it.
+  --yes                  answer yes to the question before a skill is downloaded, installed or removed (a node, native or mixed skill, or one of
+                         another catalog; --install-skill and --remove-skill always ask on a console); without a console that question is
+                         otherwise answered no. With --remove-skill it also removes a harness copy you changed.
+  --update-skill <name>  replace the files of an installed skill that differ from its manifest at its source (all are
+                         downloaded and checked first; a file the new manifest drops is deleted only when you did not change it;
+                         files the manifest never listed are left). Opens no session.
+  --install-skill <url>@sha256:<hex>
+                         install the skill whose OCI manifest is at <url> (an https address, or http://127.0.0.1:<port>/ for a local
+                         test server), which must have the SHA-256 <hex>: the digest a reply mail to a skill request carries. What the
+                         skill is (name, kind, version, files, size) is shown and the console always asks; --yes answers only a run
+                         with no console. A skill already installed is refused (use --update-skill). Opens no session.
+  --remove-skill <name>  remove an installed skill: its folder in the skills folder and the harness copies the launcher wrote
+                         (.claude/skills/<name>, .agents/skills/<name> of the working folder) that you did not change. A copy you
+                         changed is named and kept unless --yes. A skill the launcher carries or the catalog marks as a default is refused.
+                         The console asks; --yes answers only a run with no console. Opens no session.
 
 When something the session needs is missing (a terminal, a browser) but the harness is installed, the launcher starts
 the harness in its own console on joint-launcher-install, told what is missing; run the launcher again once it is
 installed. Inside a harness nothing starts: the launcher prints what is missing with its fix and exits 1.
 
 Defaults live in runJointLauncher.json in the folder the launcher runs from (DefaultHarness, DefaultSkill,
-DefaultPosition, DefaultRatio, Skills, DefaultBrowser; initially "", "", left:right, 1:2, {}, ""). A --skill, --position or
+DefaultPosition, DefaultRatio, Skills, DefaultBrowser, SkillsRemote, LauncherRemote; initially "", "", left:right, 1:2, {}, "",
+https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills, https://raw.githubusercontent.com/Arshu/ArshuLauncher/main;
+either remote may also be http://127.0.0.1:<port>/ for a local test server). A --skill, --position or
 --ratio given here becomes the new default once the session opens; the rest change only by editing the file. Skills
 maps a skill's name to its SKILL.md path (relative to the launch folder unless absolute); DefaultBrowser "" is Google
 Chrome on every OS (google-chrome on Linux) and nothing else, "auto" takes the newest Playwright Chromium, else Google
@@ -6527,12 +9131,16 @@ Platforms: Windows (Windows Terminal), macOS (Terminal.app; allow it to be contr
 Writes <working folder>/.joint/joint-launcher/session.json (cdp, browserPid, harness, skill, skipHarness) for a skill to
 attach to. The session ends when you close its windows.
 
-The first page of the session's browser lists the skills in four groups: embedded (carried by the launcher), folder
-(Skills of runJointLauncher.json and the skills folder that skills.json does not list), local (skills.json of the
-working folder) and remote (the catalog beside the skills at SkillsRemote, then
-https://launcher.arshucs.com/skills/skills.json; asked at most once a day and kept in
-.joint/joint-launcher/skills-remote.txt). JOINT_SKILLS_CATALOG names another catalog address, or off for none. A skill
-opens its pages in new tabs, so the first page stays in its tab.
+The first page of the session's browser lists the skills in four groups: Remote Skills (the catalog beside the skills at
+SkillsRemote, then https://launcher.arshucs.com/skills/skills.json; asked at most once a day and kept in
+.joint/joint-launcher/skills-remote.txt: a free skill is downloaded with --skill <name>, one marked email is asked for by mail and installed with
+--install-skill; an installed skill whose update is published is listed again, marked update available), Installed Skills (the skills folder
+and Skills of runJointLauncher.json that skills.json does not list: downloaded, received by email or added by you, each with its origin
+and, when the launcher can, --remove-skill <name>), Local Skills (skills.json of the working folder) and Embedded Skills (carried by the
+launcher). JOINT_SKILLS_CATALOG names another catalog address, or off for none. A skill opens its pages in new tabs, so the first
+page stays in its tab. Above the groups, Updates names an installed skill whose files differ from its manifest at its source
+(--update-skill) and this launcher's file when the runJointLauncher.json at LauncherRemote lists another SHA-256 for it
+("" checks nothing), then Feedback.
 """);
     }
 
@@ -6746,14 +9354,85 @@ opens its pages in new tabs, so the first page stays in its tab.
             .Concat(FolderSkills.Where(skill => FolderHolds(skillsFolder, skill)).Select(skill => (skill.Name, Path.Combine(skillsFolder, skill.Name, "SKILL.md")))).ToList();
     }
 
-    /// <summary>The first page with its list of skills (embedded, local and remote: ArshuCore.SkillCatalogIO), the joint-feedback row with its "Send
-    /// feedback" link.</summary>
+    /// <summary>The names of the skills an update note is about: a note with a command (`--update-skill &lt;name&gt;`); the launcher's own file has none.</summary>
+    static List<string> UpdateNames(IEnumerable<SkillCatalog.UpdateNote> notes) => notes.Where(note => note.Command.Length > 0).Select(note => note.What).ToList();
+
+    /// <summary>The folders of a skill's harness copies in the working folder, with the names of the harnesses that share each (codex and pi share one).</summary>
+    static List<(string Harness, string Dir)> CopyFolders(string workspaceDir, string name)
+    {
+        var copies = new List<(string Harness, string Dir)>();
+        foreach (var harness in Harnesses)
+        {
+            string dir = Path.GetDirectoryName(HarnessSkillFile(workspaceDir, harness, name))!;
+            int at = copies.FindIndex(copy => copy.Dir == dir);
+            if (at >= 0) copies[at] = (copies[at].Harness + "/" + harness.Name, dir);
+            else copies.Add((harness.Name, dir));
+        }
+        return copies;
+    }
+
+    /// <summary>The names --remove-skill refuses because the launcher carries them: the embedded skills and the folder skills.</summary>
+    static List<string> CarriedNames() => EmbeddedSkills.Select(skill => skill.Name).Concat(FolderSkills.Select(skill => skill.Name)).ToList();
+
+    /// <summary>The first page with its list of skills (Remote, Installed, Local and Embedded: ArshuCore.SkillCatalogIO), the Feedback section with its "Send
+    /// feedback" link, and above them the Updates of this launcher (LauncherRemote) and of the installed skills (ArshuCore.SkillDownloadIO).</summary>
     static string WithSkills(string page, string workspaceDir, JointDefaults defaults, string deskDir)
     {
         string launch = LaunchCommand();
-        string link = Feedback.MailLinkFit(Feedback.Address, Feedback.Subject("joint-launcher"), Feedback.MailBody("", FeedbackFacts(launch), ""));
-        return SkillCatalogIO.Page("joint-launcher", launch, link, page, workspaceDir, deskDir, defaults.SkillsRemote, InitialDefaults.SkillsRemote,
+        var facts = FeedbackFacts(launch);
+        string link = Feedback.MailLinkFit(Feedback.Address, Feedback.Subject("joint-launcher"), Feedback.MailBody("", facts, ""));
+        var (_, entries) = SkillCatalogIO.RemoteRead("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, deskDir);
+        string own = AppContext.GetData("EntryPointFilePath") as string ?? Environment.ProcessPath!;
+        var notes = SkillDownloadIO.Notes("joint-launcher", defaults.LauncherRemote, DefaultsFileName, own, FindSkillsFolder(), launch, entries);
+        string listed = SkillCatalogIO.Page("joint-launcher", launch, link, page, workspaceDir, deskDir, defaults.SkillsRemote, InitialDefaults.SkillsRemote, FindSkillsFolder(), facts, UpdateNames(notes),
             EmbeddedSkills.Select(skill => new SkillRecordAST.JointSkill(skill.Name, skill.Text, skill.HelperName, skill.HelperText)).ToArray(), LocalSkillFiles(workspaceDir, defaults));
+        return SkillCatalog.WithUpdates(notes, listed);
+    }
+
+    /// <summary>The catalog's default skills (free `default` entries with a source), downloaded when missing, without a question (nothing when the
+    /// defaults file cannot be read). The older skills list is gone (owner 2026-12-15: no backward compatibility).</summary>
+    static void DefaultCatalogSkills(string workspaceDir, bool yes)
+    {
+        if (ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out _) is not JointDefaults defaults) return;
+        SkillDownloadIO.Defaults("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("joint-launcher"), FindSkillsFolder(), yes, Console.IsInputRedirected);
+    }
+
+    /// <summary>The --remove-skill run: the catalog's default skills and the carried ones are refused; the harness copies of the working folder are removed
+    /// with the skill (ArshuCore.SkillDownloadIO.Remove). 0 when removed, 1 with why.</summary>
+    static int RemoveSkillRun(string workspaceDir, string name, bool yes)
+    {
+        JointDefaults? defaults = ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out string defaultsError);
+        if (defaults == null)
+        {
+            Console.WriteLine(defaultsError);
+            return 1;
+        }
+        var (_, entries) = SkillCatalogIO.RemoteRead("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("joint-launcher"));
+        return SkillDownloadIO.Remove("joint-launcher", FindSkillsFolder(), name, CarriedNames(), SkillManifest.DefaultEntries(entries).Select(entry => entry.Name).ToList(),
+            CopyFolders(workspaceDir, name), yes, Console.IsInputRedirected);
+    }
+
+    /// <summary>The free catalog skill `name` that --skill names and neither the launcher nor this folder has, downloaded into the skills folder
+    /// (ArshuCore.SkillDownloadIO.Ensure; any kind but a free markdown skill of the built-in catalog only after a yes on the console or --yes).
+    /// A defaults file that cannot be read downloads nothing: the launch says why next.</summary>
+    static void EnsureCatalogSkill(string workspaceDir, string? name, bool yes)
+    {
+        if (ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out _) is not JointDefaults defaults) return;
+        if (SkillCatalog.Wanted(name, skill => IsCarriedSkill(skill) || KnownSkills(defaults).ContainsKey(skill)) is not { } wanted) return;
+        SkillDownloadIO.Ensure("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("joint-launcher"), FindSkillsFolder(), FeedbackFacts(LaunchCommand()), wanted, yes, Console.IsInputRedirected);
+    }
+
+    /// <summary>The --update-skill run: the changed and missing files of the installed catalog skill `name` are downloaded, all checked, then
+    /// written (ArshuCore.SkillDownloadIO.UpdateFrom). 0 when it is up to date or updated, 1 with why.</summary>
+    static int UpdateCatalogSkill(string workspaceDir, string name, bool yes)
+    {
+        JointDefaults? defaults = ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out string defaultsError);
+        if (defaults == null)
+        {
+            Console.WriteLine(defaultsError);
+            return 1;
+        }
+        return SkillDownloadIO.UpdateFrom("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("joint-launcher"), FindSkillsFolder(), name, yes, Console.IsInputRedirected);
     }
 
     // ---- feedback (PLAN_SKILLS_DOWNLOAD.md, joint-feedback) ----
@@ -7194,13 +9873,13 @@ description: Troubleshoot the joint-session launcher (runJointLauncher.cs) - run
 Skip it when this conversation already shows that line.
 
 The joint-session launcher (run from this folder with `{{launch}}`) opens a
-terminal running this harness beside a shared browser on DevTools port 127.0.0.1:9222, then exits.
+terminal running this harness beside a shared browser on a DevTools port of 127.0.0.1 (`cdp` in the session file), then exits.
 
 1. Run `{{launch --doctor}}` in this folder and explain each line that is not `[ok]` in plain
    words, with its fix.
 2. If the user came here after a failed launch, ask what happened and match it against the known causes:
-   - "127.0.0.1:9222 is already in use": a previous session's browser (or another browser started with
-     `--remote-debugging-port=9222`) is still open; close that window.
+   - "127.0.0.1:<port> is already in use": a previous session's browser (or another browser started with
+     `--remote-debugging-port=<port>`) still holds that port; close that window.
    - "<harness> is not on PATH" right after installing: open a new terminal (PATH is read when a terminal starts).
    - The windows did not land where expected: `--position terminal:browser` and `--ratio terminal:browser` (saved as
      defaults); on Linux Wayland no app can place windows (log in to X11); on macOS allow the terminal to control
