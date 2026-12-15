@@ -2018,6 +2018,40 @@ class ArshuCostAST
     /// <summary>What a watch that did not get the lock says: another watcher holds it.</summary>
     internal static string? AlreadyWatching(bool acquired, int owner) => acquired ? null : $"already watching, pid {owner}";
 
+    /// <summary>The folder of the store that holds the watcher's copies of its program, one folder per build.</summary>
+    internal const string WatcherFolder = "watcher";
+
+    /// <summary>Where the watch of a folder keeps the copies of its program: &lt;folder&gt;/.joint-cost/watcher.</summary>
+    internal static string WatcherRoot(string folder) => Combine(Combine(folder, StoreFolder), WatcherFolder);
+
+    /// <summary>The name of a build's copy: the size of the program (of its assembly here) and the ticks of its last write.</summary>
+    internal static string WatcherKey(long size, Instant written) => $"{size}-{(written - DateTimeOffset.UnixEpoch).Ticks}";
+
+    /// <summary>The mark of a copy being made: &lt;build&gt;.staging&lt;pid&gt;.</summary>
+    internal const string StagingMark = ".staging";
+
+    /// <summary>How old a copy in the making may be before it is taken as abandoned: ten minutes.</summary>
+    internal static readonly TimeSpan StagingAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>Whether a copy folder of another build is removed: any but a copy in the making younger than StagingAge (another launch's).</summary>
+    internal static bool Prunable(string name, Instant written, Instant now) =>
+        name.Split(StagingMark).Length == 1 || now - written >= StagingAge;
+
+    /// <summary>The watch log line of a watch that moved to its copy.</summary>
+    internal static string MovedText(string copy) => $"watch moved to {copy}";
+
+    /// <summary>The mark of a copy folder set aside to be removed: &lt;build&gt;.removed&lt;pid&gt;.</summary>
+    internal const string RemovedMark = ".removed";
+
+    /// <summary>Where a copy folder is set aside before it is removed: &lt;folder&gt;.removed&lt;pid&gt;, or the folder itself when it was set
+    /// aside already (a copy a watcher still ran from when it was moved, which only now can go), so its name never grows.</summary>
+    internal static string AsideOf(string folder, int pid) =>
+        folder.Split(RemovedMark).Length == 1 ? $"{folder}{RemovedMark}{pid}" : folder;
+
+    /// <summary>The watch log line of a copy of another build that could not be removed (a watcher still runs from it): a later watch
+    /// removes it.</summary>
+    internal static string KeptText(string folder, string reason) => $"watch copy kept: {folder} ({reason})";
+
     /// <summary>The end of a round of a cancelled watch: the exit code 0 after its final snapshot.</summary>
     internal static int? CancelExit(bool cancelled) => cancelled ? 0 : null;
 
@@ -2616,9 +2650,103 @@ class ArshuCostAST
         return rows;
     }
 
-    /// <summary>The watcher of one harness until it ends.</summary>
+    /// <summary>Copies the program's files into a build folder: staged in &lt;build&gt;.staging&lt;pid&gt;, then moved into place, so a build
+    /// folder that exists is complete. When another watch made the same copy first, this one's staging is removed.</summary>
+    private static void StageCopy(string build, List<string> files, int pid)
+    {
+        string staging = $"{build}{StagingMark}{pid}";
+        MakeDir(staging);
+        foreach (var file in files) File.Copy(file, Combine(staging, Path.GetFileName(file)), true);
+        try { Directory.Move(staging, build); }
+        catch (IOException) when (DirExists(build)) { Directory.Delete(staging, true); }
+    }
+
+    /// <summary>Removes one copy folder, set aside first (AsideOf), so a build folder is either whole or gone. A copy a watcher still
+    /// runs from cannot be removed (its program is in use; Windows may also refuse to move it): the line that says so is returned for
+    /// the watch log, and a later watch removes the rest.</summary>
+    private static string? RemoveCopy(string folder, int pid)
+    {
+        try
+        {
+            string aside = AsideOf(folder, pid);
+            if (aside != folder) Directory.Move(folder, aside);
+            Directory.Delete(aside, true);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return KeptText(folder, e.Message); }
+    }
+
+    /// <summary>Removes the copies of other builds from the copies' folder (Prunable: a copy in the making is left to its watch); the
+    /// lines of the copies kept.</summary>
+    private static List<string> PruneCopies(string root, string key, int pid)
+    {
+        Instant now = DateTimeOffset.UtcNow;
+        return Directory.GetDirectories(root)
+            .Where(folder => Path.GetFileName(folder) != key && Prunable(Path.GetFileName(folder), LastWrite(folder), now))
+            .Select(folder => RemoveCopy(folder, pid)).OfType<string>().ToList();
+    }
+
+    /// <summary>The program the watch copies: what names its build, the file the copy runs, the files copied, and whether the copy starts
+    /// through the dotnet host. A managed build (dotnet run's output) is its own files (its assembly, the apphost unless the dotnet host
+    /// started it, runtimeconfig, deps) named by the assembly; a NativeAOT binary, which has no assembly beside it, is all four alone.
+    /// (RuntimeFeature cannot tell them apart: dotnet run builds a file-based program with the AOT feature switches on.)</summary>
+    private static (string Identity, string Run, List<string> Files, bool Host) ProgramFiles()
+    {
+        string program = Environment.ProcessPath ?? throw new IOException("the path of this program is unknown");
+        string dir = AppContext.BaseDirectory, name = AppDomain.CurrentDomain.FriendlyName;
+        string assembly = Path.Combine(dir, name + ".dll");
+        if (!File.Exists(assembly)) return (program, program, new List<string> { program }, false);
+        bool host = Path.GetFileNameWithoutExtension(program).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+        var files = new List<string> { assembly };
+        if (!host) files.Add(program);
+        files.AddRange(new[] { Path.Combine(dir, name + ".runtimeconfig.json"), Path.Combine(dir, name + ".deps.json") }.Where(File.Exists));
+        return (assembly, host ? assembly : program, files, host);
+    }
+
+    /// <summary>Starts the copy with the watch's arguments (through the dotnet host when that started this one); it outlives this
+    /// process, which does not wait for it. Hidden on Windows; elsewhere it keeps this process's streams, which the launcher detached.</summary>
+    private static void StartCopy(string copy, bool host, string[] args)
+    {
+        var start = new ProcessStartInfo(host ? "dotnet" : copy);
+        if (host) start.ArgumentList.Add(copy);
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        if (OperatingSystem.IsWindows()) { start.UseShellExecute = true; start.WindowStyle = ProcessWindowStyle.Hidden; }
+        try { Process.Start(start)?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception e) { throw new IOException($"cannot start {copy} ({e.Message})", e); }
+    }
+
+    /// <summary>The watch runs from a copy of its program in the folder's .joint-cost/watcher, made once per build, never from the
+    /// program's own build: it outlives the session by up to its idle time, and a rebuild or an update of the program meanwhile must not
+    /// find it in use (skills-sim 2026-12-14). A watch started elsewhere copies the program, starts the copy with the same arguments
+    /// (this process's own: a launcher that carries the reader passes --cost too), logs the move and ends with 0; null when this
+    /// process is the copy (its program lies under the copies' folder), which watches.</summary>
+    private static int? MoveWatch(string folder, string harness)
+    {
+        var (identity, run, files, host) = ProgramFiles();
+        string root = WatcherRoot(folder);
+        if (UnderFolder(Path.GetDirectoryName(identity)!, root)) return null;
+        string key = WatcherKey(new FileInfo(identity).Length, LastWrite(identity));
+        string build = Combine(root, key);
+        int pid = ProcessId();
+        if (!DirExists(build))
+        {
+            MakeDir(root);
+            File.WriteAllText(Combine(root, ".gitignore"), "*\n");
+            StageCopy(build, files, pid);
+        }
+        var kept = PruneCopies(root, key, pid);
+        string copy = Combine(build, Path.GetFileName(run));
+        StartCopy(copy, host, Environment.GetCommandLineArgs()[1..]);
+        string log = WatchPaths(folder, harness).Log;
+        Instant now = DateTimeOffset.UtcNow;
+        foreach (var line in kept.Append(MovedText(copy))) AppendLog(log, LogLine(now, line));
+        return 0;
+    }
+
+    /// <summary>The watcher of one harness until it ends; a watch not yet running from its copy moves there first.</summary>
     private static int RunWatch(CostArgs a, string folder, string home, (string Harness, TimeSpan Interval, TimeSpan Idle) target)
     {
+        if (MoveWatch(folder, target.Harness) is int moved) return moved;
         using var cancel = new CancellationTokenSource();
         InstallCancel(cancel);
         try { return Watch(folder, target.Harness, target.Interval, target.Idle, () => WatchSnapshot(a, folder, home), rows => LatestChange(home, folder, target.Harness, rows), cancel.Token); }
