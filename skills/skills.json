@@ -17,6 +17,22 @@
       "default": true,
       "requires": ["node-20"],
       "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
+    },
+    "joint-hackernews": {
+      "description": "Browse Hacker News together with the user in the joint session's shared browser, read-only, with the AI cost shown.",
+      "kind": "node",
+      "access": "free",
+      "source": "https://launcher.arshucs.com/skills/joint-hackernews/manifest.json",
+      "requires": ["node-20"],
+      "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
+    },
+    "local-ai-learning": {
+      "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on your own GPU.",
+      "kind": "node",
+      "access": "free",
+      "source": "https://localai.arshucs.com/skills/local-ai-learning/manifest.json",
+      "requires": ["node-20"],
+      "links": { "site": "https://localai.arshucs.com/", "repo": "https://github.com/Arshu/LocalAI" }
     }
   }
 }
