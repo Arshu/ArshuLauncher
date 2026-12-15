@@ -145,15 +145,14 @@ async function isDeadLocal(url) {
 
 /** The last page open showed, per DevTools port: the tab later commands take by default (CDP lists tabs in no fixed order). */
 function lastOpenFile(cdp) {
-  let port = '9222';
-  try { port = new URL(cdp).port || port; } catch { /* the default */ }
-  return path.join(os.homedir(), '.joint-browser', `open-${port}.json`);
+  return path.join(os.homedir(), '.joint-browser', `open-${new URL(cdp).port || '9222'}.json`);
 }
 
 /** The default tab: the one open showed last, else the newest that is not the session's first page, else the newest. */
 function defaultPage(pages, cdp) {
-  let last = null;
-  try { last = JSON.parse(fs.readFileSync(lastOpenFile(cdp), 'utf8')).url; } catch { /* none yet */ }
+  const file = lastOpenFile(cdp);
+  // No file: open has shown no page on this port yet. A file that does not parse is an error, not "none".
+  const last = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).url : null;
   const shown = last && pages.filter((p) => p.url() === last).pop();
   return shown || pages.filter((p) => !isFirstPage(p.url())).pop() || pages[pages.length - 1];
 }
@@ -176,7 +175,8 @@ async function openPage(context, pages, target, timeout, cdp) {
   if (how === 'reload' && page.url() === wanted.href) await page.reload({ timeout });
   else await page.goto(wanted.href, { timeout });
   await page.bringToFront();
-  try { fs.mkdirSync(path.dirname(lastOpenFile(cdp)), { recursive: true }); fs.writeFileSync(lastOpenFile(cdp), JSON.stringify({ url: page.url() })); } catch { /* the default falls back to the newest tab */ }
+  fs.mkdirSync(path.dirname(lastOpenFile(cdp)), { recursive: true });
+  fs.writeFileSync(lastOpenFile(cdp), JSON.stringify({ url: page.url() }));
   return { ok: true, action: 'open', how, index: context.pages().indexOf(page), url: page.url(), title: await page.title() };
 }
 
