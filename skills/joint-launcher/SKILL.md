@@ -10,12 +10,21 @@ description: Start a joint session by asking the user what to do - load one of t
 `<working folder>/.joint/joint-launcher/session.json` (no such file: `Joint session browser: no session file`).
 Skip it when this conversation already shows that line.
 
+**Second step: watch the first page.** At the start of every session (after the first output, before anything else), start
+`{{launch}} --watch-page` in the working directory as a background task of this harness (Claude Code: the Bash tool with
+`run_in_background: true`). The launcher only launches and exits, so this task is what answers the first page's Install and
+Uninstall buttons while the session's browser is open. Read its one ready line (`[joint-launcher] watching the first page ...`) once and
+never poll it. A line starting `Error: --watch-page` says why it could not start: tell the user; the buttons then need the
+harness (see "Install a skill the first page offers"). A harness with no background tasks skips this step the same way. When
+the task ends, or when the user asks, say what it installed or removed (its output), and that a harness may need a restart to
+see a newly installed skill.
+
 The user opened a joint session with the launcher (`{{launch}}`, run from this folder): this
 terminal plus a shared browser whose DevTools protocol answers on http://127.0.0.1:9222. Any browser tool that can
 attach to a running Chromium over CDP (e.g. a Playwright MCP server started with `--cdp-endpoint
 http://127.0.0.1:9222`) acts on the window the user watches. The launcher records the session in
-`<working folder>/.joint/joint-launcher/session.json` (`cdp`, `harness`, `skill`). No skill was named, so ask what to do,
-then do it.
+`<working folder>/.joint/joint-launcher/session.json` (`cdp`, `harness`, `skill`). Every session starts on this skill. When it was given arguments, their first word names the skill to load and the rest are
+that skill's arguments: skip the question and do "2. Do it" with that skill. Without arguments, ask what to do, then do it.
 
 ## 1. Ask
 
@@ -33,6 +42,9 @@ in the question text as "not available", never as options.
 
 ## 2. Do it
 
+- A skill named in this skill's arguments: its SKILL.md is at its path in `Skills` of `runJointLauncher.json`, else
+  `skills/<name>/SKILL.md` in the working directory, else the harness's skills folder. Read it and follow it from its start, with
+  the remaining arguments as its arguments. No such file: say so, then ask as in "1. Ask".
 - A configured skill: read its SKILL.md and follow it from its start; it asks for its own arguments.
 - `joint-browser`, `joint-launcher-install` or `joint-launcher-doctor`: skills beside this one in the same skills
   folder; load the chosen one and follow it.
