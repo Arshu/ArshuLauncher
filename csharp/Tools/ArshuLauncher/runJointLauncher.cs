@@ -9394,17 +9394,10 @@ Answer 'refused no new window appeared'
     }
 
     /// <summary>
-    /// The nearest folder named skills that holds the browser skill, from the tool's own folder upward (the repository's
-    /// sits above every tool, csharp and lean4 alike); with none, the one beside the tool, where the install skill puts
-    /// what it downloads.
+    /// The skills folder: `skills` in the folder the launcher starts in (its workspace). Not searched for upward from the tool's
+    /// own folder: a launcher run from a folder below one that holds a skills folder must not take that one for its own (owner 2026-12-18).
     /// </summary>
-    static string FindSkillsFolder()
-    {
-        string tool = ToolDir();
-        for (string? dir = tool; dir != null; dir = Path.GetDirectoryName(dir))
-            if (File.Exists(Path.Combine(dir, SkillsFolderName, BrowserSkill, "SKILL.md"))) return Path.Combine(dir, SkillsFolderName);
-        return Path.Combine(tool, SkillsFolderName);
-    }
+    static string FindSkillsFolder() => Path.Combine(Directory.GetCurrentDirectory(), SkillsFolderName);
 
     /// <summary>
     /// The skills a launch can start: those named in Skills plus every folder of the skills folder that holds a SKILL.md
