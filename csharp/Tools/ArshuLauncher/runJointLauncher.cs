@@ -40,6 +40,11 @@ using static SkillOciAST;
 using static PathFromAST;
 using static PathDirectoryAST;
 using static HarnessCoreAST;
+using static FreePortNative;
+using static CdpPortCoreAST;
+using static HttpGetNative;
+using static HttpPutNative;
+using static StatusPageAST;
 using static CalendarAST;
 using static Fixed4AST;
 using static PathFullAST;
@@ -513,15 +518,19 @@ static partial class SkillCatalogAST
         /// <summary>A file the harness only reads.</summary>
         public static bool TextFile(string file) => Extension(file) is "md" or "txt";
 
+        /// <summary>A file that runs as a program on the user's PC (owner 2026-12-15, skills-sim: a skill no catalog describes is told native or mixed by
+        /// these): a binary, or a script a shell or Python runs. Here beside its one reader, KindOfFiles (lean4 skillCatalogProgramFile).</summary>
+        public static bool ProgramFile(string path) => Extension(path) is "exe" or "dll" or "so" or "dylib" or "ps1" or "psm1" or "bat" or "cmd" or "sh" or "py";
+
         /// <summary>The kind the names of a skill's files show, by what runs on this PC: every file is text, a page, a script Node.js runs or a program,
         /// and then markdown when nothing runs, node when scripts run, native when programs run and mixed when both do; unknown when a file is none of
         /// these (no file at all is unknown too). The statement on the page for a skill no catalog describes (owner 2026-12-15, skills-sim: its
         /// SKILL.md, page, helper and PowerShell were "unknown kind").</summary>
         public static SkillKind KindOfFiles(IReadOnlyList<string> files)
         {
-            bool scripts = files.Any(ScriptFile), programs = files.Any(SkillManifestAST.SkillManifest.ProgramFile);
+            bool scripts = files.Any(ScriptFile), programs = files.Any(ProgramFile);
             return files.Count == 0 ? SkillKind.Unknown
-                : !files.All(file => SkillManifestAST.SkillManifest.Fits(SkillKind.Node, file) || SkillManifestAST.SkillManifest.ProgramFile(file)) ? SkillKind.Unknown
+                : !files.All(file => SkillManifestAST.SkillManifest.Fits(SkillKind.Node, file) || ProgramFile(file)) ? SkillKind.Unknown
                 : scripts && programs ? SkillKind.Mixed
                 : programs ? SkillKind.Native
                 : scripts ? SkillKind.Node
@@ -1359,7 +1368,7 @@ static partial class SkillCatalogAST
             "    window.name = mark + start;\n" +
             "    ask.hidden = false;\n" +
             "    if (Date.now() - start < " + AskLimit.ToString(CultureInfo.InvariantCulture) + ") { ask.textContent = 'Asking the launcher about ' + name + ' ...'; setTimeout(function () { location.reload(); }, 700); return; }\n" +
-            "    ask.textContent = 'No launcher answered: this page is not open in a running session of the launcher. ' + (rm ? 'Run the --remove-skill command on its row' : 'Say install ' + name + ' to the harness') + ' instead.';\n" +
+            "    ask.textContent = 'The launcher skill is not watching this page: ask the harness to start --watch-page, or ' + (rm ? 'run the --remove-skill command on its row' : 'say install ' + name + ' to the harness') + ' instead.';\n" +
             "    window.name = '';\n" +
             "    history.replaceState(null, '', location.pathname);\n" +
             "  })();\n" +
@@ -1650,10 +1659,6 @@ static partial class SkillManifestAST
         /// <summary>A page file a node skill's helper serves to the browser (slice 5: the Local AI workshop's prebuilt lessons): html, css and svg. Not
         /// for a markdown skill, which the harness only reads.</summary>
         public static bool PageFile(string path) => SkillCatalog.Extension(path) is "html" or "htm" or "css" or "svg";
-
-        /// <summary>A file that runs as a program on the user's PC (owner 2026-12-15, skills-sim: a skill no catalog describes is told native or mixed by
-        /// these): a binary, or a script a shell or Python runs (lean4 skillManifestProgramFile).</summary>
-        public static bool ProgramFile(string path) => SkillCatalog.Extension(path) is "exe" or "dll" or "so" or "dylib" or "ps1" or "psm1" or "bat" or "cmd" or "sh" or "py";
 
         /// <summary>Whether a file fits the kind the manifest states: a markdown skill carries text only, a node skill text, JavaScript and the pages
         /// its helper serves, a native or mixed skill anything (it says it runs a program); an unknown kind fits nothing. The kind is checked, not
@@ -4229,9 +4234,10 @@ static class LauncherLogAST
 /// ArshuCore.HostLayout, the csharp side of lean4/ArshuCore/ArshuCore/HostLayoutAST.lean: the part of the session host (SessionHostAST) that the
 /// Launcher, the Session and the Editor all use: the rectangle of a window, the split of the work area between the terminal and the
 /// browser, why a host cannot lay the windows out (HostError), the terminal this launch runs in (CallerTerminal) and the ratio rules.
-/// A core file for `#:include ../ArshuCore/HostLayoutAST.cs`: pure static members, no Main; a tool says `using static HostLayoutAST;`.
+/// A core file for `#:include ../ArshuCore/HostLayoutAST.cs`: pure static members, no Main; a tool says `using static HostLayoutAST;`. The command line
+/// session.json holds is CommandLineTextAST.cs (the same partial class).
 /// </summary>
-static class HostLayoutAST
+static partial class HostLayoutAST
 {
     /// <summary>How long a window may take to appear.</summary>
     internal static readonly TimeSpan WindowWait = TimeSpan.FromSeconds(30);
@@ -4240,14 +4246,6 @@ static class HostLayoutAST
     internal const string NarrowestRatio = "1:2";
 
     internal static string NeverAppeared(string what) => $"Error: {what} did not appear within {WindowWait.TotalSeconds:0}s.";
-
-    /// <summary>The terminal window the session opened, so ending the session can close it.</summary>
-    internal abstract record TerminalWindow
-    {
-        internal sealed record Windows(IntPtr Handle) : TerminalWindow;
-        internal sealed record X11(IntPtr Window) : TerminalWindow;
-        internal sealed record Mac(string Window, string Tty) : TerminalWindow;
-    }
 
     /// <summary>What opening the session's terminal came to (lean4 TerminalOutcome): a window the session knows, a terminal opened whose window is not known, or why it did not open.</summary>
     internal abstract record TerminalOutcome
@@ -4381,6 +4379,22 @@ static class HostLayoutAST
     /// <summary>Which work area a session reads: Windows' always, else the one of the OS it places windows on, else none (lean4 workAreaSource).</summary>
     internal static WorkAreaKind WorkAreaSource(bool isWindows, bool isMac, bool placeWindows) =>
         isWindows ? WorkAreaKind.Windows : placeWindows ? (isMac ? WorkAreaKind.Mac : WorkAreaKind.X11) : WorkAreaKind.Unplaced;
+}
+
+/// <summary>
+/// ArshuCore.SessionHost, its part that writes a command line as session.json holds it (`commandLine`) and the terminal window a session records: the
+/// Launcher, the Launcher Web and the Host write them. The csharp side of lean4/ArshuCore/ArshuCore/CommandLineTextAST.lean. A core file for `#:include ../ArshuCore/CommandLineTextAST.cs`
+/// (the same partial class as HostLayoutAST.cs): no Main; a tool says `using static HostLayoutAST;`.
+/// </summary>
+static partial class HostLayoutAST
+{
+    /// <summary>The terminal window the session opened, so ending the session can close it.</summary>
+    internal abstract record TerminalWindow
+    {
+        internal sealed record Windows(IntPtr Handle) : TerminalWindow;
+        internal sealed record X11(IntPtr Window) : TerminalWindow;
+        internal sealed record Mac(string Window, string Tty) : TerminalWindow;
+    }
 
     /// <summary>A command line as session.json holds it: a JSON array of texts written on one line.</summary>
     internal static string CommandLineText(string[] commandLine)
@@ -4419,6 +4433,393 @@ static partial class HostRouteCoreAST
 {
     /// <summary>terminal:browser placement; the first named side is the terminal's.</summary>
     public static readonly string[] Positions = { "left:right", "right:left", "top:bottom", "bottom:top" };
+}
+
+/// <summary>
+/// A free TCP port on 127.0.0.1 chosen by the system, the csharp twin of lean4/ArshuCore/ArshuCore/FreePortNative.lean (the C is lean4/ArshuCore/native/free_port.c):
+/// `CdpPortCoreAST` takes the DevTools port from here when neither `--cdpport` nor JOINT_CDP_PORT names one. The csharp side uses the framework's own
+/// listener, so this file declares no P/Invoke. A core file for `#:include ../ArshuCore/FreePortNative.cs`: no Main; a tool says `using static FreePortNative;`.
+/// </summary>
+static class FreePortNative
+{
+    /// <summary>A free port on 127.0.0.1 the system chose (a listener bound to port 0 and closed), or why none could be found (the port is then 0; lean4 `pick` answers 0).</summary>
+    internal static (int Port, string? Error) FreePort()
+    {
+        try
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            return (port, null);
+        }
+        catch (SocketException e) { return (0, e.Message); }
+    }
+}
+
+/// <summary>
+/// ArshuCore.CdpPortCore, the csharp side of lean4/ArshuCore/ArshuCore/CdpPortCoreAST.lean: the DevTools port of an AST tool (Launcher, Host, Editor and
+/// their Web siblings): the one the command line's `--cdpport <port>` or, without it, the environment variable JOINT_CDP_PORT names, because several joint sessions can run side by side, each on a port of its
+/// own. A value that is no port is an error (<see cref="CdpPortProblem"/>, which each tool's main prints before it exits with 1). A variable or option that is not
+/// given (or empty) names no port: the tool then takes a free one on 127.0.0.1 (<see cref="FreePortNative.FreePort"/>), so a double-clicked script needs none, and never
+/// falls back to a fixed 9222. A core file for `#:include ../ArshuCore/CdpPortCoreAST.cs`: no Main; a tool says `using static CdpPortCoreAST;` and includes FreePortNative.cs beside it.
+/// </summary>
+static class CdpPortCoreAST
+{
+    /// <summary>The error when JOINT_CDP_PORT is not set and no free port was found.</summary>
+    internal const string CdpPortMissingError =
+        "Error: JOINT_CDP_PORT is not set and no free port was found on 127.0.0.1: name the DevTools port this joint session's browser listens on " +
+        "(a free whole number from 1024 to 65535) with --cdpport <port> or JOINT_CDP_PORT=<port>.";
+
+
+    /// <summary>The error when JOINT_CDP_PORT names no port.</summary>
+    internal static string CdpPortBadError(string text) => $"Error: the DevTools port '{text}' (--cdpport or JOINT_CDP_PORT) is not a port: a whole number from 1024 to 65535.";
+
+    /// <summary>The port a text names: ASCII digits only (no sign, no space), a whole number from 1024 to 65535.</summary>
+    internal static int? CdpPortParse(string text)
+    {
+        if (text.Length == 0) return null;
+        foreach (char c in text) if (c < '0' || c > '9') return null;
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int port) && port is >= 1024 and <= 65535 ? port : null;
+    }
+
+    /// <summary>Why the variable names no port.</summary>
+    internal abstract record CdpPortError
+    {
+        /// <summary>The variable is not set.</summary>
+        internal sealed record Missing() : CdpPortError;
+
+        /// <summary>The variable names no port.</summary>
+        internal sealed record Bad(string Text) : CdpPortError;
+    }
+
+    /// <summary>The text main prints for an error.</summary>
+    internal static string CdpPortErrorMessage(CdpPortError error) => error switch
+    {
+        CdpPortError.Bad bad => CdpPortBadError(bad.Text),
+        _ => CdpPortMissingError,
+    };
+
+    /// <summary>The port the variable's value names, or why it names none.</summary>
+    internal static (int Port, CdpPortError? Error) CdpPortOfEnv(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return (0, new CdpPortError.Missing());
+        return CdpPortParse(value) is int port ? (port, null) : (0, new CdpPortError.Bad(value));
+    }
+
+    /// <summary>The value of `--cdpport` in a command line (the program excluded), the first one; null when the option is absent or is the last argument (the tool's own parser refuses that).</summary>
+    internal static string? CdpPortArg(IReadOnlyList<string> args)
+    {
+        for (int i = 0; i + 1 < args.Count; i++)
+            if (args[i] == "--cdpport") return args[i + 1];
+        return null;
+    }
+
+    /// <summary>The port the command line and the environment name: `--cdpport` wins over JOINT_CDP_PORT.</summary>
+    internal static (int Port, CdpPortError? Error) CdpPortOfSources(IReadOnlyList<string> args, string? value) => CdpPortOfEnv(CdpPortArg(args) ?? value);
+
+    /// <summary>The arguments of this process after the program.</summary>
+    internal static string[] ProcessArguments() => Environment.GetCommandLineArgs().Skip(1).ToArray();
+
+    /// <summary>The port the tool runs on when the variable is wrong: only so the program still has a number to hold; main stops before using it.</summary>
+    internal const int CdpPortStandby = 0;
+
+    /// <summary>The port this process runs on when JOINT_CDP_PORT is read: the one it names, else a free one, else <see cref="CdpPortStandby"/> (a wrong value or no free port: main prints the error and stops).</summary>
+    internal static int CdpPortReadEnv()
+    {
+        return CdpPortNamed(CdpPortOfSources(ProcessArguments(), Environment.GetEnvironmentVariable("JOINT_CDP_PORT"))) ?? CdpPortOfFree(FreePort().Port);
+    }
+
+    /// <summary>The port the sources settle without looking for a free one: the one they name, the standby for a wrong value; null when they name no port.</summary>
+    internal static int? CdpPortNamed((int Port, CdpPortError? Error) sources) => sources.Error switch
+    {
+        null => sources.Port,
+        CdpPortError.Missing => null,
+        _ => CdpPortStandby,
+    };
+
+    /// <summary>The port a free-port search gave: the standby when it found none (0).</summary>
+    internal static int CdpPortOfFree(int free) => free == 0 ? CdpPortStandby : free;
+
+    private static readonly int Port = CdpPortReadEnv();
+
+    /// <summary>The DevTools port of this process.</summary>
+    internal static int CdpPort() => Port;
+
+    /// <summary>The error main prints, from what the sources name and the port the process holds: null when a port is named; the wrong value's error for a value that is
+    /// no port; the missing error for a variable that is not set while the process holds the standby (lean4 cdpPortProblemOf).</summary>
+    internal static string? CdpPortProblemOf((int Port, CdpPortError? Error) sources, int port) => sources.Error switch
+    {
+        null => null,
+        CdpPortError.Missing => port == CdpPortStandby ? CdpPortErrorMessage(sources.Error) : null,
+        { } error => CdpPortErrorMessage(error),
+    };
+
+    /// <summary>The error main prints before it exits with 1, null when the port is named or a free one was taken. The missing-variable error also says why no free port was found.</summary>
+    internal static string? CdpPortProblem()
+    {
+        string? problem = CdpPortProblemOf(CdpPortOfSources(ProcessArguments(), Environment.GetEnvironmentVariable("JOINT_CDP_PORT")), Port);
+        return problem == CdpPortMissingError ? $"{CdpPortMissingError} ({FreePort().Error ?? "the system gave port 0"})" : problem;
+    }
+}
+
+/// <summary>
+/// The body of a GET to 127.0.0.1, the csharp twin of lean4/ArshuCore/ArshuCore/HttpGetNative.lean (the C is lean4/ArshuCore/native/http_get.c):
+/// the launchers read the browser's tab list with it (DevTools /json/list) and close tabs (/json/close/&lt;id&gt;); the PUT is HttpPutNative.cs. The csharp side uses the framework's
+/// own HttpClient, so this file declares no P/Invoke. A core file for `#:include ../ArshuCore/HttpGetNative.cs`: no Main; a tool says `using static HttpGetNative;`.
+/// </summary>
+static class HttpGetNative
+{
+    /// <summary>The body of a GET of 127.0.0.1:`port``path`; "" when it does not answer within `timeoutMs` (lean4 `getText`).</summary>
+    internal static string GetText(int port, string path, int timeoutMs)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(timeoutMs) };
+            return http.GetStringAsync($"http://127.0.0.1:{port}{path}").Result;
+        }
+        catch (AggregateException) { return ""; }
+        catch (HttpRequestException) { return ""; }
+    }
+}
+
+/// <summary>
+/// The body of a PUT with no body to 127.0.0.1, the csharp twin of lean4/ArshuCore/ArshuCore/HttpPutNative.lean (the C is lean4/ArshuCore/native/http_get.c):
+/// the Launcher Web opens a tab of its headless browser with it (DevTools /json/new?&lt;url&gt;: a GET is refused there, and a second browser on the
+/// profile does not hand the address over). The csharp side uses the framework's own HttpClient, so this file declares no P/Invoke. A core file for
+/// `#:include ../ArshuCore/HttpPutNative.cs`: no Main; a tool says `using static HttpPutNative;`.
+/// </summary>
+static class HttpPutNative
+{
+    /// <summary>The body of a PUT with no body to 127.0.0.1:`port``path`; "" when it does not answer within `timeoutMs` (lean4 `putText`).</summary>
+    internal static string PutText(int port, string path, int timeoutMs)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(timeoutMs) };
+            using var reply = http.PutAsync($"http://127.0.0.1:{port}{path}", new ByteArrayContent(Array.Empty<byte>())).Result;
+            return reply.Content.ReadAsStringAsync().Result;
+        }
+        catch (AggregateException) { return ""; }
+        catch (HttpRequestException) { return ""; }
+    }
+}
+
+/// <summary>
+/// ArshuCore.StatusPage, the csharp side of lean4/ArshuCore/ArshuCore/StatusPageAST.lean: a launcher's --status-page writes the first page of the open
+/// session again and opens it in a new tab of the session's browser through its DevTools port (`PUT /json/new?&lt;url&gt;`: a headless browser takes no
+/// second command line, and DevTools refuses /json/new on a GET), then closes the page's older tabs. Shared by the Launcher and the Launcher Web
+/// (owner 2026-12-15: one way for both). A core file for `#:include ../ArshuCore/StatusPageAST.cs`: no Main; a tool says `using static StatusPageAST;`.
+/// </summary>
+static class StatusPageAST
+{
+    /// <summary>The two upper-case hex digits of a byte (lean4 hex2Upper).</summary>
+    internal static string Hex2Upper(int n) => (n % 256).ToString("X2");
+
+    /// <summary>new Uri(path).AbsoluteUri for a rooted file path: file:/// and the path with / for \ on Windows; a control character, space, " # % &lt; &gt; ? \ ^ ` { | } and every non-ASCII character as its UTF-8 bytes in %XX (a %XX in the path is escaped, never decoded) (lean4 fileUri).</summary>
+    internal static string FileUri(string path)
+    {
+        string slashed = OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
+        var encoded = new StringBuilder();
+        foreach (var rune in slashed.EnumerateRunes())
+        {
+            if (rune.Value <= 0x20 || rune.Value >= 0x7F || "\"#%<>?\\^`{|}".Contains((char)rune.Value))
+                foreach (byte b in Encoding.UTF8.GetBytes(rune.ToString())) encoded.Append('%').Append(Hex2Upper(b));
+            else encoded.Append((char)rune.Value);
+        }
+        return (OperatingSystem.IsWindows() ? "file:///" : "file://") + encoded;
+    }
+
+    /// <summary>The DevTools port of a session.json (its `cdp`, http://127.0.0.1:&lt;port&gt;); null when it names none (lean4 statusPageCdpPort).</summary>
+    internal static int? StatusPageCdpPort(string text)
+    {
+        // The text is JSON here: ShowStatusPage has asked the tool's unreadable check first, which reports a text that is not.
+        using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = int.MaxValue });
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("cdp", out var cdp) || cdp.ValueKind != JsonValueKind.String) return null;
+        return CdpPortParse(cdp.GetString()!.Split(':')[^1]);
+    }
+
+    /// <summary>The harness a session.json names; "" when it names none (lean4 statusPageHarness).</summary>
+    internal static string StatusPageHarness(string text)
+    {
+        // The text is JSON here, as in StatusPageCdpPort.
+        using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = int.MaxValue });
+        return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("harness", out var harness) && harness.ValueKind == JsonValueKind.String
+            ? harness.GetString()! : "";
+    }
+
+    /// <summary>The ids of the tabs of a DevTools target list (/json/list) that show the page at `uri`: the first page's older tabs (lean4
+    /// statusPageTabs).</summary>
+    internal static List<string> StatusPageTabs(string targets, string uri)
+    {
+        // "" is the answer of a browser that did not answer (HttpGetNative.GetText); DevTools answers JSON otherwise.
+        if (targets.Length == 0) return new();
+        using var doc = JsonDocument.Parse(targets, new JsonDocumentOptions { MaxDepth = int.MaxValue });
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) return new();
+        return doc.RootElement.EnumerateArray()
+            .Where(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "page"
+                && t.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String && url.GetString() == uri
+                && t.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+            .Select(t => t.GetProperty("id").GetString()!).ToList();
+    }
+
+    /// <summary>The tabs of the session's browser that show the page at `uri` now; none when the port does not answer (lean4 statusPageTabsNow).</summary>
+    internal static List<string> StatusPageTabsNow(int port, string uri) => StatusPageTabs(GetText(port, "/json/list", 2000), uri);
+
+    /// <summary>Whether a tab other than `old` shows the page, asked `tries` times 200 ms apart (lean4 statusPageNewTab).</summary>
+    internal static bool StatusPageNewTab(int port, string uri, List<string> old, int tries)
+    {
+        if (tries == 0) return false;
+        if (StatusPageTabsNow(port, uri).Any(id => !old.Contains(id))) return true;
+        Thread.Sleep(200);
+        return StatusPageNewTab(port, uri, old, tries - 1);
+    }
+
+    /// <summary>Waits (at most 3 s) until a tab other than `old` shows the page, then closes the old ones, so the page has one tab: the new one.
+    /// The old tabs stay when no new tab shows up (closing the last tab would close the window). Whether they were closed (lean4
+    /// statusPageCloseOld).</summary>
+    internal static bool StatusPageCloseOld(int port, string uri, List<string> old)
+    {
+        if (old.Count == 0) return false;
+        if (!StatusPageNewTab(port, uri, old, 15)) return false;
+        old.ForEach(id => GetText(port, $"/json/close/{id}", 2000));
+        return true;
+    }
+
+    /// <summary>The DevTools request that opens `uri` in a new tab, a PUT: the headless browser takes no second command line (its profile is in use,
+    /// so a second browser started on it exits), and DevTools refuses /json/new on a GET (lean4 statusPageNewPath).</summary>
+    internal static string StatusPageNewPath(string uri) => $"/json/new?{uri}";
+
+    /// <summary>What --status-page says once the page is open: the file, and that its older tab is closed when it was. `tag` is the tool's
+    /// (joint-launcher, joint-launcher-web) (lean4 statusPageOpenedLine).</summary>
+    internal static string StatusPageOpenedLine(string tag, bool closed, string pageFile) =>
+        $"[{tag}] the first page is open in a new tab{(closed ? " (its older tab is closed)" : "")}: {pageFile}";
+
+    /// <summary>
+    /// --status-page: writes the first page of the open session again, with the skills as they are now, and opens it in a new tab of the session's
+    /// browser through its DevTools port; the page shows the new tab. Opens no session. The tool gives its tag, the session.json it found (null when no
+    /// session is open in this folder), why that file cannot be read (from its path and text; null when it can), the first page for a session whose
+    /// desk.html is gone (from the session's text) and how it adds the skills to a page (the page and the session's folder) (lean4 showStatusPage).
+    /// </summary>
+    internal static int ShowStatusPage(string tag, string? sessionFile, Func<string, string, string?> unreadable, Func<string, string> freshPage,
+        Func<string, string, string> withSkills)
+    {
+        if (sessionFile == null)
+        {
+            Console.WriteLine($"Error: --status-page: no joint session is open in this folder (no .joint/{tag}/session.json); open one first.");
+            return 1;
+        }
+        string sessionText = File.ReadAllText(sessionFile);
+        // A session file that is no JSON is said as such (the parses below then read JSON).
+        if (unreadable(sessionFile, sessionText) is { } problem)
+        {
+            Console.WriteLine($"Error: --status-page: {problem}; open the session again.");
+            return 1;
+        }
+        if (StatusPageCdpPort(sessionText) is not int port)
+        {
+            Console.WriteLine($"Error: --status-page: the session in {sessionFile} has no browser (--no-browser), so there is no first page to show.");
+            return 1;
+        }
+        if (GetText(port, "/json/version", 2000).Length == 0)
+        {
+            Console.WriteLine($"Error: --status-page: the browser of the session in {sessionFile} is not running; open the session again.");
+            return 1;
+        }
+        string dir = DirectoryName(sessionFile);
+        string pageFile = Combine(dir, "desk.html");
+        string page = File.Exists(pageFile) ? File.ReadAllText(pageFile) : freshPage(sessionText);
+        File.WriteAllText(pageFile, withSkills(page, dir), new UTF8Encoding(false));
+        string uri = FileUri(pageFile);
+        List<string> old = StatusPageTabsNow(port, uri);
+        if (PutText(port, StatusPageNewPath(uri), 2000).Length == 0)
+        {
+            Console.WriteLine($"Error: --status-page: the browser on 127.0.0.1:{port} did not open a new tab.");
+            return 1;
+        }
+        bool closed = StatusPageCloseOld(port, uri, old);
+        Console.WriteLine(StatusPageOpenedLine(tag, closed, pageFile));
+        return 0;
+    }
+}
+
+/// <summary>
+/// ArshuCore.LaunchWatch, the csharp side of lean4/ArshuCore/ArshuCore/LaunchWatchAST.lean: a launcher's --watch-page (PLAN_SKILLS_DOWNLOAD slice 7,
+/// owner 2026-12-15). The launcher only launches and exits, so the first page's Install and Uninstall are answered by this mode, which the session's
+/// skill (joint-launcher, joint-launcher-web) starts as a background task of the harness. It reads the session of the working folder (its
+/// session.json: the DevTools port), answers the page's requests with SkillDownloadIO's loop in the foreground, prints what the answers print, and
+/// ends when the session's browser no longer answers on its DevTools port. One design for every launcher, desktop and web, published and AST
+/// (owner 2026-12-15). A core file for `#:include ../ArshuCore/LaunchWatchAST.cs`: no Main; a tool says `using static LaunchWatchAST;`.
+/// </summary>
+static class LaunchWatchAST
+{
+    /// <summary>Why the watch cannot start in a folder with no session: the session file it looked for (lean4 watchPageNoSession).</summary>
+    internal static string WatchPageNoSession(string tag) =>
+        $"Error: --watch-page: no joint session is open in this folder (no .joint/{tag}/session.json); open one first.";
+
+    /// <summary>Why the watch cannot start for a session that has no browser, or whose browser does not answer: there is no page to watch (lean4 watchPageNoBrowser).</summary>
+    internal static string WatchPageNoBrowser(string sessionFile, bool hasPort) =>
+        hasPort ? $"Error: --watch-page: the browser of the session in {sessionFile} is not running; open the session again."
+        : $"Error: --watch-page: the session in {sessionFile} has no browser (--no-browser), so there is no first page to watch.";
+
+    /// <summary>The one line the watch prints when it starts: the harness's background task reads it once (lean4 watchPageReady).</summary>
+    internal static string WatchPageReady(string tag, string pageFile, int port) =>
+        $"[{tag}] watching the first page {pageFile} (DevTools 127.0.0.1:{port}); it ends when the session's browser closes.";
+
+    /// <summary>The line the watch prints when the session's browser has closed (lean4 watchPageEnded).</summary>
+    internal static string WatchPageEnded(string tag) => $"[{tag}] the session's browser closed: the first page is no longer watched.";
+
+    /// <summary>Whether the browser answers on its DevTools port (lean4 watchPageAlive).</summary>
+    internal static bool WatchPageAlive(int port) => GetText(port, "/json/version", 2000).Length != 0;
+
+    /// <summary>Waits while the browser answers, looking once a second (at most `fuel` times) (lean4 watchPageWhileAlive).</summary>
+    internal static void WatchPageWhileAlive(int port, long fuel)
+    {
+        for (long left = fuel; left > 0; left--)
+        {
+            if (!WatchPageAlive(port)) return;
+            Thread.Sleep(1000);
+        }
+    }
+
+    /// <summary>--watch-page: answers the first page of the session in `sessionFile` until its browser closes. `remote` and `builtIn` are the catalog
+    /// addresses, `carried` the tool's embedded and folder skills (never removed), `facts` what a request mail carries and `withSkills` how the
+    /// tool puts its skills on a page (the page and the session's folder). What the answers print goes to this console: the harness's task (lean4 watchPage).</summary>
+    internal static int WatchPage(string tag, string remote, string builtIn, string skillsFolder, string workspaceDir, string? sessionFile,
+        IReadOnlyList<string> carried, IReadOnlyList<(string Name, string Value)> facts, Func<string, string, string> withSkills)
+    {
+        if (sessionFile == null)
+        {
+            Console.WriteLine(WatchPageNoSession(tag));
+            return 1;
+        }
+        if (StatusPageCdpPort(File.ReadAllText(sessionFile)) is not int port)
+        {
+            Console.WriteLine(WatchPageNoBrowser(sessionFile, false));
+            return 1;
+        }
+        if (!WatchPageAlive(port))
+        {
+            Console.WriteLine(WatchPageNoBrowser(sessionFile, true));
+            return 1;
+        }
+        string deskDir = DirectoryName(sessionFile);
+        string pageFile = Combine(deskDir, "desk.html");
+        Console.WriteLine(WatchPageReady(tag, pageFile, port));
+        Console.Out.Flush();
+        Action<string> print = text =>
+        {
+            Console.Write(text);
+            Console.Out.Flush();
+        };
+        var serving = SkillDownloadIO.PageServe(tag, remote, builtIn, deskDir, skillsFolder, workspaceDir, pageFile, FileUri(pageFile), carried, facts,
+            () => GetText(port, "/json/list", 2000), () => withSkills(File.ReadAllText(pageFile), deskDir), print);
+        // 100000000 looks, a second apart: more than three years.
+        try { WatchPageWhileAlive(port, 100000000); }
+        finally { SkillDownloadIO.PageStop(serving); }
+        Console.WriteLine(WatchPageEnded(tag));
+        return 0;
+    }
 }
 
 /// <summary>
@@ -7285,7 +7686,7 @@ class RunJointLauncher
                 return 1;
             }
             string? harnessName = null, skillName = null, skillArgs = null, position = null, ratio = null, groupName = null, updateSkill = null, installSkill = null, removeSkill = null;
-            bool doctor = false, newTerminal = false, showStatusPage = false, feedback = false, feedbackSend = false, yes = false;
+            bool doctor = false, newTerminal = false, showStatusPage = false, watchPage = false, feedback = false, feedbackSend = false, yes = false;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
@@ -7293,6 +7694,7 @@ class RunJointLauncher
                 if (a == "--doctor") doctor = true;
                 else if (a == "--newterminal") newTerminal = true;
                 else if (a == "--status-page") showStatusPage = true;
+                else if (a == "--watch-page") watchPage = true;
                 else if (a == "--feedback") feedback = true;
                 else if (a == "--feedback-send") feedbackSend = true;
                 else if (a == "--yes") yes = true;
@@ -7331,6 +7733,8 @@ class RunJointLauncher
             if (args.Length == 0 && caller == null) { PrintUsage(); return 0; }
             // --status-page opens no session: it writes the open session's first page again and opens it in a new tab.
             if (showStatusPage && !doctor) return ShowStatusPage(Directory.GetCurrentDirectory());
+            // --watch-page opens no session: it answers the first page's Install and Uninstall buttons until the session's browser closes.
+            if (watchPage && !doctor) return WatchPageRun(Directory.GetCurrentDirectory());
             bool skipHarness = !doctor && !newTerminal && (caller != null || Console.IsInputRedirected);
             // --update-skill replaces the changed files of an installed catalog skill and opens no session.
             if (updateSkill != null && !doctor) return UpdateCatalogSkill(Directory.GetCurrentDirectory(), updateSkill, yes);
@@ -7339,7 +7743,7 @@ class RunJointLauncher
             if (removeSkill != null && !doctor) return RemoveSkillRun(Directory.GetCurrentDirectory(), removeSkill, yes);
             // The free catalog skill --skill names is downloaded before anything refuses the launch, so inside a harness `--skill <name> --yes`
             // installs it for loading here (--doctor, --status-page, --feedback and --feedback-send change nothing).
-            if (!doctor && !feedback && !feedbackSend && !showStatusPage)
+            if (!doctor && !feedback && !feedbackSend && !showStatusPage && !watchPage)
             {
                 DefaultCatalogSkills(Directory.GetCurrentDirectory(), yes);
                 EnsureCatalogSkill(Directory.GetCurrentDirectory(), skillName, yes);
@@ -7694,19 +8098,8 @@ class RunJointLauncher
                 Console.WriteLine($"[joint-launcher] this terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}; exiting it closes the browser.");
                 // Windows ends this process as soon as the handler returns, so closing the console closes the browser in the handler.
                 using var hungUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => CloseSession(browser));
-                // The first page's Install buttons ask this process while the harness runs (owner 2026-12-14); what the answers print goes to the log.
-                var serving = SkillDownloadIO.PageServe("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, deskDir, FindSkillsFolder(), workspaceDir, statusPage,
-                    new Uri(statusPage).AbsoluteUri, CarriedNames(), FeedbackFacts(LaunchCommand()), () => StatusPageGet(CdpPort, "/json/list"), () => WithSkills(File.ReadAllText(statusPage), workspaceDir, defaults, deskDir),
-                    text => LauncherLog.TakeText("joint-launcher", log, text));
-                int exitCode;
-                try
-                {
-                    exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
-                }
-                finally
-                {
-                    SkillDownloadIO.PageStop(serving);
-                }
+                // The first page's buttons are answered by --watch-page, which the session's skill starts (slice 7): the launcher only launches.
+                int exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
                 CloseSession(browser);
                 RemoveSessionFile(sessionFile);
                 return exitCode;
@@ -9175,6 +9568,7 @@ Answer 'refused no new window appeared'
         Console.WriteLine("           [--position <terminal:browser>] [--ratio <terminal>:<browser>]");
         Console.WriteLine($"       {LaunchCommand("--doctor [--harness claude|codex|pi]")}");
         Console.WriteLine($"       {LaunchCommand("--status-page")}");
+        Console.WriteLine($"       {LaunchCommand("--watch-page")}");
         Console.WriteLine($"       {LaunchCommand("--feedback | --feedback-send")}");
         Console.WriteLine($"       {LaunchCommand("--update-skill <name> [--yes]")}");
         Console.WriteLine($"       {LaunchCommand("--install-skill <url>@sha256:<hex> [--yes]")}");
@@ -9222,6 +9616,8 @@ is needed; runJointLauncher.json is created there on the first session.
   --doctor               check every prerequisite and print how to fix what is missing; opens no window.
   --status-page          write the first page of the open session again, with the skills as they are now, and open it in a
                          new tab of the session's browser: for when its tab was closed or navigated away. Opens no session.
+  --watch-page           answer the first page's Install and Uninstall buttons of the open session until its browser closes; the
+                         joint-launcher skill starts it as a background task of the harness. Opens no session.
   --feedback             write the feedback file (.joint/joint-launcher/feedback.txt: the launcher's facts, the doctor's checks
                          and the session's logs, with the home folder, the user name and tokens hidden) and print where it is.
                          Sends nothing; the joint-feedback skill shows it to the user first.
@@ -9288,7 +9684,7 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
             : $"    <li>{WebUtility.HtmlEncode(harnessName)} is starting in the terminal{(skillPrompt.Length == 0 ? "" : " on <code>" + WebUtility.HtmlEncode(skillPrompt) + "</code>")}.</li>\n";
         return ("""
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Joint session</title>
+<html lang="en"><head><meta charset="utf-8"><title>Joint Launcher</title>
 <style>
   :root { color-scheme: light dark; --fg: #1d1d1f; --bg: #f7f7f5; --muted: #6b6b6b; --code: #ebebe8; }
   @media (prefers-color-scheme: dark) { :root { --fg: #ececec; --bg: #1b1b1d; --muted: #9a9a9a; --code: #2a2a2d; } }
@@ -9298,7 +9694,7 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
   code { background: var(--code); padding: 2px 6px; border-radius: 4px; font-size: 14px; }
 </style></head>
 <body>
-  <h1>Joint session</h1>
+  <h1>Joint Launcher</h1>
   <p class="sub">
 """ + shared + """
  (DevTools protocol on 127.0.0.1:{{cdp}}).</p>
@@ -9696,155 +10092,55 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
         return mailProblem != null ? 1 : 0;
     }
 
-    /// <summary>
-    /// What --status-page reads of a session.json: the browser's profile and pid, the harness, and whether the session started none; null when the
-    /// text names no profile.
-    /// </summary>
-    static (string ProfileDir, int? Pid, string Harness, bool SkipHarness)? StatusPageSession(string text)
+    /// <summary>The open session's session.json in this folder, or beside the tool; null when there is none.</summary>
+    static string? OpenSessionFile(string workspaceDir) =>
+        new[] { workspaceDir, ToolDir() }.Select(root => Path.Combine(root, ".joint", "joint-launcher", "session.json")).FirstOrDefault(File.Exists);
+
+    /// <summary>Whether a session.json says the session started no harness (skipHarness): the first page of a browser-only session.</summary>
+    static bool StatusPageSkipHarness(string text)
     {
         try
         {
             using var doc = JsonDocument.Parse(text);
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("profileDir", out var profileDir) || profileDir.ValueKind != JsonValueKind.String) return null;
-            string harness = root.TryGetProperty("harness", out var named) && named.ValueKind == JsonValueKind.String ? named.GetString()! : "";
-            int? pid = root.TryGetProperty("browserPid", out var browserPid) && browserPid.ValueKind == JsonValueKind.Number && browserPid.TryGetInt32(out int id) ? id : null;
-            return (profileDir.GetString()!, pid, harness, root.TryGetProperty("skipHarness", out var skip) && skip.ValueKind == JsonValueKind.True);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("skipHarness", out var skip) && skip.ValueKind == JsonValueKind.True;
         }
-        catch (JsonException)
-        {
-            return null;
-        }
+        catch (JsonException) { return false; }
     }
 
     /// <summary>
-    /// Whether the browser of a session still runs, from the browserPid and the profile of its session.json (not from this run's DevTools port,
-    /// which may be another one): on Windows a browser image has the pid, elsewhere the pid's command line carries the profile.
-    /// </summary>
-    static bool StatusPageBrowserRuns(int? pid, string profileDir) =>
-        pid is int id && (OperatingSystem.IsWindows()
-            ? RunTool("tasklist", new[] { "/FI", $"PID eq {id}", "/NH", "/FO", "CSV" }).Output.Split('\n').Any(line => line.Contains($"\"{id}\"")
-                && new[] { "chrome.exe", "msedge.exe", "chromium.exe" }.Any(image => line.StartsWith($"\"{image}\"", StringComparison.OrdinalIgnoreCase)))
-            : RunTool("ps", new[] { "-o", "command=", "-p", id.ToString() }).Output.Contains($"--user-data-dir={profileDir}"));
-
-    /// <summary>
     /// --status-page: writes the first page of the open session again, with the skills as they are now, and opens it in a new tab of the session's
-    /// browser (the browser that holds the profile takes the address). Opens no session.
+    /// browser through its DevTools port (StatusPageAST, the same for every launcher: owner 2026-12-15). Opens no session.
     /// </summary>
     static int ShowStatusPage(string workspaceDir)
     {
-        string? sessionFile = new[] { workspaceDir, ToolDir() }.Select(root => Path.Combine(root, ".joint", "joint-launcher", "session.json")).FirstOrDefault(File.Exists);
-        if (sessionFile == null)
-        {
-            Console.WriteLine("Error: --status-page: no joint session is open in this folder (no .joint/joint-launcher/session.json); open one first.");
-            return 1;
-        }
-        string sessionText = File.ReadAllText(sessionFile);
-        if (StatusPageSession(sessionText) is not var (profileDir, pid, harness, skipHarness))
-        {
-            Console.WriteLine($"Error: --status-page: {sessionFile} names no browser profile; open the session again.");
-            return 1;
-        }
-        if (!StatusPageBrowserRuns(pid, profileDir))
-        {
-            Console.WriteLine($"Error: --status-page: the browser of the session in {sessionFile} is not running; open the session again.");
-            return 1;
-        }
         JointDefaults? defaults = ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out string defaultsError);
         if (defaults == null)
         {
             Console.WriteLine(defaultsError);
             return 1;
         }
-        // The session file names no browser: it is the one a launch finds, from DefaultBrowser.
-        if (FindBrowser(defaults.DefaultBrowser, out _) is not string chrome)
+        return StatusPageAST.ShowStatusPage("joint-launcher", OpenSessionFile(workspaceDir), (file, text) =>
+            {
+                try { using var doc = JsonDocument.Parse(text); return null; }
+                catch (JsonException e) { return $"{file} is not JSON ({e.Message})"; }
+            },
+            text => StatusPage(StatusPageAST.StatusPageHarness(text), "", StatusPageSkipHarness(text)), (page, dir) => WithSkills(page, workspaceDir, defaults, dir));
+    }
+
+    /// <summary>
+    /// --watch-page: answers the first page's Install and Uninstall buttons of the open session until its browser closes (LaunchWatchAST, the same for
+    /// every launcher: owner 2026-12-15, PLAN_SKILLS_DOWNLOAD slice 7). The joint-launcher skill starts it as a background task of the harness.
+    /// </summary>
+    static int WatchPageRun(string workspaceDir)
+    {
+        JointDefaults? defaults = ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out string defaultsError);
+        if (defaults == null)
         {
-            Console.WriteLine("Error: --status-page: no browser was found (DefaultBrowser); --doctor says how to get one.");
+            Console.WriteLine(defaultsError);
             return 1;
         }
-        string dir = Path.GetDirectoryName(sessionFile)!;
-        string pageFile = Path.Combine(dir, "desk.html");
-        string page = File.Exists(pageFile) ? File.ReadAllText(pageFile) : StatusPage(harness, "", skipHarness);
-        File.WriteAllText(pageFile, WithSkills(page, workspaceDir, defaults, dir), new UTF8Encoding(false));
-        string[] args = { $"--user-data-dir={profileDir}", new Uri(pageFile).AbsoluteUri };
-        // One tab for the first page: the tabs that show it now are closed once the new one is there.
-        int? cdpPort = StatusPageCdpPort(sessionText);
-        List<string> old = cdpPort is int listPort ? StatusPageTabs(StatusPageGet(listPort, "/json/list"), args[1]) : new();
-        if (OperatingSystem.IsWindows())
-        {
-            var start = new ProcessStartInfo(chrome) { UseShellExecute = true };
-            foreach (string arg in args) start.ArgumentList.Add(arg);
-            using var started = Process.Start(start);
-            if (started == null)
-            {
-                Console.WriteLine($"Error: --status-page: could not start {chrome}.");
-                return 1;
-            }
-        }
-        else StartDetached(chrome, args, Path.Combine(dir, "status-page.log")).Dispose();
-        bool closed = cdpPort is int closePort && StatusPageCloseOld(closePort, args[1], old);
-        Console.WriteLine($"[joint-launcher] the first page is open in a new tab{(closed ? " (its older tab is closed)" : "")}: {pageFile}");
-        return 0;
-    }
-
-    /// <summary>The DevTools port of a session.json (its `cdp`, http://127.0.0.1:&lt;port&gt;); null when it names none.</summary>
-    static int? StatusPageCdpPort(string text)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(text);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("cdp", out var cdp) || cdp.ValueKind != JsonValueKind.String) return null;
-            string port = cdp.GetString()!.Split(':')[^1];
-            if (port.Length == 0 || !port.All(char.IsAsciiDigit)) return null;
-            return int.TryParse(port, out int n) && 0 < n && n < 65536 ? n : null;
-        }
-        catch (JsonException) { return null; }
-    }
-
-    /// <summary>The ids of the tabs of a DevTools target list (/json/list) that show the page at `uri`: the first page's older tabs.</summary>
-    static List<string> StatusPageTabs(string targets, string uri)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(targets);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array) return new();
-            return doc.RootElement.EnumerateArray()
-                .Where(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "page"
-                    && t.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String && url.GetString() == uri
-                    && t.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
-                .Select(t => t.GetProperty("id").GetString()!).ToList();
-        }
-        catch (JsonException) { return new(); }
-    }
-
-    /// <summary>The text of a GET to the session's browser on 127.0.0.1 ("" when it does not answer within 2 s).</summary>
-    static string StatusPageGet(int port, string path)
-    {
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-            return http.GetStringAsync($"http://127.0.0.1:{port}{path}").Result;
-        }
-        catch (AggregateException) { return ""; }
-        catch (HttpRequestException) { return ""; }
-    }
-
-    /// <summary>Waits (at most 3 s) until a tab other than `old` shows the page, then closes the old ones, so the page has one tab: the new one.
-    /// The old tabs stay when no new tab shows up (closing the last tab would close the window). Whether they were closed.</summary>
-    static bool StatusPageCloseOld(int port, string uri, List<string> old)
-    {
-        if (old.Count == 0) return false;
-        for (int i = 0; i < 15; i++)
-        {
-            if (StatusPageTabs(StatusPageGet(port, "/json/list"), uri).Any(id => !old.Contains(id)))
-            {
-                foreach (string id in old) StatusPageGet(port, $"/json/close/{id}");
-                return true;
-            }
-            Thread.Sleep(200);
-        }
-        return false;
+        return LaunchWatchAST.WatchPage("joint-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, FindSkillsFolder(), workspaceDir, OpenSessionFile(workspaceDir),
+            CarriedNames(), FeedbackFacts(LaunchCommand()), (page, dir) => WithSkills(page, workspaceDir, defaults, dir));
     }
 
     static bool PortAnswers(int port)

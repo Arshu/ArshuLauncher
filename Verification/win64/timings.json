@@ -16,9 +16,6 @@
     "T11": { "seconds": 8.0, "pass": true, "date": "2026-12-09", "host": "I9PC" },
     "T12": { "seconds": 8.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
     "T13": { "seconds": 10.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
-    "HN": { "seconds": 389.1, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
-    "HNA": { "seconds": 153.9, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
-    "HNC": { "seconds": 48.5, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
     "C1": { "seconds": 308.7, "pass": false, "date": "2026-12-07", "host": "I9PC" },
     "N1": { "seconds": 23.1, "pass": true, "date": "2026-12-09", "host": "I9PC" }
   },
@@ -39,9 +36,6 @@
     "T11": { "seconds": 8.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
     "T12": { "seconds": 8.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
     "T13": { "seconds": 10.1, "pass": true, "date": "2026-12-09", "host": "I9PC" },
-    "HN": { "seconds": 340.7, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
-    "HNA": { "seconds": 198.0, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
-    "HNC": { "seconds": 73.6, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
     "C1": { "seconds": 35.3, "pass": true, "date": "2026-11-25", "host": "DESKTOP-QFJ19UG" },
     "N1": { "seconds": 24.9, "pass": true, "date": "2026-12-09", "host": "I9PC" }
   },
@@ -62,9 +56,6 @@
     "T11": { "seconds": 8.2, "pass": true, "date": "2026-12-09", "host": "I9PC" },
     "T12": { "seconds": 7.9, "pass": true, "date": "2026-12-09", "host": "I9PC" },
     "T13": { "seconds": 9.6, "pass": true, "date": "2026-12-09", "host": "I9PC" },
-    "HN": { "seconds": 448.5, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
-    "HNA": { "seconds": 142.2, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
-    "HNC": { "seconds": 38.4, "pass": true, "date": "2026-11-20", "host": "DESKTOP-QFJ19UG" },
     "C1": { "seconds": 21.7, "pass": true, "date": "2026-11-25", "host": "DESKTOP-QFJ19UG" },
     "N1": { "seconds": 18.5, "pass": true, "date": "2026-12-09", "host": "I9PC" }
   }

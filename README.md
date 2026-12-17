@@ -1,12 +1,19 @@
 # Arshu Launcher
 
+<!-- disclaimer-launcher:start v=1 ai -->
 > [!WARNING]
-> **This software is fully "vibe coded"**: it was written entirely with an AI coding assistant. Every part of it
-> has been **verified by testing on Windows 11, macOS and Ubuntu Linux**, but it comes with no warranty (see the
-> [MIT License](LICENSE)). What was verified, with a recording of each feature, is in the [verification index](Verification/README.md). Read the one file it is built from, [`runJointLauncher.cs`](csharp/Tools/ArshuLauncher/runJointLauncher.cs), if you
-> want to know exactly what it does, and use it at your own risk.
+> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://github.com/Arshu/ArshuLauncher/blob/main/Verification/METHODS.md#behaviour-verification) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com), listed in the Verification Index, and the tests that apply. [Structure Verification](https://github.com/Arshu/ArshuLauncher/blob/main/Verification/METHODS.md#structure-verification) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [MIT License](LICENSE)): use it at your own risk.
+>
+> **Verification index:** [Verification/README.md](Verification/README.md) has a screen recording of each Launcher feature on Windows 11, macOS and Ubuntu Linux.
+>
+> **Contributing:** code contributions are not accepted; see [Contributing](#contributing).
+<!-- disclaimer-launcher:end -->
 
-**Pair-test any website with your AI assistant. One command opens a terminal and a browser side by side, and you watch every click.**
+<!-- code-checks:start -->
+
+<!-- code-checks:end -->
+
+**Work side by side with your AI assistant. One command opens a terminal and a browser side by side, and you watch every click.**
 
 [![Latest release](https://img.shields.io/github/v/release/Arshu/ArshuLauncher?label=release)](https://github.com/Arshu/ArshuLauncher/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/Arshu/ArshuLauncher?style=flat)](https://github.com/Arshu/ArshuLauncher/stargazers)
@@ -17,40 +24,23 @@
 account or subscription; the launcher adds no cost). Changes are listed in the
 [releases](https://github.com/Arshu/ArshuLauncher/releases).
 
-*Category: AI browser pair-testing.*
+*Active Browsing · Active Learning · Active Testing.*
 
-## Try it on Hacker News (the quickest demo)
+![The launcher puts the assistant in a terminal on the left and the shared browser on the right; asked to open a page, the assistant opens it in the shared browser](assets/launcher-opens-page.gif)
 
-![Group the front page by topic: the assistant in the terminal on the left, the shared browser with the topic badges on the right](assets/hn-5-grouping.gif)
+## Three ways to use it
 
+The launcher gives you the two windows; a **skill** tells the assistant what to do in them. Each way has an example skill:
 
-One command downloads the launcher and the read-only [`joint-hackernews`](skills/joint-hackernews/SKILL.md) skill into
-`~/AIWork`, and opens a terminal and a browser side by side. You click around news.ycombinator.com and the
-assistant adds topic tabs, fast risers, high-karma submitters, comment collapsing and thread summaries. It never
-posts, replies or votes. Needs your assistant installed and signed in, Chrome or Edge, and Node.js 20+.
+| | What you do with the assistant | Example | Get it |
+|---|---|---|---|
+| **Active Browsing** | Browse a site together: you read, the page gets new options as you go | [joint-hackernews](https://github.com/Arshu/joint-hackernews): topic tabs, fast risers and thread summaries on Hacker News, read-only, with the AI cost on screen | free, one command |
+| **Active Learning** | Learn hands-on: the assistant teaches a lesson in the shared browser and runs and checks each step on your machine | [Local AI Learning](https://localai.arshucs.com/): run, measure and serve a language model on your own NVIDIA or Intel GPU | free, Windows 11 |
+| **Active Testing** | Test a site: run scenarios and watch each step live, with recordings and a report | [joint-launcher-verify](https://github.com/Arshu/joint-launcher-verify): the skill this launcher is verified with, and its [verification index](https://github.com/Arshu/joint-launcher-verify/blob/main/Verification/README.md) | on request |
 
-What you will see (each recording is real, at the speed it happened):
-
-| | |
-|---|---|
-| 1. One command opens two windows | ![launch](assets/hn-1-launch.gif) |
-| 2. Answer a few questions, Hacker News opens with the options on | ![questions, then the page opens](assets/hn-2-questions-opens.gif) |
-| 3. The page follows your request | ![grouped page](assets/hn-6-grouped-page.gif) |
-
-Windows (PowerShell):
-
-```
-irm https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/hackernews.ps1 | iex
-```
-
-Mac and Linux:
-
-```
-curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/hackernews.sh | sh
-```
-
-(Read [hackernews.sh](hackernews.sh) or [hackernews.ps1](hackernews.ps1) first if you like. Pass `codex` or `pi` to
-`sh` for another assistant; on Windows set `$env:HN_HARNESS` first. The AI cost line is built into the launcher: no .NET needed.)
+The free example skills are in the launcher's catalog ([`skills/skills.json`](skills/skills.json)): pick one on the launcher's first
+page, or start it directly, for example `dotnet run runJointLauncher.cs -- --harness claude --skill joint-hackernews`.
+Or skip the skills and ask in plain words, for your own site (see [RECIPES.md](docs/RECIPES.md)).
 
 Arshu Launcher opens two windows on your screen with one command:
 
@@ -77,8 +67,8 @@ front of you**. You can watch every step, stop it, or click around yourself.
 
 ## Who is it for?
 
-Developers and QA people who want to **watch an AI assistant test or review a website live**, instead of reading a
-report afterwards:
+People who want to **watch an AI assistant work in a browser live**, instead of reading a report afterwards: developers
+and QA people testing or reviewing a site, and anyone browsing or learning with an assistant beside them. For example:
 
 - *"Walk through my checkout and tell me what is broken."*
 - *"Fill the sign-up form with test data and check the thank-you message appears."*
@@ -175,8 +165,8 @@ from the clone's folder (these need .NET too).
   problems.
 - [FEATURE.md](docs/FEATURE.md): everything it can do, explained simply.
 - [RECIPES.md](docs/RECIPES.md): prompts to copy for testing and reviewing a site.
-- [`skills/joint-hackernews`](skills/joint-hackernews/SKILL.md): an optional skill to browse Hacker News together
-  (read-only), started by the one-line demo above. See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
+- Example skills: [joint-hackernews](https://github.com/Arshu/joint-hackernews) (Active Browsing) and
+  [Local AI Learning](https://github.com/Arshu/LocalAI) (Active Learning). See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
 - [LICENSE](LICENSE): MIT, free to use, share and change.
 
 ## Questions and support
@@ -194,23 +184,22 @@ what it prints.
   bookmarks or history.
 - The browser's remote control port (`127.0.0.1:9222`) only accepts connections from **your own computer**.
 
+<!-- contributing:start v=1 ai -->
 ## Contributing
 
-Arshu Launcher is a free and open source project under the [MIT License](LICENSE). You are free to use, share and
-change it, even in a paid service.
+This is a free and open source project under the [MIT License](LICENSE). You are free to use, share and change it, even in a paid service.
 
-**Pull requests are disabled, and code contributions are not accepted.** Only the maintainer changes this repository.
+**Code contributions are not accepted.** Only the maintainer changes this repository.
 
 If you want to change something:
 
 1. **Fork** the repository and make the change in your fork.
-2. Open an [issue](https://github.com/Arshu/ArshuLauncher/issues) with a link to your fork, so others can find it.
-   You can also use an issue to suggest a feature or report a problem.
+2. Open an issue in this repository with a link to your fork, so others can find it. You can also use an issue to suggest a feature or report a problem.
 
-Your fork may be used as a reference when the maintainer works on the issue (you will be credited in the release
-notes), but it will not be merged as it is. Contributions written by an LLM without your own review are not welcome.
+Your fork may be used as a reference when the maintainer works on the issue (you will be credited in the release notes), but it will not be merged as it is. Contributions written by an LLM without your own review are not welcome.
 
 Issues for bug fixes and fine-tuning are handled when time is available, so please be patient.
+<!-- contributing:end -->
 
 ## License
 

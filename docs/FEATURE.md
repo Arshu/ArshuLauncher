@@ -81,11 +81,14 @@ when a session starts:
 "Skills": { "my-review": ".claude/skills/my-review/SKILL.md" }
 ```
 
-## 9. Browse Hacker News together (optional)
+## 9. Example skills: browse, learn, test (optional)
 
-`skills/joint-hackernews` adds options to news.ycombinator.com in the shared browser (topic groups, high-karma
-submitters, bookmarks, thread summaries) and always shows what the session costs. It is read-only: it never posts,
-replies or votes. See [USAGE.md](USAGE.md#optional-skills).
+A skill tells the assistant what to do in the two windows. The launcher's catalog has a free example for each way to use it,
+each in a repository of its own: **Active Browsing** with
+[joint-hackernews](https://github.com/Arshu/joint-hackernews) (options on Hacker News while you read, read-only, the AI cost
+on screen) and **Active Learning** with [Local AI Learning](https://localai.arshucs.com/) (a lesson the assistant runs and
+checks on your own GPU). **Active Testing** is [joint-launcher-verify](https://github.com/Arshu/joint-launcher-verify), shared on request. Install one from the launcher's first page; see
+[USAGE.md](USAGE.md#optional-skills).
 
 ## Good to know
 

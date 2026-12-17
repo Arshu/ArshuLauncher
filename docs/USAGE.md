@@ -292,28 +292,20 @@ start a session again.
 
 ## Optional skills
 
-### Browse Hacker News together: `joint-hackernews`
-
-A read-only skill that opens news.ycombinator.com in the shared browser and adds options to the pages you visit (a dock,
-topic groups, high-karma submitters, comment indent guides, collapsing near-duplicate comments, bookmarks, thread
-summaries). It never posts, replies, votes or submits. The AI cost of the session is shown at the bottom of the page.
-
-**Quickest:** `curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/hackernews.sh | sh` (Mac, Linux) or `irm https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/hackernews.ps1 | iex` (Windows
-PowerShell) downloads the launcher, this skill and `joint-browser` into `AIWork` in your home folder, writes the `Skills` entry
-below if there is no `runJointLauncher.json` yet, and starts on the skill. The manual way follows.
-
-It lives in this repository in `skills/joint-hackernews/`, so use it from a clone (or keep that folder next to the
-launcher). In the folder you launch from, add it to `runJointLauncher.json` and start on it:
-
-```json
-"Skills": { "joint-hackernews": "skills/joint-hackernews/SKILL.md" }
-```
+Besides its own two skills, the launcher's catalog ([`skills/skills.json`](../skills/skills.json)) lists free example skills,
+one for each way to use it. Each lives in a repository of its own. Pick one on the launcher's first page (**Install**, and
+**Uninstall** to remove it), or start on it directly, which downloads it the first time:
 
 ```
-dotnet run runJointLauncher.cs -- --harness claude --skill joint-hackernews
+dotnet run runJointLauncher.cs -- --harness claude --skill <name>
 ```
 
-Give the path as it is from the folder you launch in. It needs Node.js 20+ and Playwright (the `joint-browser` skill sets
-Playwright up when you ask). The cost line is read by the launcher itself (the downloaded binary carries the cost reader, `runJointLauncher --cost`;
-for Claude and Codex costs it needs Node). Run from source, `runJointLauncher.cs` carries the same cost reader;
-where no reader is found, the page says the cost is unavailable instead of showing a number. Options and bookmarks are kept in `~/.joint-hackernews/`.
+| Skill | Way | What it does | Repository |
+|---|---|---|---|
+| `joint-hackernews` | Active Browsing | Opens news.ycombinator.com in the shared browser and adds options to the pages you visit (topic groups, fast risers, high-karma submitters, comment folding, bookmarks, thread summaries), with the AI cost on screen. Read-only: it never posts, replies or votes. One command to try it is in its README. | [Arshu/joint-hackernews](https://github.com/Arshu/joint-hackernews) |
+| `local-ai-learning` | Active Learning | A hands-on lesson: run, measure and serve a language model on your own NVIDIA or Intel GPU, each step run and checked on your PC. Windows 11. | [Arshu/LocalAI](https://github.com/Arshu/LocalAI), site [localai.arshucs.com](https://localai.arshucs.com/) |
+
+Both need Node.js 20+ (and `joint-browser` sets up Playwright when you ask). Active Testing is [joint-launcher-verify](https://github.com/Arshu/joint-launcher-verify), shared on request.
+
+To use a skill of your own, add it to `runJointLauncher.json` (`"Skills": { "<name>": "<path of its SKILL.md>" }`, the path as
+it is from the folder you launch in) and start with `--skill <name>`.
