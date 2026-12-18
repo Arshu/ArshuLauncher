@@ -29,9 +29,9 @@ The browser window is shared between you and the assistant:
 - it uses the browser you already have: **Chrome**, **Edge** or **Chromium** (found automatically, or name one in
   the settings).
 
-## 4. The assistant drives the browser, step by step (joint-browser)
+## 4. The assistant drives the browser, step by step (arshu-browser)
 
-With the **joint-browser** skill, the assistant controls the shared browser using **Playwright**, the standard
+With the **arshu-browser** skill, the assistant controls the shared browser using **Playwright**, the standard
 open-source tool for automating browsers. For every action it reports:
 
 - where the page was before and after;
@@ -44,7 +44,7 @@ It can also read the page, count things, take a **screenshot**, open and close t
 
 ## 5. Review a website together
 
-Ask for a **joint review** of a page or a flow, for example *"walk through the sign-up with me"*:
+Ask for a **Arshu review** of a page or a flow, for example *"walk through the sign-up with me"*:
 
 1. you agree what to check (the address, the steps, the test account);
 2. the assistant does **one step at a time**, shows you the result and waits for your comments;
@@ -61,10 +61,8 @@ Ask for a **joint review** of a page or a flow, for example *"walk through the s
 
 ## 7. One file, nothing hidden
 
-- The whole launcher is **one file** you can read: [`runJointLauncher.cs`](../csharp/Tools/ArshuLauncher/runJointLauncher.cs). Each
-  [release](https://github.com/Arshu/ArshuLauncher/releases/latest) compiles it into **one program file** per
-  computer (Windows, Mac, Linux) that runs without installing anything else; with .NET 10 you can run the source
-  itself instead.
+- The whole launcher is **one file** you can read: [`runArshuLauncher.cs`](../csharp/Tools/ArshuLauncher/runArshuLauncher.cs), run with
+  .NET 10 (`dotnet run`).
 - It needs no extra packages, and installs nothing by itself.
 - It works in **any folder**, with or without a project in it.
 - When the windows are open, the launcher **exits**: nothing keeps running in the background. Close the two
@@ -85,9 +83,9 @@ when a session starts:
 
 A skill tells the assistant what to do in the two windows. The launcher's catalog has a free example for each way to use it,
 each in a repository of its own: **Active Browsing** with
-[joint-hackernews](https://github.com/Arshu/joint-hackernews) (options on Hacker News while you read, read-only, the AI cost
+[arshu-hackernews](https://github.com/Arshu/arshu-hackernews) (options on Hacker News while you read, read-only, the AI cost
 on screen) and **Active Learning** with [Local AI Learning](https://localai.arshucs.com/) (a lesson the assistant runs and
-checks on your own GPU). **Active Testing** is [joint-launcher-verify](https://github.com/Arshu/joint-launcher-verify), shared on request. Install one from the launcher's first page; see
+checks on your own GPU). **Active Testing** is shared on request. Install one from the launcher's first page; see
 [USAGE.md](USAGE.md#optional-skills).
 
 ## Good to know

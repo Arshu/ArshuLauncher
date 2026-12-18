@@ -7,7 +7,7 @@ Arshu Launcher was written by an AI coding assistant (Claude). That is fast, but
 | | The question | The latest result |
 |---|---|---|
 | [**Behaviour**](behaviour-report.md) | Does it do what it says when someone really uses it? | **155 of 156** recorded scenarios passed (Windows 11, macOS, Ubuntu Linux, with three assistants each). **4,608 of 4,621** automated tests passed, 0 failed. |
-| [**Structure**](structure-report.md) | Is the code built the way it was designed? | Shape **passes** for all 9 tools. Proofs **pass**: 14,190 checked statements, 0 unfinished. Function shape **passes**. |
+| [**Structure**](structure-report.md) | Is the code built the way it was designed? | Shape **passes** for all 9 tools. Proofs **pass**: 14,199 checked statements, 0 unfinished. Function shape **passes**. |
 
 **1 scenario failed** and is named in the [behaviour report](behaviour-report.md). Each check has its own date, because they are not all run at the same moment. They are in the individual reports.
 
@@ -36,7 +36,7 @@ What happens next: when a problem is found, it is fixed, a check is added so it 
 ## More specific limits
 
 - **There is no warranty.** See the [MIT License](../license.html). Use it at your own risk.
-- **A check only covers what it looks at.** The structure checks examine the Launcher's internal development version, which has a Lean4 copy beside its C#. They do **not** measure the published `runJointLauncher.cs` file itself, and the Lean4 source is not published.
+- **A check only covers what it looks at.** The structure checks examine the Launcher's internal development version, which has a Lean4 copy beside its C#. They do **not** measure the published `runArshuLauncher.cs` file itself, and the Lean4 source is not published.
 - **They are a snapshot.** A change made after a check was run is not covered until the check is run again. These reports were made from commit f793bc0e1f plus changes not yet committed of the checking tools.
 - **Some tests are skipped.** 13 of the 4,621 automated tests were not run on the computer that made this report. A skipped test is not counted as a pass.
 

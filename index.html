@@ -242,7 +242,7 @@
         <h3>Browse a site together</h3>
         <p>You read; the page gets new options as you go. The example adds topic tabs, fast risers and thread summaries to Hacker News,
           read-only, with the AI cost on screen.</p>
-        <p class="more"><a href="https://github.com/Arshu/joint-hackernews">joint-hackernews</a> · free, one command to try</p>
+        <p class="more"><a href="https://github.com/Arshu/arshu-hackernews">arshu-hackernews</a> · free, one command to try</p>
       </div>
       <div class="card">
         <figure><img src="https://localai.arshucs.com/media/tutorial/00-introduction-check-my-pc.gif" width="960" height="786" loading="lazy" alt="A recording: the Local AI Learning introduction page, then Check my PC finding the GPUs."></figure>
@@ -257,19 +257,27 @@
         <h3>Test a site, watch every step</h3>
         <p>Run test scenarios and watch each step live in real windows, with recordings and a report. It is how this launcher is verified
           on Windows, macOS and Linux.</p>
-        <p class="more"><a href="https://github.com/Arshu/joint-launcher-verify">How it works</a> · <a href="https://github.com/Arshu/joint-launcher-verify/blob/main/Verification/README.md">Verification index</a> · skill on request</p>
+        <p class="more">Skill on request</p>
       </div>
     </div>
     <p class="note" style="margin-top:16px">The example skills are in the launcher's catalog: pick one on its first page, or start it directly with
-      <code>--skill joint-hackernews</code> or <code>--skill local-ai-learning</code>.</p>
+      <code>--skill arshu-hackernews</code> or <code>--skill local-ai-learning</code>.</p>
   </div>
 </section>
 
 <section id="start">
   <div class="wrap">
     <h2>Get started</h2>
-    <p class="sub">For developers and QA people: you paste a few commands into a terminal, once. Tested on Windows 11, macOS and
-      Ubuntu; Windows 10 has not been tested. Pick your computer:</p>
+    <p class="sub">Tested on Windows 11, macOS and Ubuntu; Windows 10 has not been tested.</p>
+
+    <div class="step quick">
+      <h3 style="counter-increment:none">Easiest: let your AI assistant install it</h3>
+      <p>No commands to type and no paths to set. Open <b>Claude</b>, <b>Codex</b> or <b>pi</b> (no assistant yet? the <a href="https://claude.com/download">Claude desktop app</a> installs like any program: open its <b>Code</b> tab), paste this, and answer its questions. It installs what is missing, asking first, and starts the launcher.</p>
+      <div class="cmd"><pre>Please install Arshu Launcher on this computer and start it. Read the instructions at https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/docs/INSTALL.md (the same page is at https://launcher.arshucs.com/docs/INSTALL.html) and follow them for my operating system. I am not technical: explain every step in plain words and ask me before you install anything. If you cannot open that address, tell me, and I will paste the page here. When everything is installed, start the launcher from this chat with --harness claudeapp if you are Claude Desktop, codexapp if you are Codex Desktop (claude, codex or pi if you are the command-line version) and tell me which two windows should appear.</pre><button data-copy>Copy</button></div>
+      <p class="note">The same text is in <a href="docs/INSTALL-WITH-CLAUDE.html">Install with your AI assistant</a>; the detailed steps for each computer are in <a href="docs/INSTALL.html">the installation page</a>.</p>
+    </div>
+
+    <p class="sub">Or do it yourself with a few commands in a terminal. Pick your computer:</p>
 
     <div class="tabs" role="tablist" aria-label="Your computer">
       <button role="tab" data-os-tab="windows" aria-selected="true">Windows</button>
@@ -280,16 +288,10 @@
     <div class="step quick">
       <h3 style="counter-increment:none">One line</h3>
       <p>With your assistant installed and signed in, Chrome or Edge, and Node.js 20+, paste this. It makes a work folder, downloads the launcher's source file and starts it. Missing something? <code>--doctor</code> names it and the fix.</p>
-      <p class="req"><b>Needs .NET 10 or newer.</b> Check with <code>dotnet --version</code> (it should print 10 or higher). No .NET? Use the single-file program below instead, or install .NET in the step-by-step guide.</p>
-      <div data-os-only="windows"><div class="cmd"><pre>mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -OutFile runJointLauncher.cs; dotnet run runJointLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
-      <div data-os-only="mac"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs &amp;&amp; dotnet run runJointLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
-      <div data-os-only="linux"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs &amp;&amp; dotnet run runJointLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
-      <div class="alt">
-        <p><b>No .NET?</b> The same launcher as one program file that needs nothing else installed:</p>
-        <div data-os-only="windows"><div class="cmd"><pre>mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe; .\runJointLauncher.exe --harness claude</pre><button data-copy>Copy</button></div></div>
-        <div data-os-only="mac"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-$(uname -m | sed s/x86_64/x64/) -o runJointLauncher &amp;&amp; chmod +x runJointLauncher &amp;&amp; ./runJointLauncher --harness claude</pre><button data-copy>Copy</button></div></div>
-        <div data-os-only="linux"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/') -o runJointLauncher &amp;&amp; chmod +x runJointLauncher &amp;&amp; ./runJointLauncher --harness claude</pre><button data-copy>Copy</button></div></div>
-      </div>
+      <p class="req"><b>Needs .NET 10 or newer.</b> Check with <code>dotnet --version</code> (it should print 10 or higher). To install it, use the assistant install text above or the <a href="docs/INSTALL.html">installation page</a>.</p>
+      <div data-os-only="windows"><div class="cmd"><pre>mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -OutFile runArshuLauncher.cs; dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
+      <div data-os-only="mac"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs &amp;&amp; dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
+      <div data-os-only="linux"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs &amp;&amp; dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
       <p class="note">Use <code>--harness codex</code> or <code>--harness pi</code> for those assistants. The launcher itself installs nothing.</p>
     </div>
 
@@ -311,7 +313,7 @@
           <div><b>An AI assistant</b>Claude Code shown; Codex or pi work too</div>
           <div><b>A browser</b>Chrome or Edge</div>
           <div><b>Node.js 20+</b>lets the assistant drive the browser</div>
-          <div><b>.NET 10+</b>runs the launcher from its source file (not needed for the single-file program)</div>
+          <div><b>.NET 10+</b>runs the launcher from its source file</div>
         </div>
         <div data-os-only="windows">
           <div class="cmd"><pre>irm https://claude.ai/install.ps1 | iex</pre><button data-copy>Copy</button></div>
@@ -338,31 +340,22 @@
       <div class="step">
         <h3>Download and start</h3>
         <p>Make a folder for your work, download the launcher's source file into it, and start it:</p>
-        <p class="req"><b>Needs .NET 10 or newer</b> (installed in the step above). No .NET? Use the single-file program below.</p>
+        <p class="req"><b>Needs .NET 10 or newer</b> (installed in the step above).</p>
         <div data-os-only="windows">
           <div class="cmd"><pre>mkdir $HOME\AIWork; cd $HOME\AIWork</pre><button data-copy>Copy</button></div>
-          <div class="cmd"><pre>iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -OutFile runJointLauncher.cs</pre><button data-copy>Copy</button></div>
+          <div class="cmd"><pre>iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -OutFile runArshuLauncher.cs</pre><button data-copy>Copy</button></div>
         </div>
         <div data-os-only="mac">
           <div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork</pre><button data-copy>Copy</button></div>
-          <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs</pre><button data-copy>Copy</button></div>
+          <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs</pre><button data-copy>Copy</button></div>
         </div>
         <div data-os-only="linux">
           <div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork</pre><button data-copy>Copy</button></div>
-          <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs</pre><button data-copy>Copy</button></div>
+          <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs</pre><button data-copy>Copy</button></div>
         </div>
-        <div class="cmd"><pre>dotnet run runJointLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div>
+        <div class="cmd"><pre>dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div>
         <p class="note">Two windows open and the assistant asks what you'd like to do. Not sure everything is installed?
-          Run <code>dotnet run runJointLauncher.cs -- --doctor</code> first: it checks and tells you what's missing.</p>
-        <div class="alt">
-          <p><b>No .NET? Use the single-file program.</b> It is the same launcher compiled to one file that needs nothing else installed. Download it into the same folder instead:</p>
-          <div data-os-only="windows"><div class="cmd"><pre>iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe</pre><button data-copy>Copy</button></div></div>
-          <div data-os-only="mac"><div class="cmd"><pre>curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-$(uname -m | sed s/x86_64/x64/) -o runJointLauncher &amp;&amp; chmod +x runJointLauncher</pre><button data-copy>Copy</button></div></div>
-          <div data-os-only="linux"><div class="cmd"><pre>curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/') -o runJointLauncher &amp;&amp; chmod +x runJointLauncher</pre><button data-copy>Copy</button></div></div>
-          <div class="cmd"><pre>./runJointLauncher --harness claude</pre><button data-copy>Copy</button></div>
-          <p class="note">With the program file, type <code>./runJointLauncher</code> where this page says <code>dotnet run runJointLauncher.cs --</code>; the options are the same.
-          The full guide is in <a href="docs/USAGE.html">the usage guide</a>.</p>
-        </div>
+          Run <code>dotnet run runArshuLauncher.cs -- --doctor</code> first: it checks and tells you what's missing.</p>
       </div>
     </div>
     </details>
@@ -463,11 +456,11 @@
     </details>
     <details>
       <summary>Where do I ask a question or report a problem?</summary>
-      <p>In <a href="https://github.com/Arshu/ArshuLauncher/issues">GitHub Issues</a>. Run <code>dotnet run runJointLauncher.cs -- --doctor</code> (or <code>./runJointLauncher --doctor</code> with the program file) first and paste what it prints.</p>
+      <p>In <a href="https://github.com/Arshu/ArshuLauncher/issues">GitHub Issues</a>. Run <code>dotnet run runArshuLauncher.cs -- --doctor</code> (or <code>./runArshuLauncher --doctor</code> with the program file) first and paste what it prints.</p>
     </details>
     <details>
       <summary>Something didn't work. What now?</summary>
-      <p>Run <code>dotnet run runJointLauncher.cs -- --doctor</code> (or <code>./runJointLauncher --doctor</code>). It names each problem and how to fix it. Most problems come from a terminal opened before an install: open a new one.</p>
+      <p>Run <code>dotnet run runArshuLauncher.cs -- --doctor</code> (or <code>./runArshuLauncher --doctor</code>). It names each problem and how to fix it. Most problems come from a terminal opened before an install: open a new one.</p>
     </details>
   </div>
 </section>

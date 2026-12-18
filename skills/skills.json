@@ -1,30 +1,30 @@
 {
-  "note": "The skills catalog of the joint-session launcher. Each source is an OCI image layout: <source> is its manifest.json, the blobs sit in blobs/sha256/ beside it. A default skill is downloaded and kept up to date at launch.",
+  "note": "The skills catalog of the arshu-session launcher. Each source is an OCI image layout: <source> is its manifest.json, the blobs sit in blobs/sha256/ beside it. A default skill is downloaded and kept up to date at launch.",
   "catalog": {
-    "joint-launcher": {
-      "description": "Start a joint session: ask what to do and load a skill, install or troubleshoot the launcher's prerequisites.",
+    "arshu-launcher": {
+      "description": "Start an Arshu session: ask what to do and load a skill, install or troubleshoot the launcher's prerequisites.",
       "kind": "markdown",
       "access": "free",
-      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/joint-launcher/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/arshu-launcher/manifest.json",
       "default": true,
       "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
     },
-    "joint-browser": {
-      "description": "Drive the joint session's shared browser with Playwright together with the user.",
+    "arshu-browser": {
+      "description": "Drive the Arshu session's shared browser with Playwright together with the user.",
       "kind": "node",
       "access": "free",
-      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/joint-browser/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills/arshu-browser/manifest.json",
       "default": true,
       "requires": ["node-20"],
       "links": { "site": "https://launcher.arshucs.com/", "repo": "https://github.com/Arshu/ArshuLauncher" }
     },
-    "joint-hackernews": {
-      "description": "Browse Hacker News together with the user in the joint session's shared browser, read-only, with the AI cost shown.",
+    "arshu-hackernews": {
+      "description": "Browse Hacker News together with the user in the Arshu session's shared browser, read-only, with the AI cost shown.",
       "kind": "node",
       "access": "free",
-      "source": "https://raw.githubusercontent.com/Arshu/joint-hackernews/main/skills/joint-hackernews/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/arshu-hackernews/main/skills/arshu-hackernews/manifest.json",
       "requires": ["node-20"],
-      "links": { "site": "https://hackernews.arshucs.com/", "repo": "https://github.com/Arshu/joint-hackernews" }
+      "links": { "site": "https://hackernews.arshucs.com/", "repo": "https://github.com/Arshu/arshu-hackernews" }
     },
     "local-ai-learning": {
       "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on your own GPU.",

@@ -38,8 +38,8 @@ bookmarks and history stay private;</li>
 <li>it uses the browser you already have: <strong>Chrome</strong>, <strong>Edge</strong> or <strong>Chromium</strong> (found automatically, or name one in
 the settings).</li>
 </ul>
-<h2 id="the-assistant-drives-the-browser-step-by-step-joint-browser">4. The assistant drives the browser, step by step (joint-browser)</h2>
-<p>With the <strong>joint-browser</strong> skill, the assistant controls the shared browser using <strong>Playwright</strong>, the standard
+<h2 id="the-assistant-drives-the-browser-step-by-step-arshu-browser">4. The assistant drives the browser, step by step (arshu-browser)</h2>
+<p>With the <strong>arshu-browser</strong> skill, the assistant controls the shared browser using <strong>Playwright</strong>, the standard
 open-source tool for automating browsers. For every action it reports:</p>
 <ul>
 <li>where the page was before and after;</li>
@@ -50,7 +50,7 @@ quietly skipped.</li>
 </ul>
 <p>It can also read the page, count things, take a <strong>screenshot</strong>, open and close tabs, upload a file, and more.</p>
 <h2 id="review-a-website-together">5. Review a website together</h2>
-<p>Ask for a <strong>joint review</strong> of a page or a flow, for example <em>&quot;walk through the sign-up with me&quot;</em>:</p>
+<p>Ask for a <strong>Arshu review</strong> of a page or a flow, for example <em>&quot;walk through the sign-up with me&quot;</em>:</p>
 <ol>
 <li>you agree what to check (the address, the steps, the test account);</li>
 <li>the assistant does <strong>one step at a time</strong>, shows you the result and waits for your comments;</li>
@@ -67,10 +67,8 @@ quietly skipped.</li>
 </ul>
 <h2 id="one-file-nothing-hidden">7. One file, nothing hidden</h2>
 <ul>
-<li>The whole launcher is <strong>one file</strong> you can read: <a href="../csharp/Tools/ArshuLauncher/runJointLauncher.cs"><code>runJointLauncher.cs</code></a>. Each
-<a href="https://github.com/Arshu/ArshuLauncher/releases/latest">release</a> compiles it into <strong>one program file</strong> per
-computer (Windows, Mac, Linux) that runs without installing anything else; with .NET 10 you can run the source
-itself instead.</li>
+<li>The whole launcher is <strong>one file</strong> you can read: <a href="../csharp/Tools/ArshuLauncher/runArshuLauncher.cs"><code>runArshuLauncher.cs</code></a>, run with
+.NET 10 (<code>dotnet run</code>).</li>
 <li>It needs no extra packages, and installs nothing by itself.</li>
 <li>It works in <strong>any folder</strong>, with or without a project in it.</li>
 <li>When the windows are open, the launcher <strong>exits</strong>: nothing keeps running in the background. Close the two
@@ -86,9 +84,9 @@ when a session starts:</p>
 <h2 id="example-skills-browse-learn-test-optional">9. Example skills: browse, learn, test (optional)</h2>
 <p>A skill tells the assistant what to do in the two windows. The launcher's catalog has a free example for each way to use it,
 each in a repository of its own: <strong>Active Browsing</strong> with
-<a href="https://github.com/Arshu/joint-hackernews">joint-hackernews</a> (options on Hacker News while you read, read-only, the AI cost
+<a href="https://github.com/Arshu/arshu-hackernews">arshu-hackernews</a> (options on Hacker News while you read, read-only, the AI cost
 on screen) and <strong>Active Learning</strong> with <a href="https://localai.arshucs.com/">Local AI Learning</a> (a lesson the assistant runs and
-checks on your own GPU). <strong>Active Testing</strong> is <a href="https://github.com/Arshu/joint-launcher-verify">joint-launcher-verify</a>, shared on request. Install one from the launcher's first page; see
+checks on your own GPU). <strong>Active Testing</strong> is shared on request. Install one from the launcher's first page; see
 <a href="USAGE.html#optional-skills">USAGE.md</a>.</p>
 <h2 id="good-to-know">Good to know</h2>
 <ul>

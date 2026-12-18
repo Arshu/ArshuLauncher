@@ -118,7 +118,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>The Hacker News skill's own checks (01-11) moved with the skill to <a href="https://github.com/Arshu/joint-hackernews/blob/main/Verification/README.md">Arshu/joint-hackernews → Verification</a>.</p>
+<p>The Hacker News skill's own checks (01-11) moved with the skill to <a href="https://github.com/Arshu/arshu-hackernews/blob/main/Verification/README.md">Arshu/arshu-hackernews → Verification</a>.</p>
 <h2 id="launcher-scenarios-on-each-platform-win64-linux64-osxarm64">Launcher scenarios on each platform (win64, linux64, osxarm64)</h2>
 <p>How the tool is verified: one row per scenario, written by <code>runToolsLocal</code> from <code>CI/launcherScenarios.json</code> when a scenario ran with a recording. Each platform that ran
 keeps its own folder (<code>win64</code>, <code>linux64</code>, <code>osxarm64</code>) with the same table, the scenario pages, the recordings (<code>media/</code>) and the seconds each scenario took (<code>timings.json</code>).</p>
@@ -144,7 +144,7 @@ keeps its own folder (<code>win64</code>, <code>linux64</code>, <code>osxarm64</
 </tr>
 <tr>
 <td>13</td>
-<td>Choosing <code>joint-launcher-doctor</code> in the menu runs the launcher's doctor and explains each problem with its fix; nothing is changed.</td>
+<td>Choosing <code>arshu-launcher-doctor</code> in the menu runs the launcher's doctor and explains each problem with its fix; nothing is changed.</td>
 <td><a href="win64/13-menu-doctor.html">13 win64</a>, <a href="linux64/13-menu-doctor.html">13 linux64</a>, <a href="osxarm64/13-menu-doctor.html">13 osxarm64</a></td>
 <td><a href="#media-13">media</a></td>
 <td>win64: recorded (claude, codex, pi); asserted by runToolsLocal <br> linux64: recorded (claude, codex, pi); asserted by runToolsLocal <br> osxarm64: recorded (claude, codex, pi); asserted by runToolsLocal</td>
@@ -152,7 +152,7 @@ keeps its own folder (<code>win64</code>, <code>linux64</code>, <code>osxarm64</
 </tr>
 <tr>
 <td>14</td>
-<td>Choosing <code>joint-launcher-install</code> checks what the session still needs (terminal, browser, Node.js, Playwright) and asks before installing anything.</td>
+<td>Choosing <code>arshu-launcher-install</code> checks what the session still needs (terminal, browser, Node.js, Playwright) and asks before installing anything.</td>
 <td><a href="win64/14-menu-install.html">14 win64</a>, <a href="linux64/14-menu-install.html">14 linux64</a>, <a href="osxarm64/14-menu-install.html">14 osxarm64</a></td>
 <td><a href="#media-14">media</a></td>
 <td>win64: recorded (claude, codex, pi); asserted by runToolsLocal <br> linux64: recorded (claude, codex, pi); asserted by runToolsLocal <br> osxarm64: recorded (claude, codex, pi); asserted by runToolsLocal</td>
@@ -160,8 +160,8 @@ keeps its own folder (<code>win64</code>, <code>linux64</code>, <code>osxarm64</
 </tr>
 <tr>
 <td>15</td>
-<td>Choosing <code>joint-browser</code> attaches Playwright to the shared browser; &quot;open news.ycombinator.com&quot; then opens Hacker News in the shared window.</td>
-<td><a href="win64/15-menu-joint-browser.html">15 win64</a>, <a href="linux64/15-menu-joint-browser.html">15 linux64</a>, <a href="osxarm64/15-menu-joint-browser.html">15 osxarm64</a></td>
+<td>Choosing <code>arshu-browser</code> attaches Playwright to the shared browser; &quot;open news.ycombinator.com&quot; then opens Hacker News in the shared window.</td>
+<td><a href="win64/15-menu-arshu-browser.html">15 win64</a>, <a href="linux64/15-menu-arshu-browser.html">15 linux64</a>, <a href="osxarm64/15-menu-arshu-browser.html">15 osxarm64</a></td>
 <td><a href="#media-15">media</a></td>
 <td>win64: recorded (claude, codex, pi); asserted by runToolsLocal <br> linux64: recorded (claude, codex, pi); asserted by runToolsLocal <br> osxarm64: recorded (claude, codex, pi); asserted by runToolsLocal</td>
 <td>win64: 2026-12-09 <br> linux64: 2026-11-29 <br> osxarm64: 2026-11-29</td>
@@ -176,7 +176,7 @@ keeps its own folder (<code>win64</code>, <code>linux64</code>, <code>osxarm64</
 </tr>
 <tr>
 <td>17</td>
-<td><code>--skill joint-browser --skillargs &quot;open news.ycombinator.com&quot;</code> starts the harness on that skill with that request; no menu, and Hacker News opens in the shared window.</td>
+<td><code>--skill arshu-browser --skillargs &quot;open news.ycombinator.com&quot;</code> starts the harness on that skill with that request; no menu, and Hacker News opens in the shared window.</td>
 <td><a href="win64/17-skill-and-args.html">17 win64</a>, <a href="linux64/17-skill-and-args.html">17 linux64</a>, <a href="osxarm64/17-skill-and-args.html">17 osxarm64</a></td>
 <td><a href="#media-17">media</a></td>
 <td>win64: recorded (claude, codex, pi); asserted by runToolsLocal <br> linux64: recorded (claude, codex, pi); asserted by runToolsLocal <br> osxarm64: recorded (claude, codex, pi); asserted by runToolsLocal</td>

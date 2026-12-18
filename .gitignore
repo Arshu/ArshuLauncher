@@ -1,21 +1,21 @@
 # What the launcher writes when you try it out in this folder
-runJointLauncher.json
+runArshuLauncher.json
 .claude/
 .agents/
 .pi/
 
 # The maintainer build tool and its output (not published)
-runJointBuild.cs
+runArshuBuild.cs
 dist/
 
 # Session files of a launch from this folder: the shared browser profile (history, bookmarks, logins), the session record, the cost log
-.joint/
-.joint-cost/
+.arshu/
+.arshu-cost/
 
 # The AST launcher, host, editor, panel and cost reader (staged from ArshuTools, never committed), and what they create here
 csharp/Tools/*/win64/
 csharp/Tools/*/osxarm64/
 csharp/Tools/*/linux64/
-runJoint*AST*
-skills/joint-session/
-skills/joint-editor*/
+runArshu*AST*
+skills/arshu-session/
+skills/arshu-editor*/

@@ -6,7 +6,7 @@
 
 Shape verification compares the *outline* of the C# program with the Lean4 copy it is checked against: the pieces that exist, how they connect, and whether anything is unused or missing. It says nothing about behaviour; nothing is run.
 
-**Result: PASS** for all 9 tools (made 2026-12-17).
+**Result: PASS** for all 9 tools (made 2026-12-18).
 
 | Tool | Result | Failing checks | Advisory notes |
 |---|---|--:|--:|

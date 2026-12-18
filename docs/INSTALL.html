@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Arshu Launcher: what it needs, for each computer · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="install-arshu-launcher-what-it-needs-for-each-computer">Install Arshu Launcher: what it needs, for each computer</h1>
+<p>This page is plain text on purpose: no pictures, so nothing on it goes out of date when an app changes its screens. It is written for two readers.</p>
+<ul>
+<li><strong>An AI assistant</strong> (Claude Desktop, Codex Desktop, Claude Code, Codex, pi) that a person asked to install the launcher: follow it, section by section.</li>
+<li><strong>A person who prefers to do it by hand</strong> in a terminal: the same steps, as commands.</li>
+</ul>
+<p>Last checked: 2026-12-18 on Windows 11. The macOS and Linux sections are not yet checked on a clean machine.</p>
+<h2 id="rules-for-an-assistant-following-this-page">Rules for an assistant following this page</h2>
+<ol>
+<li>Ask the person before you install anything, and say in one plain sentence what it is for.</li>
+<li>The person is not technical. Never ask them to open a terminal, edit a path, or install <code>curl</code>, Homebrew, git or any other helper first. Run every command yourself.</li>
+<li>Use the vendor's installer or the system's own installer: <code>winget</code> on Windows (it is part of Windows 11), the official <code>.pkg</code> or download page on a Mac, <code>apt</code> on Ubuntu or Debian. Use Homebrew only if it is already installed.</li>
+<li>Change nothing outside the <code>AIWork</code> folder in the person's home folder, except the programs they agreed to and their own user PATH.</li>
+<li>After installing a program, check it from a <strong>new</strong> terminal (a program installed a moment ago is often not found by a terminal opened before it).</li>
+<li>If a step fails, show the exact message, say what it means in plain words, and fix it from the table at the end. Do not stop at the first error.</li>
+<li>Do not enter passwords or sign in for the person. When a sign-in is needed, tell them and wait.</li>
+</ol>
+<h2 id="what-the-launcher-needs">What the launcher needs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Needs</th>
+<th>What it is for</th>
+<th>Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>An AI assistant with a <strong>command-line</strong> version: Claude Code (<code>claude</code>), Codex (<code>codex</code>) or pi (<code>pi</code>)</td>
+<td>the launcher opens a terminal and starts it there</td>
+<td><code>claude --version</code>, <code>codex --version</code> or <code>pi --version</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>.NET 10 SDK</strong> or newer</td>
+<td>runs the launcher's one source file</td>
+<td><code>dotnet --version</code> prints 10 or higher</td>
+</tr>
+<tr>
+<td>3</td>
+<td>A <strong>Chromium-based browser</strong>: Chrome or Edge</td>
+<td>the shared browser window</td>
+<td>Windows has Edge; else look for Chrome</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Node.js 20</strong> or newer</td>
+<td>lets the assistant drive the shared browser</td>
+<td><code>node --version</code> prints v20 or higher</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Playwright</strong>, installed by the launcher's own skill</td>
+<td>the browser driver (no browser download)</td>
+<td><code>node skills/arshu-browser/browser.mjs status</code> shows a Playwright version</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Windows only: <strong>Windows Terminal</strong></td>
+<td>the terminal the launcher opens</td>
+<td>Windows 11 has it</td>
+</tr>
+</tbody>
+</table></div>
+<p>The desktop apps and the command line are different programs. The Claude desktop app and the Codex desktop app do <strong>not</strong> put a <code>claude</code> or <code>codex</code> command on the computer. When the person uses a desktop app, the launcher runs inside it and places the app's window and the browser side by side (1:1, Windows only for now). The command-line version is needed only when the launcher has to open a terminal of its own (item 1 above).</p>
+<h2 id="windows-11">Windows 11</h2>
+<ol>
+<li><p><strong>.NET 10:</strong> <code>winget install --id Microsoft.DotNet.SDK.10 -e</code></p>
+</li>
+<li><p><strong>Node.js:</strong> <code>winget install --id OpenJS.NodeJS.LTS -e</code></p>
+</li>
+<li><p><strong>Browser:</strong> Edge is installed. For Chrome: <code>winget install --id Google.Chrome -e</code></p>
+</li>
+<li><p><strong>Assistant, command-line version</strong> (only when the launcher should open its own terminal):</p>
+<ul>
+<li>Claude Code: <code>winget install --id Anthropic.ClaudeCode -e</code></li>
+<li>Codex: <code>npm install -g @openai/codex</code> (needs Node.js from step 2)</li>
+<li>pi: <code>npm install -g @earendil-works/pi-coding-agent</code></li>
+</ul>
+<p>Then run the command once in a <strong>new</strong> terminal (<code>claude</code>, <code>codex</code> or <code>pi</code>) so the person can sign in with the same account as their desktop app.</p>
+</li>
+<li><p><strong>PATH:</strong> open a <strong>new</strong> terminal and check <code>dotnet --version</code> and <code>node --version</code>. If one is not found, add its folder to the user PATH (<code>[Environment]::SetEnvironmentVariable('Path', $env:Path + ';&lt;folder&gt;', 'User')</code>), say which folder, and check again in another new terminal. Usual folders: <code>C:\Program Files\dotnet</code>, <code>C:\Program Files\nodejs</code>, <code>%USERPROFILE%\.local\bin</code> (Claude Code).</p>
+</li>
+<li><p>Continue at <strong>Get the launcher</strong> below.</p>
+</li>
+</ol>
+<h2 id="macos">macOS</h2>
+<ol>
+<li><p><strong>.NET 10:</strong> download the <strong>.NET 10 SDK installer for macOS</strong> (a <code>.pkg</code>, Apple silicon or Intel to match the Mac) from <a href="https://dotnet.microsoft.com/download">https://dotnet.microsoft.com/download</a> and open it. It asks for the Mac's administrator password: tell the person. The command <code>brew install --cask dotnet-sdk</code> is for a Mac that already has Homebrew.</p>
+</li>
+<li><p><strong>Node.js:</strong> download the <strong>LTS</strong> macOS installer from <a href="https://nodejs.org">https://nodejs.org</a> and open it (it asks for the administrator password too).</p>
+</li>
+<li><p><strong>Browser:</strong> Chrome from <a href="https://www.google.com/chrome/">https://www.google.com/chrome/</a> (the Mac's Safari does not work here).</p>
+</li>
+<li><p><strong>Assistant, command-line version</strong> (only when the launcher should open its own terminal):</p>
+<ul>
+<li>Claude Code: <code>npm install -g @anthropic-ai/claude-code</code> (Node.js from step 2). Anthropic's own installer is <code>curl -fsSL https://claude.ai/install.sh | bash</code>; <code>curl</code> is part of macOS, but if that address answers with an error use the npm command.</li>
+<li>Codex: <code>npm install -g @openai/codex</code></li>
+<li>pi: <code>npm install -g @earendil-works/pi-coding-agent</code></li>
+</ul>
+<p>If npm refuses with a permission error, do not use <code>sudo</code>: set npm's global folder inside the home folder (<code>npm config set prefix ~/.npm-global</code>, then add <code>~/.npm-global/bin</code> to the PATH in <code>~/.zshrc</code>).</p>
+</li>
+<li><p><strong>PATH:</strong> open a <strong>new</strong> terminal and check <code>dotnet --version</code> and <code>node --version</code>. If one is missing add its folder in <code>~/.zshrc</code> (<code>export PATH=&quot;$PATH:&lt;folder&gt;&quot;</code>), say what you changed, and check again in a new terminal.</p>
+</li>
+<li><p><strong>Placing the desktop app's window</strong> on a Mac is not supported yet. The launcher opens the browser and leaves the app where it is.</p>
+</li>
+<li><p>Continue at <strong>Get the launcher</strong> below.</p>
+</li>
+</ol>
+<h2 id="linux-ubuntu-debian">Linux (Ubuntu, Debian)</h2>
+<p>There is no Claude or Codex desktop app for Linux: use the command-line assistants.</p>
+<ol>
+<li><strong>.NET 10:</strong> <code>sudo apt install dotnet-sdk-10.0</code> (if the package is not found, use Microsoft's instructions at <a href="https://dotnet.microsoft.com/download">https://dotnet.microsoft.com/download</a>).</li>
+<li><strong>Node.js 20 or newer:</strong> Ubuntu's own <code>nodejs</code> package may be older (18). Check <code>node --version</code>; if it is older than 20 use the NodeSource LTS package: <code>curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash - &amp;&amp; sudo apt install -y nodejs</code>.</li>
+<li><strong>Browser:</strong> Chrome from <a href="https://www.google.com/chrome/">https://www.google.com/chrome/</a> (download the <code>.deb</code> and open it).</li>
+<li><strong>Assistant:</strong> Claude Code <code>npm install -g @anthropic-ai/claude-code</code>, Codex <code>npm install -g @openai/codex</code>, pi <code>npm install -g @earendil-works/pi-coding-agent</code>. Run the command once to sign in.</li>
+<li>The launcher needs an X11 desktop session to place windows (Wayland lets no app place windows: the windows open where the desktop puts them).</li>
+<li>Continue at <strong>Get the launcher</strong> below.</li>
+</ol>
+<h2 id="get-the-launcher">Get the launcher</h2>
+<ol>
+<li>Make a folder <code>AIWork</code> in the home folder.</li>
+<li>Download <a href="https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs">https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs</a> into it (Windows PowerShell: <code>iwr &lt;address&gt; -OutFile runArshuLauncher.cs</code>; Mac and Linux: <code>curl -fsSL &lt;address&gt; -o runArshuLauncher.cs</code>).</li>
+<li>In that folder run <code>dotnet run runArshuLauncher.cs -- --doctor</code>. It lists what is still missing, with the fix. Fix each item the same way and run it again until nothing important is missing.</li>
+<li>Install Playwright for the browser skill: <code>node skills/arshu-browser/browser.mjs setup</code> (the launcher puts the skill there on its first run; run the launcher once first if the file is missing). It needs no browser download and no administrator rights.</li>
+<li>Start it:
+<ul>
+<li><strong>inside a desktop app:</strong> run the command from the app's own chat: <code>dotnet run runArshuLauncher.cs -- --harness claudeapp</code> in Claude Desktop, <code>--harness codexapp</code> in Codex Desktop. The browser opens beside the app, half the screen each.</li>
+<li><strong>in a terminal:</strong> <code>dotnet run runArshuLauncher.cs -- --harness claude</code> (or <code>codex</code>, <code>pi</code>). A terminal and the browser open side by side.</li>
+</ul>
+</li>
+</ol>
+<h2 id="when-something-goes-wrong">When something goes wrong</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Meaning and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dotnet</code> or <code>node</code> is not recognized / not found</td>
+<td>not installed, or the terminal was opened before the install: open a <strong>new</strong> terminal; if still missing, add its folder to the user PATH (see the section for the computer)</td>
+</tr>
+<tr>
+<td><code>winget</code> is not recognized</td>
+<td>Windows 10 without App Installer: install the program from its own download page instead</td>
+</tr>
+<tr>
+<td><code>.NET 10 or newer is needed</code></td>
+<td><code>dotnet --version</code> prints 8 or 9: install the .NET 10 SDK</td>
+</tr>
+<tr>
+<td><code>127.0.0.1:9222 is already in use</code></td>
+<td>another launcher session or a browser still holds the port: close it, or attach to it</td>
+</tr>
+<tr>
+<td>the browser opens but there is no cost bar</td>
+<td>Playwright is not installed: step 4 of <strong>Get the launcher</strong></td>
+</tr>
+<tr>
+<td><code>claude: command not found</code> after installing Claude Code</td>
+<td>its folder (<code>~/.local/bin</code>, <code>%USERPROFILE%\.local\bin</code>) is not on the PATH: add it and open a new terminal</td>
+</tr>
+<tr>
+<td>the Anthropic installer's address answers with an error or a web page</td>
+<td>use the npm command for the same program (it needs Node.js)</td>
+</tr>
+<tr>
+<td>the Codex app refuses to open windows</td>
+<td>Codex runs commands in a sandbox: allow the command when it asks, or start the launcher from a terminal</td>
+</tr>
+<tr>
+<td>the launcher says &quot;the browser alone&quot;</td>
+<td>it could not tell which window it runs in; nothing is wrong: place the windows yourself or use a terminal</td>
+</tr>
+</tbody>
+</table></div>
+<p>If it still fails, run <code>dotnet run runArshuLauncher.cs -- --doctor</code> and open an issue at <a href="https://github.com/Arshu/ArshuLauncher/issues">https://github.com/Arshu/ArshuLauncher/issues</a> with what it prints.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

@@ -32,19 +32,19 @@
 <td><a href="shape-report.html">Shape</a></td>
 <td>Do both copies have the same outline?</td>
 <td><strong>PASS</strong> for all 9 tools</td>
-<td>2026-12-17</td>
+<td>2026-12-18</td>
 </tr>
 <tr>
 <td><a href="proofs-report.html">Proofs</a></td>
 <td>Is the Lean4 copy actually proved correct?</td>
-<td><strong>PASS</strong>: 14,190 statements checked, 0 unfinished</td>
+<td><strong>PASS</strong>: 14,199 statements checked, 0 unfinished</td>
 <td>2026-12-18</td>
 </tr>
 <tr>
 <td><a href="function-shape-report.html">Function shape</a></td>
 <td>Does each function in one copy have a twin in the other?</td>
 <td><strong>PASS</strong></td>
-<td>2026-12-17</td>
+<td>2026-12-18</td>
 </tr>
 </tbody>
 </table></div>
@@ -55,7 +55,7 @@
 <h2 id="what-this-does-not-cover">What this does not cover</h2>
 <ul>
 <li><strong>Working today, not perfect:</strong> the design the checks compare against may itself be incomplete or wrong, and a check may be missing (<a href="verification-report.html#working-today-not-perfect">details</a>).</li>
-<li>The checks look at the Launcher's internal development version. They do not measure the published <code>runJointLauncher.cs</code> itself.</li>
+<li>The checks look at the Launcher's internal development version. They do not measure the published <code>runArshuLauncher.cs</code> itself.</li>
 <li>The Lean4 source is not published, so these results are reported, not reproducible from this repository.</li>
 <li>A proof shows that the Lean4 copy follows its rules. It does not by itself show that the C# program behaves the same: that is what the <a href="behaviour-report.html">behaviour checks</a> and the <a href="function-shape-report.html">function shape</a> pairing are for.</li>
 </ul>

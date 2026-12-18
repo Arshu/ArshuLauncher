@@ -10,9 +10,9 @@ Think of it as an architect's drawing checked against the finished house: the dr
 
 | Check | The question | Latest result | Date |
 |---|---|---|---|
-| [Shape](shape-report.md) | Do both copies have the same outline? | **PASS** for all 9 tools | 2026-12-17 |
-| [Proofs](proofs-report.md) | Is the Lean4 copy actually proved correct? | **PASS**: 14,190 statements checked, 0 unfinished | 2026-12-18 |
-| [Function shape](function-shape-report.md) | Does each function in one copy have a twin in the other? | **PASS** | 2026-12-17 |
+| [Shape](shape-report.md) | Do both copies have the same outline? | **PASS** for all 9 tools | 2026-12-18 |
+| [Proofs](proofs-report.md) | Is the Lean4 copy actually proved correct? | **PASS**: 14,199 statements checked, 0 unfinished | 2026-12-18 |
+| [Function shape](function-shape-report.md) | Does each function in one copy have a twin in the other? | **PASS** | 2026-12-18 |
 
 ## The three parts
 
@@ -25,6 +25,6 @@ Think of it as an architect's drawing checked against the finished house: the dr
 ## What this does not cover
 
 - **Working today, not perfect:** the design the checks compare against may itself be incomplete or wrong, and a check may be missing ([details](verification-report.md#working-today-not-perfect)).
-- The checks look at the Launcher's internal development version. They do not measure the published `runJointLauncher.cs` itself.
+- The checks look at the Launcher's internal development version. They do not measure the published `runArshuLauncher.cs` itself.
 - The Lean4 source is not published, so these results are reported, not reproducible from this repository.
 - A proof shows that the Lean4 copy follows its rules. It does not by itself show that the C# program behaves the same: that is what the [behaviour checks](behaviour-report.md) and the [function shape](function-shape-report.md) pairing are for.

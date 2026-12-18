@@ -6,7 +6,7 @@
 
 A test shows that one example works. A **proof** shows that *every possible* example works, the way a maths proof shows something is true for all numbers, not just the ones you tried. Here the proofs are written in Lean4, and Lean4 itself checks every step, so a proof cannot quietly skip a step.
 
-**Result: PASS** (made 2026-12-18). 14,190 statements are proved across all tools, with **0 unfinished or assumed proofs**.
+**Result: PASS** (made 2026-12-18). 14,199 statements are proved across all tools, with **0 unfinished or assumed proofs**.
 
 ## What was proved, tool by tool
 
@@ -14,13 +14,13 @@ Functions come in two kinds. A **pure** function only works out an answer from i
 
 | Tool | Pure functions proved | Effect functions proved | Proved statements | Unfinished |
 |---|--:|--:|--:|--:|
-| Launcher | 12 of 14 | 4 of 14 | 2,210 | 0 |
-| Launcher, web page version | 24 of 25 | 3 of 14 | 2,474 | 0 |
+| Launcher | 12 of 14 | 4 of 14 | 2,211 | 0 |
+| Launcher, web page version | 24 of 25 | 3 of 14 | 2,475 | 0 |
 | Capture host (screenshots, video) | 230 of 235 | 25 of 116 | 1,334 | 0 |
 | Editor | 205 of 217 | 1 of 101 | 1,559 | 0 |
 | Control panel | 204 of 210 | 6 of 91 | 944 | 0 |
 | Cost bar | 191 of 191 | 4 of 99 | 1,013 | 0 |
-| Shared core | 1444 of 1506 | 23 of 410 | 3,675 | 0 |
+| Shared core | 1448 of 1511 | 26 of 412 | 3,682 | 0 |
 | Build tool | 127 of 130 | 0 of 31 | 741 | 0 |
 | Deploy tool | 60 of 69 | 0 of 19 | 240 | 0 |
 

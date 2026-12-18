@@ -36,12 +36,12 @@ The launcher gives you the two windows; a **skill** tells the assistant what to 
 
 | | What you do with the assistant | Example | Get it |
 |---|---|---|---|
-| **Active Browsing** | Browse a site together: you read, the page gets new options as you go | [joint-hackernews](https://github.com/Arshu/joint-hackernews): topic tabs, fast risers and thread summaries on Hacker News, read-only, with the AI cost on screen | free, one command |
+| **Active Browsing** | Browse a site together: you read, the page gets new options as you go | [arshu-hackernews](https://github.com/Arshu/arshu-hackernews): topic tabs, fast risers and thread summaries on Hacker News, read-only, with the AI cost on screen | free, one command |
 | **Active Learning** | Learn hands-on: the assistant teaches a lesson in the shared browser and runs and checks each step on your machine | [Local AI Learning](https://localai.arshucs.com/): run, measure and serve a language model on your own NVIDIA or Intel GPU | free, Windows 11 |
-| **Active Testing** | Test a site: run scenarios and watch each step live, with recordings and a report | [joint-launcher-verify](https://github.com/Arshu/joint-launcher-verify): the skill this launcher is verified with, and its [verification index](https://github.com/Arshu/joint-launcher-verify/blob/main/Verification/README.md) | on request |
+| **Active Testing** | Test a site: run scenarios and watch each step live, with recordings and a report | the skill this launcher is verified with | on request |
 
 The free example skills are in the launcher's catalog ([`skills/skills.json`](skills/skills.json)): pick one on the launcher's first
-page, or start it directly, for example `dotnet run runJointLauncher.cs -- --harness claude --skill joint-hackernews`.
+page, or start it directly, for example `dotnet run runArshuLauncher.cs -- --harness claude --skill arshu-hackernews`.
 Or skip the skills and ask in plain words, for your own site (see [RECIPES.md](docs/RECIPES.md)).
 
 Arshu Launcher opens two windows on your screen with one command:
@@ -78,13 +78,13 @@ and QA people testing or reviewing a site, and anyone browsing or learning with 
 
 Every action is checked, and a button that does nothing, a page error or a pop-up is reported, not skipped. More
 prompts to copy are in [RECIPES.md](docs/RECIPES.md). You need to be comfortable typing a few commands into a terminal;
-[USAGE.md](docs/USAGE.md) walks through each one.
+[INSTALL.md](docs/INSTALL.md) walks through each one.
 
 ### How it differs from other tools
 
 - **Playwright MCP and Browser Use** give an assistant a browser to drive on its own, usually out of sight. Arshu
   Launcher is about the *pairing*: your terminal and a visible browser are arranged side by side, you can click in the
-  same window, and it adds a review workflow. It drives the browser with Playwright underneath (the `joint-browser` skill).
+  same window, and it adds a review workflow. It drives the browser with Playwright underneath (the `arshu-browser` skill).
 - **Claude in Chrome** works inside your everyday Chrome and its sign-ins. Arshu Launcher starts a **fresh, empty
   browser profile** each session, and works with Claude Code, Codex and pi.
 
@@ -99,88 +99,69 @@ Tested: **Windows 11, macOS and Ubuntu Linux**. Windows 10 has not been tested, 
 | 1 | Windows 11, macOS or Ubuntu (see Platforms) | to run it on |
 | 2 | An AI assistant: **Claude Code**, **Codex** or **pi** | the one you chat with |
 | 3 | A Chromium-based browser: **Chrome** or **Edge** | the shared window (Windows already has Edge) |
-| 4 | **.NET 10 or newer** (the SDK) | runs the launcher from its source file, the default way to start it; *not needed* if you use the single-file program instead |
+| 4 | **.NET 10 or newer** (the SDK) | runs the launcher from its source file, the way to start it |
 | 5 | *Optional:* **Node.js 20 or newer** | lets the assistant drive the browser |
 
-You only install these once. [USAGE.md](docs/USAGE.md) gives the exact install steps for each one. The launcher is
-**one source file**, [`runJointLauncher.cs`](csharp/Tools/ArshuLauncher/runJointLauncher.cs), that `dotnet run` starts. **No
-.NET?** Download the **single-file program** for your computer instead: it needs nothing else installed. On its first run it downloads two small skill files from this repository
-(`joint-launcher`, the start menu, and `joint-browser`, which shows the AI cost bar) into a `skills` folder beside it, and prints what it checked
+You only install these once. [INSTALL.md](docs/INSTALL.md) gives the exact install steps for each one, for Windows, Mac and Linux. The launcher is
+**one source file**, [`runArshuLauncher.cs`](csharp/Tools/ArshuLauncher/runArshuLauncher.cs), that `dotnet run` starts. On its first run it downloads two small skill files from this repository
+(`arshu-launcher`, the start menu, and `arshu-browser`, which shows the AI cost bar) into a `skills` folder beside it, and prints what it checked
 and what is left to fix; that takes an internet connection.
+
+## Install: let your AI assistant do it
+
+Open **Claude**, **Codex** or **pi**, paste the ready-made text from [Install with your AI assistant](docs/INSTALL-WITH-CLAUDE.md), and answer its questions. It checks your computer, installs what is missing (.NET 10, a browser, Node.js) with your permission, downloads the launcher's source file and starts it. You type no commands and set no paths.
 
 ## Quick start (one line)
 
-With your assistant installed and signed in, a Chromium browser, and Node.js 20+ (`dotnet run runJointLauncher.cs -- --doctor`
+With your assistant installed and signed in, a Chromium browser, and Node.js 20+ (`dotnet run runArshuLauncher.cs -- --doctor`
 lists anything missing, with the fix), paste one line into a terminal. It makes a work folder, downloads the launcher's
 source file and starts it:
 
 > **This needs .NET 10 or newer.** Check with `dotnet --version` (it should print 10 or higher); to install it see
-> [USAGE.md → 1e](docs/USAGE.md#1e-net-10-or-newer-to-run-the-launcher-from-its-source-file). Without .NET, use the
-> single-file program line further down instead.
+> [INSTALL.md](docs/INSTALL.md).
 
-- **Windows (PowerShell):** `mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -OutFile runJointLauncher.cs; dotnet run runJointLauncher.cs -- --harness claude`
-- **Mac / Linux:** `mkdir -p ~/AIWork && cd ~/AIWork && curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs && dotnet run runJointLauncher.cs -- --harness claude`
-
-**No .NET?** The single-file program needs nothing else installed:
-
-- **Windows (PowerShell):** `mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe; .\runJointLauncher.exe --harness claude`
-- **Mac / Linux:** see the line for your computer on [launcher.arshucs.com](https://launcher.arshucs.com/#start), or the steps below.
+- **Windows (PowerShell):** `mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -OutFile runArshuLauncher.cs; dotnet run runArshuLauncher.cs -- --harness claude`
+- **Mac / Linux:** `mkdir -p ~/AIWork && cd ~/AIWork && curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs && dotnet run runArshuLauncher.cs -- --harness claude`
 
 ## Get started in 3 steps
 
-1. **Install** the things above, **.NET 10** included (see [USAGE.md → Step 1](docs/USAGE.md#step-1-install-what-you-need)).
-2. **Download** [`runJointLauncher.cs`](https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs) into the folder you want to work in
-   (the exact command is in [USAGE.md → Step 2](docs/USAGE.md#step-2-download-the-launcher)).
+1. **Install** the things above, **.NET 10** included (see [INSTALL.md](docs/INSTALL.md)).
+2. **Download** [`runArshuLauncher.cs`](https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs) into the folder you want to work in
+   (the exact command is in [INSTALL.md → Get the launcher](docs/INSTALL.md#get-the-launcher)).
 3. **Run** it from a terminal opened in that folder:
 
    ```
-   dotnet run runJointLauncher.cs -- --harness claude
+   dotnet run runArshuLauncher.cs -- --harness claude
    ```
 
    (Use `--harness codex` or `--harness pi` if that is your assistant.)
 
 The two windows open, and the assistant asks you what you'd like to do.
 
-### No .NET? Use the single-file program
-
-> **The steps above need .NET 10 or newer.** If you don't have it and don't want to install it, download the program
-> file for your computer from the [latest release](https://github.com/Arshu/ArshuLauncher/releases/latest) instead. It
-> is the same launcher compiled to one file that needs nothing else installed.
-
-| Computer | File |
-|---|---|
-| Windows | [`runJointLauncher-win-x64.exe`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe) |
-| Windows on ARM | [`runJointLauncher-win-arm64.exe`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-arm64.exe) |
-| Mac (Apple silicon) | [`runJointLauncher-osx-arm64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-arm64) |
-| Mac (Intel) | [`runJointLauncher-osx-x64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-x64) |
-| Linux | [`runJointLauncher-linux-x64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-x64) |
-| Linux on ARM | [`runJointLauncher-linux-arm64`](https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-arm64) |
-
-Save it in your folder as `runJointLauncher` (`runJointLauncher.exe` on Windows) and run `./runJointLauncher --harness claude`
-in place of `dotnet run runJointLauncher.cs -- --harness claude`; every option is the same. In a clone of this repository,
-`runJointLauncher.bat` (Windows), `./runJointLauncher.sh` (Linux) or `runJointLauncher.command` (Mac) runs the source file
+In a clone of this repository, `runArshuLauncher.bat` (Windows), `./runArshuLauncher.sh` (Linux) or `runArshuLauncher.command` (Mac) runs the source file
 from the clone's folder (these need .NET too).
 
 ## Learn more
 
-- [USAGE.md](docs/USAGE.md): step-by-step guide for Windows, Mac and Linux, what to expect, and fixes for common
+- [INSTALL.md](docs/INSTALL.md): what to install on Windows, Mac and Linux, as plain text an assistant can follow.
+- [USAGE.md](docs/USAGE.md): how to use the launcher, what to expect, and fixes for common
   problems.
 - [FEATURE.md](docs/FEATURE.md): everything it can do, explained simply.
 - [RECIPES.md](docs/RECIPES.md): prompts to copy for testing and reviewing a site.
-- Example skills: [joint-hackernews](https://github.com/Arshu/joint-hackernews) (Active Browsing) and
+- Example skills: [arshu-hackernews](https://github.com/Arshu/arshu-hackernews) (Active Browsing) and
   [Local AI Learning](https://github.com/Arshu/LocalAI) (Active Learning). See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
 - [LICENSE](LICENSE): MIT, free to use, share and change.
 
 ## Questions and support
 
 Ask or report a problem in [GitHub Issues](https://github.com/Arshu/ArshuLauncher/issues). Run
-`dotnet run runJointLauncher.cs -- --doctor` (or `./runJointLauncher --doctor` with the single-file program) first and paste
+`dotnet run runArshuLauncher.cs -- --doctor` first and paste
 what it prints.
 
 ## Is it safe?
 
-- The launcher is built from **one readable file** ([`runJointLauncher.cs`](csharp/Tools/ArshuLauncher/runJointLauncher.cs)). It installs
-  nothing by itself except its own two skill files, downloaded from this repository (`SkillsRemote` in `runJointLauncher.json`, listed in
+- The launcher is built from **one readable file** ([`runArshuLauncher.cs`](csharp/Tools/ArshuLauncher/runArshuLauncher.cs)). It installs
+  nothing by itself except its own two skill files, downloaded from this repository (`SkillsRemote` in `runArshuLauncher.json`, listed in
   [`skills/skills.json`](skills/skills.json)): when anything else is missing, the assistant asks before installing it.
 - The shared browser uses a **fresh, empty profile** every time: it can't see your normal browser's passwords,
   bookmarks or history.

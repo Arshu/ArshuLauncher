@@ -6,7 +6,7 @@
 
 Function shape verification takes each function in the Lean4 copy and looks for the C# method with the same name, then compares the parameters they take. It is a *pairing*, not a proof that the two behave identically: that is what the [proofs](proofs-report.md) and [behaviour checks](behaviour-report.md) are for.
 
-**Result: PASS** (made 2026-12-17). Every Lean4 function that should have a C# twin has one.
+**Result: PASS** (made 2026-12-18). Every Lean4 function that should have a C# twin has one.
 
 | Tool | Lean4 functions | With a C# twin of the same name | C# methods in total |
 |---|--:|--:|--:|
