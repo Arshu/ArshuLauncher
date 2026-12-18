@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<p><a href="verification-report.html">All reports</a> · <a href="behaviour-report.html">Behaviour</a> · <a href="structure-report.html">Structure</a></p>
+<p><a href="behaviour-report.html">Behaviour</a> › Tests</p>
+<h1 id="tests">Tests</h1>
+<p>Tests are small programs that run the software with a known input and check the answer. Two kinds are reported here.</p>
+<h2 id="automated-tests-made-2026-12-18">Automated tests (made 2026-12-18)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Tests</th>
+<th style="text-align: right;">Passed</th>
+<th style="text-align: right;">Failed</th>
+<th style="text-align: right;">Skipped</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">4,621</td>
+<td style="text-align: right;"><strong>4,608</strong></td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">13</td>
+</tr>
+</tbody>
+</table></div>
+<p>They cover every tool: the launcher, its web version, the capture host, the editor, the control panel, the cost bar and the shared parts. <strong>Skipped</strong> tests were not run on this computer and are not counted as passes.</p>
+<h3 id="a-fix-worth-knowing-about">A fix worth knowing about</h3>
+<p>An earlier run on 2026-12-18 had <strong>1 failing test</strong> out of 4,620. The Launcher's design drawing and its code disagreed about one step (the check on whether the web host can open a session). The drawing was corrected the same day and the whole suite was run again with no failures. It is listed here so you can see that the checks do catch things.</p>
+<h2 id="scenario-tests-the-recorded-scenarios">Scenario tests: the recorded scenarios</h2>
+<p>Each scenario starts the real Launcher in a real terminal and checks the end state. Passed / failed:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Assistant</th>
+<th style="text-align: right;">Passed</th>
+<th style="text-align: right;">Failed</th>
+<th>Latest run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 11</td>
+<td>Claude Code</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">1</td>
+<td>2026-12-09</td>
+</tr>
+<tr>
+<td>Windows 11</td>
+<td>Codex</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td>Windows 11</td>
+<td>pi</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td>2026-12-09</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Claude Code</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Codex</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>pi</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>Ubuntu Linux</td>
+<td>Claude Code</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>Ubuntu Linux</td>
+<td>Codex</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>Ubuntu Linux</td>
+<td>pi</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+<td>2026-11-29</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="what-failed">What failed</h3>
+<ul>
+<li><strong>C1: The cost bar is in the browser and names the group.</strong> Failed on Windows 11 with Claude Code on 2026-12-07 (it ran for 309 seconds; the same scenario passed with the other assistants on that computer). It has not been re-run since, so it still counts as a failure here.</li>
+</ul>
+<p>Each scenario has its own page with a recording: <a href="README.html">the recordings</a>.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

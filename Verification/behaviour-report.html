@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Behaviour verification: does it do what it says? · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<p><a href="verification-report.html">All reports</a> · <a href="behaviour-report.html">Behaviour</a> · <a href="structure-report.html">Structure</a></p>
+<h1 id="behaviour-verification-does-it-do-what-it-says">Behaviour verification: does it do what it says?</h1>
+<p>This is the check you could do yourself, if you had the time: use the software and see. We did that on real computers and recorded it, and we also let automated tests do the same thing thousands of times.</p>
+<h2 id="result">Result</h2>
+<ul>
+<li><strong>Screen recordings and scenarios:</strong> 155 of 156 passed. See <a href="README.html">the recordings</a> and <a href="tests-report.html">Tests</a>.</li>
+<li><strong>Automated tests:</strong> 4,608 of 4,621 passed, 0 failed, 13 skipped. See <a href="tests-report.html">Tests</a>.</li>
+</ul>
+<h2 id="the-two-parts">The two parts</h2>
+<h3 id="visual-verification-watch-it-work">1. Visual verification: watch it work</h3>
+<p>Each feature of the Launcher is run for real: it opens a terminal and a browser side by side, a person (or an assistant) asks it to do something, and the whole screen is recorded. A scenario passes only when the result on screen matches what was expected. The same scenarios are run on <strong>Windows 11, macOS and Ubuntu Linux</strong>, with each of the three assistants the Launcher supports (Claude Code, Codex and pi).</p>
+<p><a href="README.html">Open the recordings</a>: one row for each scenario, with what it shows, whether it passed, and the date.</p>
+<h3 id="tests-let-the-computer-check-thousands-of-times">2. Tests: let the computer check, thousands of times</h3>
+<p>A test is a small program that runs a piece of the software with a known input and checks that the answer is the expected one. Tests are fast, so there are thousands of them, and they are re-run whenever the software changes. That catches the small mistakes a person watching a recording would miss.</p>
+<p><a href="tests-report.html">See the test results</a>.</p>
+<h2 id="what-failed">What failed</h2>
+<ul>
+<li><strong>C1: The cost bar is in the browser and names the group.</strong> Failed on Windows 11 with Claude Code on 2026-12-07 (it ran for 309 seconds; the same scenario passed with the other assistants on that computer). It has not been re-run since, so it still counts as a failure here.</li>
+</ul>
+<h2 id="what-this-does-not-cover">What this does not cover</h2>
+<p><strong>Working today, not perfect:</strong> a scenario or a test may be missing or wrong, so a pass means &quot;works in the cases we thought of&quot;. New cases are added as problems are found (<a href="verification-report.html#working-today-not-perfect">details</a>).</p>
+<p>Behaviour checks show that the examples we tried work. They cannot show that every possible situation works. That is the job of <a href="structure-report.html">structure verification</a>.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

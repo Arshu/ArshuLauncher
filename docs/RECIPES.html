@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes: prompts to copy · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="recipes-prompts-to-copy">Recipes: prompts to copy</h1>
+<p>Start a session (<code>dotnet run runJointLauncher.cs -- --harness claude</code>, or <code>./runJointLauncher --harness claude</code> with the single-file program), then paste one of these. The assistant works in the shared
+browser while you watch, and you can click in the window yourself at any time. Replace the example address with your own.</p>
+<h2 id="check-a-page">Check a page</h2>
+<ul>
+<li><em>Open <a href="https://example.com">https://example.com</a> and tell me what is on the page.</em></li>
+<li><em>Open my home page and list every link that does not go anywhere.</em></li>
+<li><em>Open <a href="https://example.com/pricing">https://example.com/pricing</a> and check that the three plan cards and their buttons are all visible.</em></li>
+</ul>
+<h2 id="walk-through-a-flow">Walk through a flow</h2>
+<ul>
+<li><em>Walk me through the sign-up on my site, one step at a time, and wait for me after each step.</em></li>
+<li><em>Go through the checkout with a test product. Stop and tell me at the first thing that looks wrong.</em></li>
+<li><em>Try the password reset flow and tell me what message each step shows.</em></li>
+</ul>
+<h2 id="test-a-form">Test a form</h2>
+<ul>
+<li><em>Fill the contact form with test data and check that the thank-you message appears.</em></li>
+<li><em>Submit the sign-up form empty, then with a bad email, and tell me what error each one gives.</em></li>
+</ul>
+<h2 id="review-together">Review together</h2>
+<ul>
+<li><em>Review the checkout page with me and list anything that looks broken.</em></li>
+<li><em>Review the page on this address with me. Keep a list of what we find, and ask before you change any code.</em></li>
+<li><em>We agreed on the list. Fix the first item, rebuild, and run the same steps again.</em></li>
+</ul>
+<h2 id="tips">Tips</h2>
+<ul>
+<li>Ask for <strong>one step at a time</strong> when you want to watch; ask for the <strong>whole flow</strong> when you want a result.</li>
+<li>Every click is checked: a button that does nothing, a page error or a pop-up is reported, not skipped. Ask the
+assistant what it checked after a step.</li>
+<li>Use <code>dotnet run runJointLauncher.cs -- --doctor</code> (program file: <code>./runJointLauncher --doctor</code>) if the browser does not open, and see <a href="USAGE.html#if-something-goes-wrong">USAGE.md</a>.</li>
+</ul>
+<p>More about the features: <a href="FEATURE.html">FEATURE.md</a>.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

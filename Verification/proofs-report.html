@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proofs · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<p><a href="verification-report.html">All reports</a> · <a href="behaviour-report.html">Behaviour</a> · <a href="structure-report.html">Structure</a></p>
+<p><a href="structure-report.html">Structure</a> › Proofs</p>
+<h1 id="proofs">Proofs</h1>
+<p>A test shows that one example works. A <strong>proof</strong> shows that <em>every possible</em> example works, the way a maths proof shows something is true for all numbers, not just the ones you tried. Here the proofs are written in Lean4, and Lean4 itself checks every step, so a proof cannot quietly skip a step.</p>
+<p><strong>Result: PASS</strong> (made 2026-12-18). 14,190 statements are proved across all tools, with <strong>0 unfinished or assumed proofs</strong>.</p>
+<h2 id="what-was-proved-tool-by-tool">What was proved, tool by tool</h2>
+<p>Functions come in two kinds. A <strong>pure</strong> function only works out an answer from its input, so it can be proved completely. An <strong>effect</strong> function touches the outside world (files, the network, other programs), so it is harder to prove and is also covered by tests.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th style="text-align: right;">Pure functions proved</th>
+<th style="text-align: right;">Effect functions proved</th>
+<th style="text-align: right;">Proved statements</th>
+<th style="text-align: right;">Unfinished</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Launcher</td>
+<td style="text-align: right;">12 of 14</td>
+<td style="text-align: right;">4 of 14</td>
+<td style="text-align: right;">2,210</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Launcher, web page version</td>
+<td style="text-align: right;">24 of 25</td>
+<td style="text-align: right;">3 of 14</td>
+<td style="text-align: right;">2,474</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Capture host (screenshots, video)</td>
+<td style="text-align: right;">230 of 235</td>
+<td style="text-align: right;">25 of 116</td>
+<td style="text-align: right;">1,334</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Editor</td>
+<td style="text-align: right;">205 of 217</td>
+<td style="text-align: right;">1 of 101</td>
+<td style="text-align: right;">1,559</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Control panel</td>
+<td style="text-align: right;">204 of 210</td>
+<td style="text-align: right;">6 of 91</td>
+<td style="text-align: right;">944</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Cost bar</td>
+<td style="text-align: right;">191 of 191</td>
+<td style="text-align: right;">4 of 99</td>
+<td style="text-align: right;">1,013</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Shared core</td>
+<td style="text-align: right;">1444 of 1506</td>
+<td style="text-align: right;">23 of 410</td>
+<td style="text-align: right;">3,675</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Build tool</td>
+<td style="text-align: right;">127 of 130</td>
+<td style="text-align: right;">0 of 31</td>
+<td style="text-align: right;">741</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>Deploy tool</td>
+<td style="text-align: right;">60 of 69</td>
+<td style="text-align: right;">0 of 19</td>
+<td style="text-align: right;">240</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-numbers-mean">What the numbers mean</h2>
+<ul>
+<li><strong>Proved statements:</strong> theorems Lean4 has checked, each true for all inputs.</li>
+<li><strong>Unfinished:</strong> a proof that was skipped or assumed instead of shown. It must be 0 to pass.</li>
+<li><strong>Not everything is proved yet.</strong> For example the Launcher has 12 of 14 pure functions proved and 4 of 14 effect functions proved. The remainder is tracked as 6 open improvement rows in the developers' reports, and is covered by <a href="tests-report.html">tests</a> meanwhile.</li>
+</ul>
+<h2 id="what-a-proof-does-not-show">What a proof does not show</h2>
+<p>It shows that the <em>Lean4 copy</em> follows its stated rules. It does not by itself show that the C# program does the same. The <a href="function-shape-report.html">function shape</a> pairing and the <a href="behaviour-report.html">behaviour checks</a> are there for that.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

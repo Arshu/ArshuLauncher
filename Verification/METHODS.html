@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the software is verified · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="how-the-software-is-verified">How the software is verified</h1>
+<p>Every Arshu tool and skill is written with an AI coding assistant and checked in two ways. The disclaimer of each repository links here.</p>
+<h2 id="behaviour-verification">Behaviour Verification</h2>
+<p>Checks what the software does.</p>
+<ul>
+<li><strong>Visual Verification.</strong> A screen recording of each feature, made with the C# Launcher and listed in the repository's Verification Index (<code>Verification/README.md</code>), with what it shows, its result and its date.</li>
+<li><strong>Tests,</strong> where they apply: the unit and scenario tests that run the software and compare what it does with what is expected.</li>
+</ul>
+<h2 id="structure-verification">Structure Verification</h2>
+<p>Checks how the software is built, against a backing Lean4 implementation of the same program.</p>
+<ul>
+<li><strong>Shape Verification.</strong> The shape of the C# code is compared with the Lean4 code it is checked against.</li>
+<li><strong>Proof Verification.</strong> Theorems about the Lean4 code are checked by Lean4. The count of proofs, and of any unfinished or assumed ones, is in the code check report (<code>Verification/code-checks.md</code>) once the checks pass.</li>
+<li><strong>Function Shape Verification.</strong> Each Lean4 function is paired with the C# method of the same name and the pairs are compared.</li>
+</ul>
+<p>Other structure checks may be added later; each will be described here.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

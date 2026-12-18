@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Function shape · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<p><a href="verification-report.html">All reports</a> · <a href="behaviour-report.html">Behaviour</a> · <a href="structure-report.html">Structure</a></p>
+<p><a href="structure-report.html">Structure</a> › Function shape</p>
+<h1 id="function-shape">Function shape</h1>
+<p>Function shape verification takes each function in the Lean4 copy and looks for the C# method with the same name, then compares the parameters they take. It is a <em>pairing</em>, not a proof that the two behave identically: that is what the <a href="proofs-report.html">proofs</a> and <a href="behaviour-report.html">behaviour checks</a> are for.</p>
+<p><strong>Result: PASS</strong> (made 2026-12-17). Every Lean4 function that should have a C# twin has one.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th style="text-align: right;">Lean4 functions</th>
+<th style="text-align: right;">With a C# twin of the same name</th>
+<th style="text-align: right;">C# methods in total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Launcher</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">1,247</td>
+</tr>
+<tr>
+<td>Launcher, web page version</td>
+<td style="text-align: right;">51</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">1,247</td>
+</tr>
+<tr>
+<td>Capture host (screenshots, video)</td>
+<td style="text-align: right;">396</td>
+<td style="text-align: right;">272</td>
+<td style="text-align: right;">340</td>
+</tr>
+<tr>
+<td>Editor</td>
+<td style="text-align: right;">327</td>
+<td style="text-align: right;">230</td>
+<td style="text-align: right;">577</td>
+</tr>
+<tr>
+<td>Control panel</td>
+<td style="text-align: right;">348</td>
+<td style="text-align: right;">246</td>
+<td style="text-align: right;">259</td>
+</tr>
+<tr>
+<td>Cost bar</td>
+<td style="text-align: right;">294</td>
+<td style="text-align: right;">253</td>
+<td style="text-align: right;">277</td>
+</tr>
+<tr>
+<td>Shared core</td>
+<td style="text-align: right;">1988</td>
+<td style="text-align: right;">1580</td>
+<td style="text-align: right;">1,704</td>
+</tr>
+<tr>
+<td>Build tool</td>
+<td style="text-align: right;">167</td>
+<td style="text-align: right;">136</td>
+<td style="text-align: right;">170</td>
+</tr>
+<tr>
+<td>Deploy tool</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">71</td>
+<td style="text-align: right;">76</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-numbers-mean">What the numbers mean</h2>
+<ul>
+<li>Lean4 functions without a C# twin are not a gap in the pairing when they are library stand-ins or small helpers written in C; the check passes when no function that should be paired is missing.</li>
+<li>Most C# methods have no Lean4 function: they are the &quot;host&quot; code that talks to the operating system, which the Lean4 copy deliberately leaves out.</li>
+</ul>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

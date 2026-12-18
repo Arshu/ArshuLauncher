@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<p><a href="verification-report.html">All reports</a> · <a href="behaviour-report.html">Behaviour</a> · <a href="structure-report.html">Structure</a></p>
+<p><a href="structure-report.html">Structure</a> › Shape</p>
+<h1 id="shape">Shape</h1>
+<p>Shape verification compares the <em>outline</em> of the C# program with the Lean4 copy it is checked against: the pieces that exist, how they connect, and whether anything is unused or missing. It says nothing about behaviour; nothing is run.</p>
+<p><strong>Result: PASS</strong> for all 9 tools (made 2026-12-17).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Result</th>
+<th style="text-align: right;">Failing checks</th>
+<th style="text-align: right;">Advisory notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Launcher</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">950</td>
+</tr>
+<tr>
+<td>Launcher, web page version</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">952</td>
+</tr>
+<tr>
+<td>Capture host (screenshots, video)</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">794</td>
+</tr>
+<tr>
+<td>Editor</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">794</td>
+</tr>
+<tr>
+<td>Control panel</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">706</td>
+</tr>
+<tr>
+<td>Cost bar</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">602</td>
+</tr>
+<tr>
+<td>Shared core</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3,620</td>
+</tr>
+<tr>
+<td>Build tool</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">210</td>
+</tr>
+<tr>
+<td>Deploy tool</td>
+<td><strong>PASS</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">124</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-the-columns-mean">What the columns mean</h2>
+<ul>
+<li><strong>Failing checks:</strong> checks that must be clean for the result to pass. It is 0 for every tool.</li>
+<li><strong>Advisory notes:</strong> observations for the developers, such as C# code that has no Lean4 twin because it only talks to the operating system. They are not failures, and they are reported so that nothing is hidden.</li>
+</ul>
+<h2 id="examples-of-what-it-checks">Examples of what it checks</h2>
+<ul>
+<li>Nothing in the program is dead code that no one calls.</li>
+<li>Pure Lean4 functions do not secretly do effects, and the C# twin does not add some.</li>
+<li>Files that are generated are byte-for-byte the same as their source.</li>
+<li>No fallback shortcuts in the C# that the Lean4 copy does not have.</li>
+</ul>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 Usage: --help · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../../">Arshu Launcher</a>
+  <nav class="links"><a href="../../">Home</a><a href="../../Verification/verification-report.html">Verification</a><a href="../../Verification/behaviour-report.html">Behaviour</a><a href="../../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="usage-help">21 Usage: --help</h1>
+<h2 id="what-it-does">What it does</h2>
+<p>The person asks for the usage. The launcher prints the command line, what each option does and where it keeps its settings, and ends without opening a terminal, a browser or a harness.</p>
+<h2 id="who-gets-it">Who gets it</h2>
+<p>Anyone learning the options.</p>
+<h2 id="cost">Cost</h2>
+<p>None: the launcher stops before it starts anything.</p>
+<h2 id="how-to-verify">How to verify</h2>
+<ol>
+<li>Open a terminal in the clone.</li>
+<li>Run <code>dotnet run csharp/Tools/ArshuLauncher/runJointLauncher.cs -- --help</code>.</li>
+<li>Expect the usage text, starting with <code>Usage: dotnet run ...runJointLauncher.cs</code>.</li>
+</ol>
+<h2 id="what-must-not-happen">What must NOT happen</h2>
+<p>No browser or harness starts.</p>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>claude: <a href="media/launcher-claude-09-types.gif">types</a> / <a href="media/launcher-claude-09-output.gif">output</a> / <a href="media/launcher-claude-09.png">png</a></li>
+<li>codex: <a href="media/launcher-codex-09-types.gif">types</a> / <a href="media/launcher-codex-09-output.gif">output</a> / <a href="media/launcher-codex-09.png">png</a></li>
+<li>pi: <a href="media/launcher-pi-09-types.gif">types</a> / <a href="media/launcher-pi-09-output.gif">output</a> / <a href="media/launcher-pi-09.png">png</a></li>
+</ul>
+<p>Recording: generated 2026-11-29 by runToolsLocal from CI/launcherScenarios.json (scenario T9): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.</p>
+<h2 id="automated-check">Automated check</h2>
+<p>runToolsLocal <code>--tool launcher --variant published --scenario T9</code>: the command typed in a plain terminal; the terminal shows the expected text (that nothing starts is read from the screenshot and the film, not asserted).</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../../license.html">MIT License</a>), with no warranty. <a href="../../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

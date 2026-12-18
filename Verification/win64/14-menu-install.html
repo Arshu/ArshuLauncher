@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Menu: the launcher&#39;s install · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../../">Arshu Launcher</a>
+  <nav class="links"><a href="../../">Home</a><a href="../../Verification/verification-report.html">Verification</a><a href="../../Verification/behaviour-report.html">Behaviour</a><a href="../../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="menu-the-launchers-install">14 Menu: the launcher's install</h1>
+<h2 id="what-it-does">What it does</h2>
+<p>From the launcher's list of choices the person picks <code>joint-launcher-install</code>. The assistant checks what is missing on the machine (terminal, browser, Node.js, Playwright, ffmpeg) and asks before every install; when nothing is missing it says so.</p>
+<h2 id="who-gets-it">Who gets it</h2>
+<p>Everyone setting the launcher up on a new machine.</p>
+<h2 id="cost">Cost</h2>
+<p>One assistant turn for the check; installs, if the person agrees, are the machine's own.</p>
+<h2 id="how-to-verify">How to verify</h2>
+<ol>
+<li>Make sure <code>DefaultSkill</code> is empty in <code>runJointLauncher.json</code> (the launcher writes the last <code>--skill</code> you used there).</li>
+<li>Run <code>dotnet run csharp/Tools/ArshuLauncher/runJointLauncher.cs -- --harness &lt;claude|codex|pi&gt;</code> in a terminal opened in the clone and wait for the list of choices.</li>
+<li>Choose <code>joint-launcher-install</code>.</li>
+<li>Expect a list of what is present and what is missing, and a question before anything is installed.</li>
+</ol>
+<h2 id="what-must-not-happen">What must NOT happen</h2>
+<p>Nothing is installed without the person answering yes.</p>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>claude: <a href="media/launcher-claude-03-types.gif">types</a> / <a href="media/launcher-claude-03-opens.gif">opens</a> / <a href="media/launcher-claude-03-menu.gif">menu</a> / <a href="media/launcher-claude-03-install.gif">install</a> / <a href="media/launcher-claude-03.png">png</a></li>
+<li>codex: <a href="media/launcher-codex-03-types.gif">types</a> / <a href="media/launcher-codex-03-opens.gif">opens</a> / <a href="media/launcher-codex-03-menu.gif">menu</a> / <a href="media/launcher-codex-03-install.gif">install</a> / <a href="media/launcher-codex-03.png">png</a></li>
+<li>pi: <a href="media/launcher-pi-03-types.gif">types</a> / <a href="media/launcher-pi-03-opens.gif">opens</a> / <a href="media/launcher-pi-03-menu.gif">menu</a> / <a href="media/launcher-pi-03-install.gif">install</a> / <a href="media/launcher-pi-03.png">png</a></li>
+</ul>
+<p>Recording: generated 2026-12-09 by runToolsLocal from CI/Scenarios.json (scenario T3): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.</p>
+<h2 id="automated-check">Automated check</h2>
+<p>runToolsLocal <code>--tool launcher --variant published --scenario T3</code>: the layout, the session file, the menu entry chosen by its name, the assistant's reply written and quiet for 10 s (its wording is not asserted).</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../../license.html">MIT License</a>), with no warranty. <a href="../../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

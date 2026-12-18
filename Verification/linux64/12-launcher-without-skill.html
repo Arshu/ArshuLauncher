@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Launcher without a skill · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../../">Arshu Launcher</a>
+  <nav class="links"><a href="../../">Home</a><a href="../../Verification/verification-report.html">Verification</a><a href="../../Verification/behaviour-report.html">Behaviour</a><a href="../../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="launcher-without-a-skill">12 Launcher without a skill</h1>
+<h2 id="what-it-does">What it does</h2>
+<p>Started with no skill named (and <code>DefaultSkill</code> empty in <code>runJointLauncher.json</code>), the launcher moves the terminal it was started in to the left, starts the harness in it, and opens the shared browser on the right (&quot;Joint session ... DevTools protocol on 127.0.0.1:9222&quot;), and the assistant asks what to do: Hacker News, the browser skill, the doctor, install, or something else. Done for the three harnesses.</p>
+<h2 id="who-gets-it">Who gets it</h2>
+<p>Everyone; it is the launcher's own default (<code>joint-launcher</code>), not a persona feature.</p>
+<h2 id="cost">Cost</h2>
+<p>One short assistant turn to list the choices; the browser and the launch cost nothing.</p>
+<h2 id="how-to-verify">How to verify</h2>
+<ol>
+<li>Make sure <code>DefaultSkill</code> is empty in <code>runJointLauncher.json</code> (the launcher writes the last <code>--skill</code> you used there).</li>
+<li>Run <code>dotnet run csharp/Tools/ArshuLauncher/runJointLauncher.cs -- --harness &lt;claude|codex|pi&gt;</code> in a terminal opened in the clone.</li>
+<li>Expect that same terminal to move to the left, the browser to open on the right, the harness to start in the terminal, and a list of choices within about 30 s (codex and pi take 15-25 s, claude 10-15 s).</li>
+<li>claude shows an arrow-key menu; codex and pi print a numbered list and wait for you to type the answer. The wording of the list is written by the assistant and differs from run to run.</li>
+</ol>
+<h2 id="what-must-not-happen">What must NOT happen</h2>
+<p>No skill starts by itself, nothing is installed before you answer, and nothing is written to any website.</p>
+<h2 id="evidence">Evidence</h2>
+<ul>
+<li>claude: <a href="media/launcher-claude-01-types.gif">types</a> / <a href="media/launcher-claude-01-opens.gif">opens</a> / <a href="media/launcher-claude-01-choices.gif">choices</a> / <a href="media/launcher-claude-01.png">png</a></li>
+<li>codex: <a href="media/launcher-codex-01-types.gif">types</a> / <a href="media/launcher-codex-01-opens.gif">opens</a> / <a href="media/launcher-codex-01-choices.gif">choices</a> / <a href="media/launcher-codex-01.png">png</a></li>
+<li>pi: <a href="media/launcher-pi-01-types.gif">types</a> / <a href="media/launcher-pi-01-opens.gif">opens</a> / <a href="media/launcher-pi-01-choices.gif">choices</a> / <a href="media/launcher-pi-01.png">png</a></li>
+</ul>
+<p>Recording: generated 2026-11-29 by runToolsLocal from CI/launcherScenarios.json (scenario T1): one film of the run, cut between the marks of the steps; only an agent whose every step passed is written.</p>
+<h2 id="automated-check">Automated check</h2>
+<p>runToolsLocal <code>--tool launcher --variant published --group terminal</code>: the terminal and the browser placement, the session file, the DevTools port, the assistant's list on screen (its wording is not asserted: the assistant writes it), the end of the session.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../../license.html">MIT License</a>), with no warranty. <a href="../../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

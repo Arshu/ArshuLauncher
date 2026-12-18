@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verification · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../../">Arshu Launcher</a>
+  <nav class="links"><a href="../../">Home</a><a href="../../Verification/verification-report.html">Verification</a><a href="../../Verification/behaviour-report.html">Behaviour</a><a href="../../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="verification">Verification</h1>
+<p>How the tool is verified: one row per scenario, written by <code>runToolsLocal</code> from <code>CI/launcherScenarios.json</code> when a scenario ran with a recording. Each platform that ran
+keeps its own folder (<code>win64</code>, <code>linux64</code>, <code>osxarm64</code>) with the same table, the scenario pages, the recordings (<code>media/</code>) and the seconds each scenario took (<code>timings.json</code>).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Task</th>
+<th>Document</th>
+<th>Media</th>
+<th>Result</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12</td>
+<td>Started without a skill, the launcher puts its terminal (claude, codex or pi starts in it) and the shared browser side by side and the assistant lists what to do (Hacker News, browser, doctor, install, something else). Claude shows an arrow-key menu; codex and pi print a list and wait for typed input.</td>
+<td><a href="12-launcher-without-skill.html">12</a></td>
+<td><a href="#media-12">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Choosing <code>joint-launcher-doctor</code> in the menu runs the launcher's doctor and explains each problem with its fix; nothing is changed.</td>
+<td><a href="13-menu-doctor.html">13</a></td>
+<td><a href="#media-13">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Choosing <code>joint-launcher-install</code> checks what the session still needs (terminal, browser, Node.js, Playwright) and asks before installing anything.</td>
+<td><a href="14-menu-install.html">14</a></td>
+<td><a href="#media-14">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Choosing <code>joint-browser</code> attaches Playwright to the shared browser; &quot;open news.ycombinator.com&quot; then opens Hacker News in the shared window.</td>
+<td><a href="15-menu-joint-browser.html">15</a></td>
+<td><a href="#media-15">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Started from inside a harness (claude, codex or pi typed in a plain terminal, then asked to run the launcher), the launcher puts the harness's terminal on the left and the shared browser on the right.</td>
+<td><a href="16-launcher-in-harness.html">16</a></td>
+<td><a href="#media-16">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>--skill joint-browser --skillargs &quot;open news.ycombinator.com&quot;</code> starts the harness on that skill with that request; no menu, and Hacker News opens in the shared window.</td>
+<td><a href="17-skill-and-args.html">17</a></td>
+<td><a href="#media-17">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>18</td>
+<td><code>--position bottom:top --ratio 1:2</code> places the terminal and the browser with the terminal at the bottom and the browser above it, in the ratio 1:2.</td>
+<td><a href="18-position-bottom-top.html">18</a></td>
+<td><a href="#media-18">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>19</td>
+<td><code>--position top:bottom --ratio 1:4</code> places the terminal and the browser with the terminal at the top and the browser below it, in the ratio 1:4.</td>
+<td><a href="19-position-top-bottom.html">19</a></td>
+<td><a href="#media-19">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>20</td>
+<td><code>--group &quot;Sprint 42&quot;</code> tracks the launch in that session group; the cost bar names the group.</td>
+<td><a href="20-group.html">20</a></td>
+<td><a href="#media-20">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>21</td>
+<td><code>--help</code> prints the usage and starts nothing.</td>
+<td><a href="21-usage.html">21</a></td>
+<td><a href="#media-21">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>22</td>
+<td><code>--group &quot;bad/name&quot;</code> is refused with the rule for group names; nothing starts.</td>
+<td><a href="22-bad-group.html">22</a></td>
+<td><a href="#media-22">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>23</td>
+<td><code>--bogus</code> is refused by name and the usage follows; nothing starts.</td>
+<td><a href="23-unknown-argument.html">23</a></td>
+<td><a href="#media-23">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>24</td>
+<td><code>--skill</code> with no name is refused and the usage follows; nothing starts.</td>
+<td><a href="24-skill-no-value.html">24</a></td>
+<td><a href="#media-24">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>25</td>
+<td><code>--doctor --harness &lt;harness&gt;</code> checks that harness and the rest, and opens no window.</td>
+<td><a href="25-doctor-harness.html">25</a></td>
+<td><a href="#media-25">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>26</td>
+<td>Inside a harness, <code>--harness &lt;other&gt;</code> starts that other harness in a terminal of its own, placed beside the shared browser; the harness the person is in stays where it is.</td>
+<td><a href="26-harness-inside-harness.html">26</a></td>
+<td><a href="#media-26">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Inside a harness, <code>--skill</code> (and <code>--skillargs</code>, <code>--group</code>) has nothing to start or record: the launcher says so and opens nothing.</td>
+<td><a href="27-skill-inside-harness.html">27</a></td>
+<td><a href="#media-27">media</a></td>
+<td>recorded (claude, codex, pi); asserted by runToolsLocal</td>
+<td>2026-11-29</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="media">Media</h2>
+<!-- media:start -->
+<h3 id="media-12">Media 12</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-01-types.gif">types</a> / <a href="media/launcher-claude-01-opens.gif">opens</a> / <a href="media/launcher-claude-01-choices.gif">choices</a> / <a href="media/launcher-claude-01.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-01-types.gif">types</a> / <a href="media/launcher-codex-01-opens.gif">opens</a> / <a href="media/launcher-codex-01-choices.gif">choices</a> / <a href="media/launcher-codex-01.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-01-types.gif">types</a> / <a href="media/launcher-pi-01-opens.gif">opens</a> / <a href="media/launcher-pi-01-choices.gif">choices</a> / <a href="media/launcher-pi-01.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-13">Media 13</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-02-types.gif">types</a> / <a href="media/launcher-claude-02-opens.gif">opens</a> / <a href="media/launcher-claude-02-menu.gif">menu</a> / <a href="media/launcher-claude-02-doctor.gif">doctor</a> / <a href="media/launcher-claude-02.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-02-types.gif">types</a> / <a href="media/launcher-codex-02-opens.gif">opens</a> / <a href="media/launcher-codex-02-menu.gif">menu</a> / <a href="media/launcher-codex-02-doctor.gif">doctor</a> / <a href="media/launcher-codex-02.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-02-types.gif">types</a> / <a href="media/launcher-pi-02-opens.gif">opens</a> / <a href="media/launcher-pi-02-menu.gif">menu</a> / <a href="media/launcher-pi-02-doctor.gif">doctor</a> / <a href="media/launcher-pi-02.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-14">Media 14</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-03-types.gif">types</a> / <a href="media/launcher-claude-03-opens.gif">opens</a> / <a href="media/launcher-claude-03-menu.gif">menu</a> / <a href="media/launcher-claude-03-install.gif">install</a> / <a href="media/launcher-claude-03.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-03-types.gif">types</a> / <a href="media/launcher-codex-03-opens.gif">opens</a> / <a href="media/launcher-codex-03-menu.gif">menu</a> / <a href="media/launcher-codex-03-install.gif">install</a> / <a href="media/launcher-codex-03.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-03-types.gif">types</a> / <a href="media/launcher-pi-03-opens.gif">opens</a> / <a href="media/launcher-pi-03-menu.gif">menu</a> / <a href="media/launcher-pi-03-install.gif">install</a> / <a href="media/launcher-pi-03.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-15">Media 15</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-04-types.gif">types</a> / <a href="media/launcher-claude-04-opens.gif">opens</a> / <a href="media/launcher-claude-04-menu.gif">menu</a> / <a href="media/launcher-claude-04-opens-page.gif">opens-page</a> / <a href="media/launcher-claude-04.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-04-types.gif">types</a> / <a href="media/launcher-codex-04-opens.gif">opens</a> / <a href="media/launcher-codex-04-menu.gif">menu</a> / <a href="media/launcher-codex-04-opens-page.gif">opens-page</a> / <a href="media/launcher-codex-04.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-04-types.gif">types</a> / <a href="media/launcher-pi-04-opens.gif">opens</a> / <a href="media/launcher-pi-04-menu.gif">menu</a> / <a href="media/launcher-pi-04-opens-page.gif">opens-page</a> / <a href="media/launcher-pi-04.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-16">Media 16</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-05-types.gif">types</a> / <a href="media/launcher-claude-05-instruction.gif">instruction</a> / <a href="media/launcher-claude-05-placed.gif">placed</a> / <a href="media/launcher-claude-05.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-05-types.gif">types</a> / <a href="media/launcher-codex-05-instruction.gif">instruction</a> / <a href="media/launcher-codex-05-placed.gif">placed</a> / <a href="media/launcher-codex-05.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-05-types.gif">types</a> / <a href="media/launcher-pi-05-instruction.gif">instruction</a> / <a href="media/launcher-pi-05-placed.gif">placed</a> / <a href="media/launcher-pi-05.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-17">Media 17</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-05-types.gif">types</a> / <a href="media/launcher-claude-05-opens-page.gif">opens-page</a> / <a href="media/launcher-claude-05.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-05-types.gif">types</a> / <a href="media/launcher-codex-05-opens-page.gif">opens-page</a> / <a href="media/launcher-codex-05.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-05-types.gif">types</a> / <a href="media/launcher-pi-05-opens-page.gif">opens-page</a> / <a href="media/launcher-pi-05.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-18">Media 18</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-06-types.gif">types</a> / <a href="media/launcher-claude-06-placed.gif">placed</a> / <a href="media/launcher-claude-06.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-06-types.gif">types</a> / <a href="media/launcher-codex-06-placed.gif">placed</a> / <a href="media/launcher-codex-06.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-06-types.gif">types</a> / <a href="media/launcher-pi-06-placed.gif">placed</a> / <a href="media/launcher-pi-06.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-19">Media 19</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-07-types.gif">types</a> / <a href="media/launcher-claude-07-placed.gif">placed</a> / <a href="media/launcher-claude-07.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-07-types.gif">types</a> / <a href="media/launcher-codex-07-placed.gif">placed</a> / <a href="media/launcher-codex-07.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-07-types.gif">types</a> / <a href="media/launcher-pi-07-placed.gif">placed</a> / <a href="media/launcher-pi-07.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-20">Media 20</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-08-types.gif">types</a> / <a href="media/launcher-claude-08-group.gif">group</a> / <a href="media/launcher-claude-08.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-08-types.gif">types</a> / <a href="media/launcher-codex-08-group.gif">group</a> / <a href="media/launcher-codex-08.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-08-types.gif">types</a> / <a href="media/launcher-pi-08-group.gif">group</a> / <a href="media/launcher-pi-08.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-21">Media 21</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-09-types.gif">types</a> / <a href="media/launcher-claude-09-output.gif">output</a> / <a href="media/launcher-claude-09.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-09-types.gif">types</a> / <a href="media/launcher-codex-09-output.gif">output</a> / <a href="media/launcher-codex-09.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-09-types.gif">types</a> / <a href="media/launcher-pi-09-output.gif">output</a> / <a href="media/launcher-pi-09.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-22">Media 22</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-10-types.gif">types</a> / <a href="media/launcher-claude-10-output.gif">output</a> / <a href="media/launcher-claude-10.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-10-types.gif">types</a> / <a href="media/launcher-codex-10-output.gif">output</a> / <a href="media/launcher-codex-10.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-10-types.gif">types</a> / <a href="media/launcher-pi-10-output.gif">output</a> / <a href="media/launcher-pi-10.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-23">Media 23</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-11-types.gif">types</a> / <a href="media/launcher-claude-11-output.gif">output</a> / <a href="media/launcher-claude-11.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-11-types.gif">types</a> / <a href="media/launcher-codex-11-output.gif">output</a> / <a href="media/launcher-codex-11.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-11-types.gif">types</a> / <a href="media/launcher-pi-11-output.gif">output</a> / <a href="media/launcher-pi-11.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-24">Media 24</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-12-types.gif">types</a> / <a href="media/launcher-claude-12-output.gif">output</a> / <a href="media/launcher-claude-12.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-12-types.gif">types</a> / <a href="media/launcher-codex-12-output.gif">output</a> / <a href="media/launcher-codex-12.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-12-types.gif">types</a> / <a href="media/launcher-pi-12-output.gif">output</a> / <a href="media/launcher-pi-12.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-25">Media 25</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-13-types.gif">types</a> / <a href="media/launcher-claude-13-output.gif">output</a> / <a href="media/launcher-claude-13.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-13-types.gif">types</a> / <a href="media/launcher-codex-13-output.gif">output</a> / <a href="media/launcher-codex-13.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-13-types.gif">types</a> / <a href="media/launcher-pi-13-output.gif">output</a> / <a href="media/launcher-pi-13.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-26">Media 26</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-14-types.gif">types</a> / <a href="media/launcher-claude-14-instruction.gif">instruction</a> / <a href="media/launcher-claude-14-placed.gif">placed</a> / <a href="media/launcher-claude-14.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-14-types.gif">types</a> / <a href="media/launcher-codex-14-instruction.gif">instruction</a> / <a href="media/launcher-codex-14-placed.gif">placed</a> / <a href="media/launcher-codex-14.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-14-types.gif">types</a> / <a href="media/launcher-pi-14-instruction.gif">instruction</a> / <a href="media/launcher-pi-14-placed.gif">placed</a> / <a href="media/launcher-pi-14.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="media-27">Media 27</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>OS</th>
+<th>Harness</th>
+<th>Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>claude</code></td>
+<td><a href="media/launcher-claude-15-types.gif">types</a> / <a href="media/launcher-claude-15-instruction.gif">instruction</a> / <a href="media/launcher-claude-15-refused.gif">refused</a> / <a href="media/launcher-claude-15.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>codex</code></td>
+<td><a href="media/launcher-codex-15-types.gif">types</a> / <a href="media/launcher-codex-15-instruction.gif">instruction</a> / <a href="media/launcher-codex-15-refused.gif">refused</a> / <a href="media/launcher-codex-15.png">png</a></td>
+</tr>
+<tr>
+<td><strong>linux64</strong></td>
+<td><code>pi</code></td>
+<td><a href="media/launcher-pi-15-types.gif">types</a> / <a href="media/launcher-pi-15-instruction.gif">instruction</a> / <a href="media/launcher-pi-15-refused.gif">refused</a> / <a href="media/launcher-pi-15.png">png</a></td>
+</tr>
+</tbody>
+</table></div>
+<!-- media:end -->
+<h2 id="timings">Timings</h2>
+<p>Seconds each scenario took (the sum of its steps), per platform and harness; written by runToolsLocal after every run.</p>
+<!-- timings:start -->
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>linux64 codex</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HN</td>
+<td>472.8 s</td>
+</tr>
+<tr>
+<td><strong>total</strong></td>
+<td>7.9 min (1 of 1)</td>
+</tr>
+<tr>
+<td>measured</td>
+<td>2026-11-29 sri-MS-A2</td>
+</tr>
+</tbody>
+</table></div>
+<!-- timings:end -->
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../../license.html">MIT License</a>), with no warranty. <a href="../../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

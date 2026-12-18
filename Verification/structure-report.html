@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structure verification: is it built the way it was designed? · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<p><a href="verification-report.html">All reports</a> · <a href="behaviour-report.html">Behaviour</a> · <a href="structure-report.html">Structure</a></p>
+<h1 id="structure-verification-is-it-built-the-way-it-was-designed">Structure verification: is it built the way it was designed?</h1>
+<p>Behaviour checks try examples. Structure checks ask a different question: is the program put together correctly <em>inside</em>? To do that, the same program is written a second time in Lean4, a language in which the computer checks every logical step. The C# program that people actually run is then compared with that second copy.</p>
+<p>Think of it as an architect's drawing checked against the finished house: the drawing has to match the building, and the drawing's own arithmetic has to be right.</p>
+<h2 id="result">Result</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>The question</th>
+<th>Latest result</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="shape-report.html">Shape</a></td>
+<td>Do both copies have the same outline?</td>
+<td><strong>PASS</strong> for all 9 tools</td>
+<td>2026-12-17</td>
+</tr>
+<tr>
+<td><a href="proofs-report.html">Proofs</a></td>
+<td>Is the Lean4 copy actually proved correct?</td>
+<td><strong>PASS</strong>: 14,190 statements checked, 0 unfinished</td>
+<td>2026-12-18</td>
+</tr>
+<tr>
+<td><a href="function-shape-report.html">Function shape</a></td>
+<td>Does each function in one copy have a twin in the other?</td>
+<td><strong>PASS</strong></td>
+<td>2026-12-17</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="the-three-parts">The three parts</h2>
+<p><strong><a href="shape-report.html">Shape verification</a></strong> compares the outline of the two copies: which pieces exist, how they connect, and whether anything is dead or missing.</p>
+<p><strong><a href="proofs-report.html">Proof verification</a></strong> checks theorems about the Lean4 copy. A test shows that one example works; a proof shows that <em>every possible</em> input works.</p>
+<p><strong><a href="function-shape-report.html">Function shape verification</a></strong> pairs each Lean4 function with the C# method of the same name and compares them.</p>
+<h2 id="what-this-does-not-cover">What this does not cover</h2>
+<ul>
+<li><strong>Working today, not perfect:</strong> the design the checks compare against may itself be incomplete or wrong, and a check may be missing (<a href="verification-report.html#working-today-not-perfect">details</a>).</li>
+<li>The checks look at the Launcher's internal development version. They do not measure the published <code>runJointLauncher.cs</code> itself.</li>
+<li>The Lean4 source is not published, so these results are reported, not reproducible from this repository.</li>
+<li>A proof shows that the Lean4 copy follows its rules. It does not by itself show that the C# program behaves the same: that is what the <a href="behaviour-report.html">behaviour checks</a> and the <a href="function-shape-report.html">function shape</a> pairing are for.</li>
+</ul>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

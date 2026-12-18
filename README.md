@@ -1,10 +1,12 @@
 # Arshu Launcher
 
-<!-- disclaimer-launcher:start v=1 ai -->
+<!-- disclaimer-launcher:start v=2 ai -->
 > [!WARNING]
-> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://github.com/Arshu/ArshuLauncher/blob/main/Verification/METHODS.md#behaviour-verification) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com), listed in the Verification Index, and the tests that apply. [Structure Verification](https://github.com/Arshu/ArshuLauncher/blob/main/Verification/METHODS.md#structure-verification) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [MIT License](LICENSE)): use it at your own risk.
+> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://launcher.arshucs.com/Verification/behaviour-report.html) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com), listed in the Verification Index, and the tests that apply. [Structure Verification](https://launcher.arshucs.com/Verification/structure-report.html) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [MIT License](https://launcher.arshucs.com/license.html)): use it at your own risk.
 >
 > **Verification index:** [Verification/README.md](Verification/README.md) has a screen recording of each Launcher feature on Windows 11, macOS and Ubuntu Linux.
+>
+> **Working today, not perfect.** Verified here means it passed the checks we wrote, on the dates shown. A requirement or a check may be missing or wrong, so the honest claim is that it works as far as we know today; it will improve as issues are found. Read the [verification report](https://launcher.arshucs.com/Verification/verification-report.html).
 >
 > **Contributing:** code contributions are not accepted; see [Contributing](#contributing).
 <!-- disclaimer-launcher:end -->

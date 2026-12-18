@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use Arshu Launcher · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="how-to-use-arshu-launcher">How to use Arshu Launcher</h1>
+<p>This guide assumes you have never used a terminal before. Follow the steps for your computer, in order. You only do
+Steps 1 and 2 once.</p>
+<ul>
+<li><a href="#step-1-install-what-you-need">Step 1: Install what you need</a></li>
+<li><a href="#step-2-download-the-launcher">Step 2: Download the launcher</a></li>
+<li><a href="#step-3-start-a-session">Step 3: Start a session</a></li>
+<li><a href="#step-4-work-with-the-assistant">Step 4: Work with the assistant</a></li>
+<li><a href="#changing-the-layout">Changing the layout</a></li>
+<li><a href="#ending-a-session">Ending a session</a></li>
+<li><a href="#if-something-goes-wrong">If something goes wrong</a></li>
+</ul>
+<hr />
+<h2 id="first-how-to-open-a-terminal">First: how to open a terminal</h2>
+<p>A <strong>terminal</strong> is a window where you type commands. Each command is one line: type it (or paste it), then press
+<strong>Enter</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>How to open a terminal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Windows</strong></td>
+<td>Press the <strong>Windows key</strong>, type <code>Terminal</code>, press <strong>Enter</strong>. (On older Windows, type <code>PowerShell</code> instead.)</td>
+</tr>
+<tr>
+<td><strong>Mac</strong></td>
+<td>Press <strong>⌘ Command + Space</strong>, type <code>Terminal</code>, press <strong>Enter</strong>.</td>
+</tr>
+<tr>
+<td><strong>Linux</strong></td>
+<td>Press <strong>Ctrl + Alt + T</strong>, or find <strong>Terminal</strong> in your applications menu.</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>Tip:</strong> to paste into a terminal, use <strong>Ctrl + V</strong> on Windows, <strong>⌘ + V</strong> on Mac, <strong>Ctrl + Shift + V</strong> on Linux.</p>
+</blockquote>
+<hr />
+<h2 id="step-1-install-what-you-need">Step 1: Install what you need</h2>
+<p>Copy each command into your terminal and press Enter. After installing something, <strong>close the terminal and open a
+new one</strong>, so the new program is found.</p>
+<h3 id="a.an-ai-assistant-pick-one">1a. An AI assistant (pick one)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Assistant</th>
+<th>Windows</th>
+<th>Mac / Linux</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Claude Code</strong></td>
+<td><code>irm https://claude.ai/install.ps1 \| iex</code></td>
+<td><code>curl -fsSL https://claude.ai/install.sh \| bash</code></td>
+</tr>
+<tr>
+<td><strong>Codex</strong></td>
+<td><code>npm install -g @openai/codex</code> <em>(needs Node.js, see 1c)</em></td>
+<td><code>npm install -g @openai/codex</code></td>
+</tr>
+<tr>
+<td><strong>pi</strong></td>
+<td><code>npm install -g @earendil-works/pi-coding-agent</code> <em>(needs Node.js)</em></td>
+<td>same</td>
+</tr>
+</tbody>
+</table></div>
+<p>Then open a <strong>new</strong> terminal, type the assistant's name (<code>claude</code>, <code>codex</code> or <code>pi</code>) and press Enter <strong>once</strong> to sign
+in. Close it again when you are signed in.</p>
+<h3 id="b.a-browser">1b. A browser</h3>
+<p>Any <strong>Chromium-based</strong> browser works:</p>
+<ul>
+<li><strong>Windows:</strong> Microsoft Edge is already installed. Nothing to do.</li>
+<li><strong>Mac:</strong> install Google Chrome from <a href="https://www.google.com/chrome/">https://www.google.com/chrome/</a> (or <code>brew install --cask google-chrome</code>).</li>
+<li><strong>Linux:</strong> install Google Chrome from <a href="https://www.google.com/chrome/">https://www.google.com/chrome/</a> (download the <code>.deb</code> file and open it).</li>
+</ul>
+<h3 id="c.optional-node.js-20-or-newer-lets-the-assistant-drive-the-browser">1c. Optional: Node.js 20 or newer (lets the assistant drive the browser)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>winget install --id OpenJS.NodeJS.LTS -e</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>brew install node</code></td>
+</tr>
+<tr>
+<td>Linux (Ubuntu/Debian)</td>
+<td><code>curl -fsSL https://deb.nodesource.com/setup_lts.x \| sudo -E bash - &amp;&amp; sudo apt install -y nodejs</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Or download it from <a href="https://nodejs.org">https://nodejs.org</a> (choose <strong>LTS</strong>).</p>
+<blockquote>
+<p><strong>Linux note:</strong> Ubuntu's own <code>sudo apt install nodejs</code> gives an older version (18) that is too old. Use the command
+above instead.</p>
+</blockquote>
+<h3 id="d.windows-only-windows-terminal">1d. Windows only: Windows Terminal</h3>
+<p>Windows 11 already has it. Windows 10 has not been tested; if you try it: <code>winget install --id Microsoft.WindowsTerminal -e</code></p>
+<h3 id="e.net-10-or-newer-to-run-the-launcher-from-its-source-file">1e. .NET 10 or newer (to run the launcher from its source file)</h3>
+<p>The default way to start the launcher is from its source file with <code>dotnet run</code>, which needs the <strong>.NET 10 SDK</strong> or newer.
+Check first: <code>dotnet --version</code> should print <code>10</code> or higher.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>winget install --id Microsoft.DotNet.SDK.10 -e</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>brew install --cask dotnet-sdk</code></td>
+</tr>
+<tr>
+<td>Linux (Ubuntu/Debian)</td>
+<td><code>sudo apt install dotnet-sdk-10.0</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Or download it from <a href="https://dotnet.microsoft.com/download">https://dotnet.microsoft.com/download</a>.</p>
+<blockquote>
+<p><strong>Don't want to install .NET?</strong> Skip this step and use the single-file program in
+<a href="#option-b-no-net-the-single-file-program">Step 2, option B</a>: it needs nothing else installed.</p>
+</blockquote>
+<hr />
+<h2 id="step-2-download-the-launcher">Step 2: Download the launcher</h2>
+<p>The launcher is <strong>one source file</strong>, <code>runJointLauncher.cs</code>. On its first run it downloads its two skill files (see
+<code>SkillsRemote</code> below).</p>
+<ol>
+<li><p>Make a folder for your work, for example <code>AIWork</code> in your home folder (<code>$HOME\AIWork</code> on Windows, <code>~/AIWork</code> on Mac/Linux), and go
+into it in the terminal:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>mkdir $HOME\AIWork; cd $HOME\AIWork</code></td>
+</tr>
+<tr>
+<td>Mac / Linux</td>
+<td><code>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork</code></td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li><p>Download the launcher into it, in one of two ways.</p>
+</li>
+</ol>
+<h3 id="option-a-default-the-source-file-with.net">Option A (default): the source file, with .NET</h3>
+<blockquote>
+<p><strong>Needs .NET 10 or newer</strong> (<a href="#1e-net-10-or-newer-to-run-the-launcher-from-its-source-file">Step 1e</a>). No .NET? Use
+<a href="#option-b-no-net-the-single-file-program">option B</a>.</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -OutFile runJointLauncher.cs</code></td>
+</tr>
+<tr>
+<td>Mac / Linux</td>
+<td><code>curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runJointLauncher.cs -o runJointLauncher.cs</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>You start it with <code>dotnet run runJointLauncher.cs --</code> followed by the options, as the rest of this guide shows. The
+first start takes a few seconds longer while .NET compiles it; later starts are quick.</p>
+<p>Other ways to run the source, all the same launcher:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>How</th>
+<th>Command</th>
+<th>The folder you work in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The downloaded file, above</td>
+<td><code>dotnet run runJointLauncher.cs --</code></td>
+<td>your folder</td>
+</tr>
+<tr>
+<td>Clone this repository (<code>git clone https://github.com/Arshu/ArshuLauncher.git</code>), then in the clone</td>
+<td><code>dotnet run csharp/Tools/ArshuLauncher/runJointLauncher.cs --</code></td>
+<td>the clone</td>
+</tr>
+<tr>
+<td>The same, with the clone's script</td>
+<td><code>runJointLauncher.bat</code> (Windows), <code>./runJointLauncher.sh</code> (Linux), <code>./runJointLauncher.command</code> or double-click it (Mac)</td>
+<td>the clone</td>
+</tr>
+<tr>
+<td>In the clone, from the launcher's own folder (<code>cd csharp/Tools/ArshuLauncher</code>)</td>
+<td><code>dotnet run runJointLauncher.cs --</code></td>
+<td><code>csharp/Tools/ArshuLauncher</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The folder you run it from is the folder the assistant works in, and where the launcher keeps its settings file
+(<code>runJointLauncher.json</code>).</p>
+<h3 id="option-b-no.net-the-single-file-program">Option B (no .NET): the single-file program</h3>
+<p>The same launcher compiled to <strong>one program file</strong> for your computer, from the
+<a href="https://github.com/Arshu/ArshuLauncher/releases/latest">latest release</a>. It needs nothing else installed. Save it as
+<code>runJointLauncher</code> (<code>runJointLauncher.exe</code> on Windows):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Computer</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>iwr https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-win-x64.exe -OutFile runJointLauncher.exe</code> (Windows on ARM: <code>runJointLauncher-win-arm64.exe</code>)</td>
+</tr>
+<tr>
+<td>Mac (Apple silicon or Intel)</td>
+<td><code>curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-osx-$(uname -m \| sed s/x86_64/x64/) -o runJointLauncher &amp;&amp; chmod +x runJointLauncher</code></td>
+</tr>
+<tr>
+<td>Linux (x64 or ARM)</td>
+<td><code>curl -fsSL https://github.com/Arshu/ArshuLauncher/releases/latest/download/runJointLauncher-linux-$(uname -m \| sed 's/x86_64/x64/;s/aarch64/arm64/') -o runJointLauncher &amp;&amp; chmod +x runJointLauncher</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>With the program file, type <code>./runJointLauncher</code> wherever this guide says <code>dotnet run runJointLauncher.cs --</code></strong>
+(<code>.\runJointLauncher.exe</code> also works on Windows); the options after it are the same.</p>
+<blockquote>
+<p><strong>Downloaded with the browser instead?</strong> Rename the file to <code>runJointLauncher</code> (<code>runJointLauncher.exe</code> on
+Windows) and move it into your folder. On a Mac or Linux, then run <code>chmod +x runJointLauncher</code> in the folder; on a
+Mac also <code>xattr -d com.apple.quarantine runJointLauncher</code> (otherwise macOS refuses to open a file from the web).</p>
+</blockquote>
+<hr />
+<h2 id="step-3-start-a-session">Step 3: Start a session</h2>
+<ol>
+<li><p>Open a terminal and go to your folder (<code>cd …</code> as in Step 2).</p>
+</li>
+<li><p><strong>Check everything is ready</strong> (this opens nothing, it only checks):</p>
+<pre><code>dotnet run runJointLauncher.cs -- --doctor
+</code></pre>
+<p>Every line should say <code>[ok]</code>. A line saying <code>[missing]</code> tells you what to install and how. <code>[optional]</code> lines
+are fine to ignore.</p>
+</li>
+<li><p><strong>Start the session</strong> (use your assistant's name):</p>
+<pre><code>dotnet run runJointLauncher.cs -- --harness claude
+</code></pre>
+</li>
+</ol>
+<p>The first time takes a little longer. Then <strong>two windows open</strong>: the terminal with your assistant, and the shared
+browser. The assistant asks what you want to do:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>joint-browser</strong></td>
+<td>the assistant works in the shared browser with you: open pages, fill forms, check a flow</td>
+</tr>
+<tr>
+<td><strong>joint-launcher-install</strong></td>
+<td>installs anything still missing, asking you before each install</td>
+</tr>
+<tr>
+<td><strong>joint-launcher-doctor</strong></td>
+<td>finds out what is wrong when something didn't work</td>
+</tr>
+<tr>
+<td><strong>Something else</strong></td>
+<td>just tell it what you want</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>The first time only:</strong> your assistant may ask whether you <strong>trust this folder</strong>. Say yes if it is your own work
+folder. On a <strong>Mac</strong>, it may also ask to let the terminal <strong>control Terminal</strong>: click <strong>OK</strong>.</p>
+</blockquote>
+<h3 id="go-straight-to-the-browser-next-time">Go straight to the browser next time</h3>
+<p>Add <code>--skill joint-browser</code> and the assistant starts working in the browser without asking first:</p>
+<pre><code>dotnet run runJointLauncher.cs -- --harness claude --skill joint-browser
+</code></pre>
+<p>The launcher remembers that choice (in the settings file <code>runJointLauncher.json</code> it creates in your folder). Running
+<code>dotnet run runJointLauncher.cs</code> with nothing after it only shows the help.</p>
+<hr />
+<h2 id="step-4-work-with-the-assistant">Step 4: Work with the assistant</h2>
+<p>Just type what you want in the terminal, in plain words. Some examples:</p>
+<ul>
+<li><em>&quot;Open <a href="https://example.com">https://example.com</a> and tell me what's on the page.&quot;</em></li>
+<li><em>&quot;Go to my site at http://localhost:3000 and walk me through the sign-up, one step at a time.&quot;</em></li>
+<li><em>&quot;Fill the contact form with test data and check that the thank-you message appears.&quot;</em></li>
+<li><em>&quot;Review the checkout page with me and list anything that looks broken.&quot;</em></li>
+</ul>
+<p>The assistant does each step <strong>in the shared browser</strong> while you watch, and tells you what happened. If something
+didn't work (a button that does nothing, an error on the page), it tells you that too.</p>
+<p>The first time it drives the browser, the assistant may ask to run a one-time setup (it installs a small, standard
+tool called Playwright into a folder of your own). Say yes.</p>
+<p>You can also click and type in the shared browser yourself at any time.</p>
+<hr />
+<h2 id="changing-the-layout">Changing the layout</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Add this to the start command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Terminal on the left, browser on the right (the default)</td>
+<td><code>--position left:right</code></td>
+</tr>
+<tr>
+<td>Terminal on the right</td>
+<td><code>--position right:left</code></td>
+</tr>
+<tr>
+<td>Terminal on top, browser below</td>
+<td><code>--position top:bottom</code></td>
+</tr>
+<tr>
+<td>Terminal at the bottom</td>
+<td><code>--position bottom:top</code></td>
+</tr>
+<tr>
+<td>A smaller terminal</td>
+<td><code>--ratio 1:4</code> (the terminal gets one fifth)</td>
+</tr>
+<tr>
+<td>Half and half</td>
+<td><code>--ratio 1:1</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Example: <code>dotnet run runJointLauncher.cs -- --position bottom:top --ratio 1:3</code></p>
+<p>The launcher <strong>remembers</strong> your choice for next time.</p>
+<hr />
+<h2 id="ending-a-session">Ending a session</h2>
+<p>Close the two windows: the terminal and the shared browser. That's it. Nothing keeps running in the background.</p>
+<hr />
+<h2 id="if-something-goes-wrong">If something goes wrong</h2>
+<p>First run the check: <code>dotnet run runJointLauncher.cs -- --doctor</code> (program file: <code>./runJointLauncher --doctor</code>). It names every problem and how to fix it.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dotnet</code> is not recognized / not found</td>
+<td>.NET is not installed, or the terminal was opened before it was: install it (<a href="#1e-net-10-or-newer-to-run-the-launcher-from-its-source-file">Step 1e</a>) and open a new terminal, or use the <a href="#option-b-no-net-the-single-file-program">single-file program</a>.</td>
+</tr>
+<tr>
+<td><code>Couldn't find a project to run</code> or <code>runJointLauncher.cs</code> not found</td>
+<td>the terminal is not in the folder you downloaded it to: <code>cd</code> into it (Step 2).</td>
+</tr>
+<tr>
+<td><code>runJointLauncher</code> is not recognized / not found (program file)</td>
+<td>the terminal is not in the folder you downloaded it to (<code>cd</code> into it, Step 2), or you left out the <code>./</code> in front. In the old Command Prompt (cmd), type <code>runJointLauncher</code> without <code>./</code>.</td>
+</tr>
+<tr>
+<td><code>permission denied</code> (Mac/Linux, program file)</td>
+<td>run <code>chmod +x runJointLauncher</code> in your folder.</td>
+</tr>
+<tr>
+<td>macOS says the file can't be opened or is from an unidentified developer</td>
+<td>run <code>xattr -d com.apple.quarantine runJointLauncher</code> in your folder (only needed when it was downloaded with the browser).</td>
+</tr>
+<tr>
+<td><code>claude is not on PATH</code> (or codex, pi)</td>
+<td>install the assistant (Step 1a), then open a <strong>new</strong> terminal.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1:9222 is already in use</code></td>
+<td>a shared browser from an earlier session is still open. Close it and try again.</td>
+</tr>
+<tr>
+<td><code>could not prepare the session's browser profile</code></td>
+<td>a browser from an earlier session still holds the shared browser's profile. Close it and try again.</td>
+</tr>
+<tr>
+<td><code>runJointLauncher.json has DefaultPosition …</code> (or <code>DefaultRatio</code>, <code>DefaultHarness</code>, <code>DefaultSkill</code>)</td>
+<td>the settings file holds a value the launcher can't use; the message says which values work. Fix it, or delete the file to start over.</td>
+</tr>
+<tr>
+<td><code>--doctor</code> says <code>a launch with claude on the defaults</code> is missing</td>
+<td>the skill named in <code>DefaultSkill</code> has no SKILL.md where <code>Skills</code> says, or its path holds a character such as <code>'</code> or <code>&amp;</code>. Fix the path in the settings file.</td>
+</tr>
+<tr>
+<td><code>no harness</code></td>
+<td>add <code>--harness claude</code> (or codex, pi) to the command.</td>
+</tr>
+<tr>
+<td>The assistant started in the <strong>same</strong> terminal instead of opening new windows</td>
+<td>something is missing (it says what). Let it help you install it, then close it and run the start command again.</td>
+</tr>
+<tr>
+<td>The windows are not side by side (Linux)</td>
+<td>your desktop uses <strong>Wayland</strong>, which doesn't let apps arrange windows. Arrange them yourself, or log in with <strong>&quot;Ubuntu on Xorg&quot;</strong>.</td>
+</tr>
+<tr>
+<td>The browser opens and closes at once (Ubuntu 23.10 or newer)</td>
+<td>install Google Chrome from google.com/chrome, it works best on Ubuntu.</td>
+</tr>
+<tr>
+<td><code>Node.js 18… is too old</code></td>
+<td>install Node.js 20 or newer (Step 1c).</td>
+</tr>
+<tr>
+<td>Still stuck</td>
+<td>start with <code>dotnet run runJointLauncher.cs -- --skill joint-launcher-doctor</code> and tell the assistant what happened.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="advanced-the-settings-file">Advanced: the settings file</h2>
+<p><code>runJointLauncher.json</code> (in your folder, created on the first session):</p>
+<pre><code class="language-json">{
+  &quot;DefaultHarness&quot;: &quot;claude&quot;,
+  &quot;DefaultSkill&quot;: &quot;&quot;,
+  &quot;DefaultPosition&quot;: &quot;left:right&quot;,
+  &quot;DefaultRatio&quot;: &quot;1:2&quot;,
+  &quot;Skills&quot;: {},
+  &quot;DefaultBrowser&quot;: &quot;auto&quot;,
+  &quot;SkillsRemote&quot;: &quot;https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills&quot;
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DefaultHarness</code></td>
+<td>your assistant: <code>claude</code>, <code>codex</code> or <code>pi</code></td>
+</tr>
+<tr>
+<td><code>DefaultSkill</code></td>
+<td>what to start on (empty = the assistant asks); <code>--skill &lt;name&gt;</code> sets it</td>
+</tr>
+<tr>
+<td><code>DefaultPosition</code> / <code>DefaultRatio</code></td>
+<td>the layout; <code>--position</code> and <code>--ratio</code> set them</td>
+</tr>
+<tr>
+<td><code>Skills</code></td>
+<td>your own assistant skills: a name and the path of its <code>SKILL.md</code></td>
+</tr>
+<tr>
+<td><code>DefaultBrowser</code></td>
+<td><code>auto</code> (finds Chrome, Edge or Chromium), empty (Google Chrome), or the full path of the browser to use</td>
+</tr>
+<tr>
+<td><code>SkillsRemote</code></td>
+<td>where the launcher downloads the skills it needs but does not find in its <code>skills</code> folder (<code>joint-launcher</code>, <code>joint-browser</code>; the list is <code>skills.json</code> there, with the built-in two as the fallback); empty = never download</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the file gets broken, delete it: the next session creates a fresh one.</p>
+<p>The launcher writes its skills into your folder (<code>.claude/skills</code>, <code>.agents/skills</code> or <code>.pi/skills</code>) and <strong>never
+overwrites</strong> them. To get an updated copy after downloading a newer launcher, delete those <code>joint-…</code> folders and
+start a session again.</p>
+<h2 id="optional-skills">Optional skills</h2>
+<p>Besides its own two skills, the launcher's catalog (<a href="../skills/skills.json"><code>skills/skills.json</code></a>) lists free example skills,
+one for each way to use it. Each lives in a repository of its own. Pick one on the launcher's first page (<strong>Install</strong>, and
+<strong>Uninstall</strong> to remove it), or start on it directly, which downloads it the first time:</p>
+<pre><code>dotnet run runJointLauncher.cs -- --harness claude --skill &lt;name&gt;
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Skill</th>
+<th>Way</th>
+<th>What it does</th>
+<th>Repository</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>joint-hackernews</code></td>
+<td>Active Browsing</td>
+<td>Opens news.ycombinator.com in the shared browser and adds options to the pages you visit (topic groups, fast risers, high-karma submitters, comment folding, bookmarks, thread summaries), with the AI cost on screen. Read-only: it never posts, replies or votes. One command to try it is in its README.</td>
+<td><a href="https://github.com/Arshu/joint-hackernews">Arshu/joint-hackernews</a></td>
+</tr>
+<tr>
+<td><code>local-ai-learning</code></td>
+<td>Active Learning</td>
+<td>A hands-on lesson: run, measure and serve a language model on your own NVIDIA or Intel GPU, each step run and checked on your PC. Windows 11.</td>
+<td><a href="https://github.com/Arshu/LocalAI">Arshu/LocalAI</a>, site <a href="https://localai.arshucs.com/">localai.arshucs.com</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Both need Node.js 20+ (and <code>joint-browser</code> sets up Playwright when you ask). Active Testing is <a href="https://github.com/Arshu/joint-launcher-verify">joint-launcher-verify</a>, shared on request.</p>
+<p>To use a skill of your own, add it to <code>runJointLauncher.json</code> (<code>&quot;Skills&quot;: { &quot;&lt;name&gt;&quot;: &quot;&lt;path of its SKILL.md&gt;&quot; }</code>, the path as
+it is from the folder you launch in) and start with <code>--skill &lt;name&gt;</code>.</p>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How we know Arshu Launcher works · Arshu Launcher</title>
+<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="../">Arshu Launcher</a>
+  <nav class="links"><a href="../">Home</a><a href="../Verification/verification-report.html">Verification</a><a href="../Verification/behaviour-report.html">Behaviour</a><a href="../Verification/structure-report.html">Structure</a><a href="https://github.com/Arshu/ArshuLauncher">Source</a></nav>
+</div></header>
+<main class="wrap doc">
+<h1 id="how-we-know-arshu-launcher-works">How we know Arshu Launcher works</h1>
+<p>Arshu Launcher was written by an AI coding assistant (Claude). That is fast, but it means nobody should simply take its word for it. So it is checked in two different ways, and every result is published here, <strong>including anything that fails</strong>.</p>
+<h2 id="the-short-version">The short version</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>The question</th>
+<th>The latest result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="behaviour-report.html"><strong>Behaviour</strong></a></td>
+<td>Does it do what it says when someone really uses it?</td>
+<td><strong>155 of 156</strong> recorded scenarios passed (Windows 11, macOS, Ubuntu Linux, with three assistants each). <strong>4,608 of 4,621</strong> automated tests passed, 0 failed.</td>
+</tr>
+<tr>
+<td><a href="structure-report.html"><strong>Structure</strong></a></td>
+<td>Is the code built the way it was designed?</td>
+<td>Shape <strong>passes</strong> for all 9 tools. Proofs <strong>pass</strong>: 14,190 checked statements, 0 unfinished. Function shape <strong>passes</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>1 scenario failed</strong> and is named in the <a href="behaviour-report.html">behaviour report</a>. Each check has its own date, because they are not all run at the same moment. They are in the individual reports.</p>
+<h2 id="working-today-not-perfect">Working today, not perfect</h2>
+<p><strong>&quot;Verified&quot; here means the software passed the checks we wrote, on the dates shown. It does not mean there are no mistakes.</strong> A requirement may be missing or wrong, and so may a check: a scenario nobody thought of, or a test that checks the wrong thing. So the only honest claim is that it works <strong>as far as we know today</strong>.</p>
+<p>What happens next: when a problem is found, it is fixed, a check is added so it cannot quietly come back, and these reports are made again with new dates. They will keep changing, and the software should keep getting closer to right. If you find something, please <a href="https://github.com/Arshu/ArshuLauncher/issues">tell us</a>.</p>
+<h2 id="the-two-kinds-of-checking">The two kinds of checking</h2>
+<p><strong><a href="behaviour-report.html">Behaviour verification</a></strong> looks at what the software <em>does</em>. A screen recording shows each feature working on a real computer, and automated tests run the software and compare what happens with what should happen.</p>
+<p><strong><a href="structure-report.html">Structure verification</a></strong> looks at how the software is <em>built</em>. A second copy of the program is written in Lean4, a language in which a computer checks every logical step, and the C# code is compared with it. It has three parts: <a href="shape-report.html">shape</a>, <a href="proofs-report.html">proofs</a> and <a href="function-shape-report.html">function shape</a>.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>If you want to see...</th>
+<th>Open</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Screen recordings of each feature</td>
+<td><a href="README.html">The recordings</a></td>
+</tr>
+<tr>
+<td>How many automated tests pass</td>
+<td><a href="tests-report.html">Tests</a></td>
+</tr>
+<tr>
+<td>What was mathematically proved</td>
+<td><a href="proofs-report.html">Proofs</a></td>
+</tr>
+<tr>
+<td>Whether the two copies of the program have the same outline</td>
+<td><a href="shape-report.html">Shape</a></td>
+</tr>
+<tr>
+<td>Whether the same functions exist in both copies</td>
+<td><a href="function-shape-report.html">Function shape</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="more-specific-limits">More specific limits</h2>
+<ul>
+<li><strong>There is no warranty.</strong> See the <a href="../license.html">MIT License</a>. Use it at your own risk.</li>
+<li><strong>A check only covers what it looks at.</strong> The structure checks examine the Launcher's internal development version, which has a Lean4 copy beside its C#. They do <strong>not</strong> measure the published <code>runJointLauncher.cs</code> file itself, and the Lean4 source is not published.</li>
+<li><strong>They are a snapshot.</strong> A change made after a check was run is not covered until the check is run again. These reports were made from commit f793bc0e1f plus changes not yet committed of the checking tools.</li>
+<li><strong>Some tests are skipped.</strong> 13 of the 4,621 automated tests were not run on the computer that made this report. A skipped test is not counted as a pass.</li>
+</ul>
+<h2 id="how-to-read-a-result">How to read a result</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PASS</strong></td>
+<td>The check ran and found nothing wrong.</td>
+</tr>
+<tr>
+<td><strong>FAIL</strong></td>
+<td>The check ran and found a problem. The reports say what.</td>
+</tr>
+<tr>
+<td><strong>Skipped</strong></td>
+<td>The check was not run here. It is not a pass.</td>
+</tr>
+<tr>
+<td><strong>Advisory</strong></td>
+<td>A note for the developers. It is not a failure.</td>
+</tr>
+</tbody>
+</table></div>
+
+</main>
+<footer><div class="wrap"><p>Arshu Launcher is free and open source (<a href="../license.html">MIT License</a>), with no warranty. <a href="../">Back to the home page</a>.</p></div></footer>
+</body>
+</html>
