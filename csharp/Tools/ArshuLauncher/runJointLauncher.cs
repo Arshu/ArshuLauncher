@@ -1123,8 +1123,8 @@ static partial class SkillCatalogAST
         // ---- Install from the page (owner 2026-12-14, skills-sim B1) ----
         // The Install button of a free row opens the page itself with `?install=<name>`. The launcher of the session reads the browser's tab
         // list (DevTools /json/list), sees the request, and writes its answer into the page: the console's question with an Install link that
-        // carries a code only the page holds (`&confirm=<code>`), or why the skill cannot be installed. The script of the page reloads it until
-        // the answer for its request is there (lean4 SkillCatalogAST).
+        // carries a code only the page holds (`&confirm=<code>`), or why the skill cannot be installed. The script of the page asks for the answer (desk-answer.js,
+        // beside the page) until the one for its request is there (lean4 SkillCatalogAST).
 
         /// <summary>The query word of a page request: `?install=&lt;name&gt;`.</summary>
         public const string InstallWord = "install";
@@ -1302,7 +1302,7 @@ static partial class SkillCatalogAST
         /// <summary>The state of an answer that asks: the page shows it and waits for a click.</summary>
         public const string PromptAsk = "ask";
 
-        /// <summary>The state of an answer that is not ready: the page keeps reloading.</summary>
+        /// <summary>The state of an answer that is not ready: the page keeps asking for the answer.</summary>
         public const string PromptWait = "wait";
 
         /// <summary>The state of an answer that ends its request: the page drops the request from its address.</summary>
@@ -1322,7 +1322,7 @@ static partial class SkillCatalogAST
             PromptHtml(RequestKey(new PageRequest(name, "", true)), PromptAsk,
                 $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(RemoveConfirmHref(name, code))}\">Uninstall</a> <a href=\"?\">Cancel</a></p>");
 
-        /// <summary>The answer while the launcher installs or removes: the page keeps reloading.</summary>
+        /// <summary>The answer while the launcher installs or removes: the page keeps asking for the answer.</summary>
         public static string WaitHtml(PageRequest request) =>
             PromptHtml(RequestKey(request), PromptWait, $"<p>{(request.Remove ? "Removing" : "Installing")} the {WebUtility.HtmlEncode(request.Name)} skill ...</p>");
 
@@ -1348,29 +1348,59 @@ static partial class SkillCatalogAST
         /// <summary>How long the page asks before it says that no launcher answered, in milliseconds.</summary>
         public const int AskLimit = 20000;
 
-        /// <summary>The script of the section: with a request in its address and no answer for it, the page says so and reloads; an answer that
-        /// waits reloads it too; one that is done drops the request from the address; after the limit it says that no launcher answered.</summary>
+        /// <summary>The script of the section: with a request in its address and no answer for it, the page says so and asks for the launcher's answer
+        /// (desk-answer.js, beside the page) every 700 ms without reloading; an answer that waits is shown in place; one that is done reloads the page
+        /// once, for its lists, and drops the request from the address; after the limit it says that no launcher answered.</summary>
         public static readonly string Script =
             "  <script>\n" +
             "  (function () {\n" +
             "    var q = new URLSearchParams(location.search), name = q.get('install'), rm = !name, p = document.getElementById('joint-prompt'), ask = document.getElementById('joint-ask');\n" +
             "    if (rm) name = q.get('remove');\n" +
             "    if (!name) { if (p) p.hidden = true; return; }\n" +
-            "    var key = (rm ? 'remove:' : '') + name + ':' + (q.get('confirm') || '');\n" +
-            "    if (p && p.getAttribute('data-key') === key) {\n" +
+            "    var key = (rm ? 'remove:' : '') + name + ':' + (q.get('confirm') || ''), shown = !!p && p.getAttribute('data-key') === key;\n" +
+            "    if (shown) {\n" +
             "      window.name = '';\n" +
-            "      if (p.getAttribute('data-state') === 'wait') setTimeout(function () { location.reload(); }, 700);\n" +
-            "      if (p.getAttribute('data-state') === 'done') history.replaceState(null, '', location.pathname);\n" +
-            "      return;\n" +
+            "      if (p.getAttribute('data-state') === 'done') { history.replaceState(null, '', location.pathname); return; }\n" +
+            "      if (p.getAttribute('data-state') !== 'wait') return;\n" +
             "    }\n" +
-            "    if (p) p.hidden = true;\n" +
             "    var mark = 'joint-ask ' + key + ' ', start = window.name.indexOf(mark) === 0 ? Number(window.name.slice(mark.length)) : Date.now();\n" +
-            "    window.name = mark + start;\n" +
-            "    ask.hidden = false;\n" +
-            "    if (Date.now() - start < " + AskLimit.ToString(CultureInfo.InvariantCulture) + ") { ask.textContent = 'Asking the launcher about ' + name + ' ...'; setTimeout(function () { location.reload(); }, 700); return; }\n" +
-            "    ask.textContent = 'The launcher skill is not watching this page: ask the harness to start --watch-page, or ' + (rm ? 'run the --remove-skill command on its row' : 'say install ' + name + ' to the harness') + ' instead.';\n" +
-            "    window.name = '';\n" +
-            "    history.replaceState(null, '', location.pathname);\n" +
+            "    if (!shown) {\n" +
+            "      if (p) p.hidden = true;\n" +
+            "      window.name = mark + start;\n" +
+            "      ask.hidden = false;\n" +
+            "      ask.textContent = 'Asking the launcher about ' + name + ' ...';\n" +
+            "    }\n" +
+            "    function show(a) {\n" +
+            "      if (!p) { p = document.createElement('div'); p.id = 'joint-prompt'; p.className = 'prompt'; ask.parentNode.insertBefore(p, ask); }\n" +
+            "      p.setAttribute('data-key', a.getAttribute('data-key'));\n" +
+            "      p.setAttribute('data-state', a.getAttribute('data-state'));\n" +
+            "      p.innerHTML = a.innerHTML;\n" +
+            "      p.hidden = false;\n" +
+            "      ask.hidden = true;\n" +
+            "    }\n" +
+            "    function poll() {\n" +
+            "      var s = document.createElement('script');\n" +
+            "      s.onload = s.onerror = function () {\n" +
+            "        s.remove();\n" +
+            "        var box = document.createElement('div'), a;\n" +
+            "        box.innerHTML = typeof window.jointAnswer === 'string' ? window.jointAnswer : '';\n" +
+            "        a = box.querySelector('#joint-prompt');\n" +
+            "        if (a && a.getAttribute('data-key') === key) {\n" +
+            "          if (a.getAttribute('data-state') === 'done') { location.reload(); return; }\n" +
+            "          show(a);\n" +
+            "          if (a.getAttribute('data-state') !== 'wait') { window.name = ''; return; }\n" +
+            "        } else if (Date.now() - start >= " + AskLimit.ToString(CultureInfo.InvariantCulture) + ") {\n" +
+            "          ask.textContent = 'The launcher skill is not watching this page: ask the harness to start --watch-page, or ' + (rm ? 'run the --remove-skill command on its row' : 'say install ' + name + ' to the harness') + ' instead.';\n" +
+            "          window.name = '';\n" +
+            "          history.replaceState(null, '', location.pathname);\n" +
+            "          return;\n" +
+            "        }\n" +
+            "        setTimeout(poll, 700);\n" +
+            "      };\n" +
+            "      s.src = 'desk-answer.js?' + Date.now();\n" +
+            "      document.head.appendChild(s);\n" +
+            "    }\n" +
+            "    poll();\n" +
             "  })();\n" +
             "  </script>\n";
 
@@ -3200,7 +3230,16 @@ static class SkillDownloadIOAST
             IReadOnlyList<string> carried, IReadOnlyList<(string Name, string Value)> facts, Func<string> tabs, Func<string> refresh, Action<string> note)
         {
             var stop = new CancellationTokenSource();
-            Action<string> write = prompt => File.WriteAllText(pageFile, SkillCatalog.WithPrompt(prompt, refresh()), new UTF8Encoding(false));
+            // The answer goes into the page file and, as a script the page asks for without reloading, into desk-answer.js beside it (the page file
+            // first: a page that sees "done" there reloads at once). Emptied here: an answer of an earlier session is not this one's.
+            string answerFile = PathAST.Combine(PathDirectoryAST.DirectoryName(pageFile), "desk-answer.js");
+            Action<string, string> put = (file, text) => File.WriteAllText(file, text, new UTF8Encoding(false));
+            Action<string> write = prompt =>
+            {
+                put(pageFile, SkillCatalog.WithPrompt(prompt, refresh()));
+                put(answerFile, "window.jointAnswer = '" + prompt.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "").Replace("\n", "\\n") + "';\n");
+            };
+            put(answerFile, "window.jointAnswer = '';\n");
             var worker = new Thread(() => PageLoop(tag, remote, builtIn, deskDir, skillsFolder, workspaceDir, pageUri, carried, facts, tabs, write, note, stop.Token, new PageAsked("", new List<(string Name, string Code)>())))
                 { IsBackground = true };
             worker.Start();
