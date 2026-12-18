@@ -24,18 +24,5 @@ Each scenario starts the real Launcher in a real terminal and checks the end sta
 
 | Computer | Assistant | Passed | Failed | Latest run |
 |---|---|--:|--:|---|
-| Windows 11 | Claude Code | 17 | 1 | 2026-12-09 |
-| Windows 11 | Codex | 18 | 0 | 2026-12-11 |
-| Windows 11 | pi | 18 | 0 | 2026-12-09 |
-| macOS | Claude Code | 17 | 0 | 2026-11-29 |
-| macOS | Codex | 17 | 0 | 2026-11-29 |
-| macOS | pi | 17 | 0 | 2026-11-29 |
-| Ubuntu Linux | Claude Code | 17 | 0 | 2026-11-29 |
-| Ubuntu Linux | Codex | 17 | 0 | 2026-11-29 |
-| Ubuntu Linux | pi | 17 | 0 | 2026-11-29 |
-
-### What failed
-
-- **C1: The cost bar is in the browser and names the group.** Failed on Windows 11 with Claude Code on 2026-12-07 (it ran for 309 seconds; the same scenario passed with the other assistants on that computer). It has not been re-run since, so it still counts as a failure here.
 
 Each scenario has its own page with a recording: [the recordings](README.md).

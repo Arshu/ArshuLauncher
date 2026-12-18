@@ -2,9 +2,9 @@
 
 <!-- disclaimer-launcher:start v=2 ai -->
 > [!WARNING]
-> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://launcher.arshucs.com/Verification/behaviour-report.html) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com), listed in the Verification Index, and the tests that apply. [Structure Verification](https://launcher.arshucs.com/Verification/structure-report.html) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [MIT License](https://launcher.arshucs.com/license.html)): use it at your own risk.
+> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://launcher.arshucs.com/Verification/behaviour-report.html) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com) (being re-made), and the tests that apply. [Structure Verification](https://launcher.arshucs.com/Verification/structure-report.html) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [MIT License](https://launcher.arshucs.com/license.html)): use it at your own risk.
 >
-> **Verification index:** [Verification/README.md](Verification/README.md) has a screen recording of each Launcher feature on Windows 11, macOS and Ubuntu Linux.
+> **Verification index:** [Verification/README.md](Verification/README.md) lists the reports; the screen recordings are being re-made with the current launcher.
 >
 > **Working today, not perfect.** Verified here means it passed the checks we wrote, on the dates shown. A requirement or a check may be missing or wrong, so the honest claim is that it works as far as we know today; it will improve as issues are found. Read the [verification report](https://launcher.arshucs.com/Verification/verification-report.html).
 >
@@ -15,7 +15,7 @@
 
 <!-- code-checks:end -->
 
-**Work side by side with your AI assistant. One command opens a terminal and a browser side by side, and you watch every click.**
+**Work side by side with your AI assistant. One command opens your AI assistant (the Claude or Codex desktop app, or a terminal) and a browser side by side, and you watch every click.**
 
 [![Latest release](https://img.shields.io/github/v/release/Arshu/ArshuLauncher?label=release)](https://github.com/Arshu/ArshuLauncher/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/Arshu/ArshuLauncher?style=flat)](https://github.com/Arshu/ArshuLauncher/stargazers)
@@ -28,7 +28,9 @@ account or subscription; the launcher adds no cost). Changes are listed in the
 
 *Active Browsing · Active Learning · Active Testing.*
 
-![The launcher puts the assistant in a terminal on the left and the shared browser on the right; asked to open a page, the assistant opens it in the shared browser](assets/launcher-opens-page.gif)
+![In Claude Desktop the user asks for the launcher; the app moves to the left half of the screen and the shared browser opens on the right half](assets/launcher-app-opens.gif)
+
+![In the same session the assistant opens Hacker News in the shared browser, with the AI cost bar at the bottom](assets/launcher-app-browser.gif)
 
 ## Three ways to use it
 

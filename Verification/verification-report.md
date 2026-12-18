@@ -6,10 +6,10 @@ Arshu Launcher was written by an AI coding assistant (Claude). That is fast, but
 
 | | The question | The latest result |
 |---|---|---|
-| [**Behaviour**](behaviour-report.md) | Does it do what it says when someone really uses it? | **155 of 156** recorded scenarios passed (Windows 11, macOS, Ubuntu Linux, with three assistants each). **4,608 of 4,621** automated tests passed, 0 failed. |
+| [**Behaviour**](behaviour-report.md) | Does it do what it says when someone really uses it? | **0 of 0** recorded scenarios passed (, with three assistants each). **4,608 of 4,621** automated tests passed, 0 failed. |
 | [**Structure**](structure-report.md) | Is the code built the way it was designed? | Shape **passes** for all 9 tools. Proofs **pass**: 14,199 checked statements, 0 unfinished. Function shape **passes**. |
 
-**1 scenario failed** and is named in the [behaviour report](behaviour-report.md). Each check has its own date, because they are not all run at the same moment. They are in the individual reports.
+Each check has its own date, because they are not all run at the same moment. They are in the individual reports.
 
 ## Working today, not perfect
 

@@ -6,7 +6,7 @@ Every Arshu tool and skill is written with an AI coding assistant and checked in
 
 Checks what the software does.
 
-- **Visual Verification.** A screen recording of each feature, made with the C# Launcher and listed in the repository's Verification Index (`Verification/README.md`), with what it shows, its result and its date.
+- **Visual Verification.** A screen recording of each feature, made with the C# Launcher (in Claude Desktop and Codex Desktop, and in the terminal) and listed in the repository's Verification Index (`Verification/README.md`) with what it shows, its result and its date. The recordings are being re-made; the index says where that stands.
 - **Tests,** where they apply: the unit and scenario tests that run the software and compare what it does with what is expected.
 
 ## Structure Verification

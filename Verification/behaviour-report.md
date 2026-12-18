@@ -6,7 +6,7 @@ This is the check you could do yourself, if you had the time: use the software a
 
 ## Result
 
-- **Screen recordings and scenarios:** 155 of 156 passed. See [the recordings](README.md) and [Tests](tests-report.md).
+- **Screen recordings and scenarios:** 0 of 0 passed. See [the recordings](README.md) and [Tests](tests-report.md).
 - **Automated tests:** 4,608 of 4,621 passed, 0 failed, 13 skipped. See [Tests](tests-report.md).
 
 ## The two parts
@@ -22,10 +22,6 @@ Each feature of the Launcher is run for real: it opens a terminal and a browser 
 A test is a small program that runs a piece of the software with a known input and checks that the answer is the expected one. Tests are fast, so there are thousands of them, and they are re-run whenever the software changes. That catches the small mistakes a person watching a recording would miss.
 
 [See the test results](tests-report.md).
-
-## What failed
-
-- **C1: The cost bar is in the browser and names the group.** Failed on Windows 11 with Claude Code on 2026-12-07 (it ran for 309 seconds; the same scenario passed with the other assistants on that computer). It has not been re-run since, so it still counts as a failure here.
 
 ## What this does not cover
 
