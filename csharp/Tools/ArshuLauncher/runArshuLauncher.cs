@@ -7766,7 +7766,7 @@ class RunArshuLauncher
                         PrintUsage();
                         return 1;
                     }
-                    if (a == "--harness") harnessName = AppHarnessBase(args[i].ToLowerInvariant());
+                    if (a == "--harness") { DesktopAppHarness = IsAppHarness(args[i].ToLowerInvariant()); harnessName = AppHarnessBase(args[i].ToLowerInvariant()); }
                     else if (a == "--skill") skillName = args[i];
                     else if (a == "--skillargs") skillArgs = args[i].Trim();
                     else if (a == "--position") position = args[i].ToLowerInvariant();
@@ -9188,8 +9188,8 @@ Answer 'refused no new window appeared'
         {
             if (chosen != null && h != chosen) continue;
             string? path = HarnessPath(h);
-            Check(path != null, $"{h.Name} on PATH{(path != null ? $" ({path})" : "")}",
-                $"{(isWindows ? h.InstallWindows : h.InstallUnix)}, then sign in once by running {h.Command} in a new terminal", required: chosen != null);
+            Check(path != null, $"{h.Name} on PATH{(path != null ? $" ({path})" : "")}{(path == null && DesktopAppHarness ? " (not needed inside the desktop app; only for a terminal of its own)" : "")}",
+                $"{(isWindows ? h.InstallWindows : h.InstallUnix)}, then sign in once by running {h.Command} in a new terminal", required: chosen != null && !DesktopAppHarness);
             if (path == null) continue;
             var absent = SkillsAbsentFrom(workspaceDir, h);
             Check(true, absent.Count == 0 ? $"{h.Name} skills in {h.SkillsDir}: {CarriedSkillNames()}"
@@ -9418,6 +9418,12 @@ Answer 'refused no new window appeared'
 
     // Defaults text is read by ASCII rules only: whitespace is space, tab, CR and LF.
     /// <summary>The harness a --harness value names: the desktop apps claudeapp and codexapp (Claude Desktop, Codex Desktop) run the commands of claude and codex inside the app, so they are those harnesses.</summary>
+    /// <summary>True for the desktop apps claudeapp and codexapp: they run inside the app, so the command-line assistant of the same name is not needed (the doctor lists it as optional).</summary>
+    static bool IsAppHarness(string name) => name is "claudeapp" or "codexapp";
+
+    /// <summary>Set when --harness names a desktop app, so the doctor does not demand its command-line twin.</summary>
+    static bool DesktopAppHarness;
+
     static string AppHarnessBase(string name) => name == "claudeapp" ? "claude" : name == "codexapp" ? "codex" : name;
 
     static Harness? FindHarness(string name) => Array.Find(Harnesses, h => h.Name == name);
@@ -10382,6 +10388,7 @@ The arshu-session launcher (run from this folder with `{{launch}}`) opens
 a terminal running this harness beside a shared Chromium-based browser. When it started you here with the arguments
 `missing <items>`, those items stopped the session from opening (`terminal`, `desktop`, `browser`): start with them.
 (Run from a harness, the launcher starts nothing: it prints what is missing and exits.)
+Inside the Claude or Codex desktop app (`--harness claudeapp` or `codexapp`) no terminal opens and the command-line `claude` or `codex` is not needed: the app's own window and the browser share the screen (placing the window works on Windows only for now). Never ask the user to install a command-line assistant for that.
 
 A lost skill (never an item of `missing`; the doctor prints it as `[optional]`): a skill this launcher takes from its `skills` folder is neither there nor in this harness's skills folder; the
 doctor names that folder. Read `SkillsRemote` in `runArshuLauncher.json`. When it is a URL, ask the user, then download
@@ -10429,6 +10436,7 @@ Skip it when this conversation already shows that line.
 
 The arshu-session launcher (run from this folder with `{{launch}}`) opens a
 terminal running this harness beside a shared browser on a DevTools port of 127.0.0.1 (`cdp` in the session file), then exits.
+Run from inside the Claude or Codex desktop app (`--harness claudeapp` or `codexapp`) it opens no terminal: the app's window is placed beside the browser (Windows only for now), and the command-line `claude` or `codex` is not needed.
 
 1. Run `{{launch --doctor}}` in this folder and explain each line that is not `[ok]` in plain
    words, with its fix.
@@ -10436,6 +10444,7 @@ terminal running this harness beside a shared browser on a DevTools port of 127.
    - "127.0.0.1:<port> is already in use": a previous session's browser (or another browser started with
      `--remote-debugging-port=<port>`) still holds that port; close that window.
    - "<harness> is not on PATH" right after installing: open a new terminal (PATH is read when a terminal starts).
+   - `claude` or `codex` is not on PATH but the user works in the desktop app: nothing to fix. Run the launcher from the app's chat with `--harness claudeapp` or `codexapp`; the command-line assistant is only for a terminal of its own (`--newterminal`).
    - The windows did not land where expected: `--position terminal:browser` and `--ratio terminal:browser` (saved as
      defaults); on Linux Wayland no app can place windows (log in to X11); on macOS allow the terminal to control
      Terminal in System Settings > Privacy & Security > Automation.
