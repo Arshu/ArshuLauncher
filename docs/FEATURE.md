@@ -4,7 +4,7 @@ A plain-language tour of every feature. For the step-by-step setup, see [USAGE.m
 
 ## 1. Two windows, arranged for you
 
-One command opens a **terminal** with your AI assistant and a **shared browser**, and places them neatly side by
+One command opens your **AI assistant** (the Claude or Codex **desktop app**, or a **terminal** with a command-line assistant) and a **shared browser**, and places them neatly side by
 side (or one above the other) to fill your screen.
 
 - Choose the side: terminal on the **left, right, top or bottom**.
@@ -15,7 +15,8 @@ side (or one above the other) to fill your screen.
 
 ## 2. Your choice of AI assistant
 
-Works with three assistants: **Claude Code**, **Codex** and **pi**. If the one you name isn't installed, the
+Works with the **Claude desktop app** and the **Codex desktop app** (run the launcher from the app's chat with `--harness claudeapp` or `codexapp`; no terminal opens, and placing the
+app's window works on Windows only for now), and with the command-line **Claude Code**, **Codex** and **pi**. If the command-line one you name isn't installed, the
 launcher tells you the exact install command instead of failing with a confusing error.
 
 ## 3. A shared browser you can both use
@@ -63,7 +64,7 @@ Ask for a **Arshu review** of a page or a flow, for example *"walk through the s
 
 - The whole launcher is **one file** you can read: [`runArshuLauncher.cs`](../csharp/Tools/ArshuLauncher/runArshuLauncher.cs), run with
   .NET 10 (`dotnet run`).
-- It needs no extra packages, and installs nothing by itself.
+- It needs no extra packages, and installs nothing by itself (apart from its own two skills and a skill you ask for, confirmed with you first).
 - It works in **any folder**, with or without a project in it.
 - When the windows are open, the launcher **exits**: nothing keeps running in the background. Close the two
   windows to end the session.
@@ -83,9 +84,9 @@ when a session starts:
 
 A skill tells the assistant what to do in the two windows. The launcher's catalog has a free example for each way to use it,
 each in a repository of its own: **Active Browsing** with
-[arshu-hackernews](https://github.com/Arshu/arshu-hackernews) (options on Hacker News while you read, read-only, the AI cost
+[arshu-hackernews](https://hackernews.arshucs.com/) (options on Hacker News while you read, read-only, the AI cost
 on screen) and **Active Learning** with [Local AI Learning](https://localai.arshucs.com/) (a lesson the assistant runs and
-checks on your own GPU). **Active Testing** is shared on request. Install one from the launcher's first page; see
+checks on your own GPU). **Active Testing**, [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify), is shared on request. Install one from the launcher's first page; see
 [USAGE.md](USAGE.md#optional-skills).
 
 ## Good to know

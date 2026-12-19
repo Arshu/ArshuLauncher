@@ -54,6 +54,18 @@ browser. The assistant asks what you want to do:
 | **arshu-launcher-doctor** | finds out what is wrong when something didn't work |
 | **Something else** | just tell it what you want |
 
+### In the Claude or Codex desktop app
+
+If you use a desktop app instead of a terminal, open its chat in your folder and ask it to run the start command with the app's harness name:
+
+```
+dotnet run runArshuLauncher.cs -- --harness claudeapp
+```
+
+Use `--harness codexapp` in Codex Desktop. No terminal opens: the app takes one half of the screen and the shared browser the other (1:1; placing the app's
+window works on Windows only for now, on a Mac the browser opens and the app stays where it is). `--skill`, `--skillargs` and `--group` are not taken inside an
+app: tell the assistant which skill to use in the chat instead.
+
 > **The first time only:** your assistant may ask whether you **trust this folder**. Say yes if it is your own work
 > folder. On a **Mac**, it may also ask to let the terminal **control Terminal**: click **OK**.
 
@@ -86,7 +98,7 @@ The launcher remembers that choice (in the settings file `runArshuLauncher.json`
 
 ## Work with the assistant
 
-Just type what you want in the terminal, in plain words. Some examples:
+Just type what you want in the assistant's window (the terminal, or the desktop app's chat), in plain words. Some examples:
 
 - *"Open https://example.com and tell me what's on the page."*
 - *"Go to my site at http://localhost:3000 and walk me through the sign-up, one step at a time."*
@@ -122,7 +134,7 @@ The launcher **remembers** your choice for next time.
 
 ## Ending a session
 
-Close the two windows: the terminal and the shared browser. That's it. Nothing keeps running in the background.
+Close the two windows: the terminal (or the desktop app's session) and the shared browser. That's it. Nothing keeps running in the background.
 
 ---
 
@@ -151,6 +163,20 @@ First run the check: `dotnet run runArshuLauncher.cs -- --doctor` (program file:
 
 ---
 
+## More options
+
+| Option | What it does |
+|---|---|
+| `--doctor` | checks every prerequisite and prints the fix; opens nothing |
+| `--newterminal` | opens a terminal of its own for the assistant, even when started from inside one |
+| `--group <name>` | tracks the launch in a session group; the AI cost bar adds up each group |
+| `--status-page` | opens the session's first page again if its tab was closed |
+| `--feedback` | writes a redacted feedback file (nothing is sent) |
+
+`dotnet run runArshuLauncher.cs -- --help` lists all of them.
+
+---
+
 ## Advanced: the settings file
 
 `runArshuLauncher.json` (in your folder, created on the first session):
@@ -169,7 +195,7 @@ First run the check: `dotnet run runArshuLauncher.cs -- --doctor` (program file:
 
 | Setting | Meaning |
 |---|---|
-| `DefaultHarness` | your assistant: `claude`, `codex` or `pi` |
+| `DefaultHarness` | your command-line assistant: `claude`, `codex` or `pi` (`claudeapp` and `codexapp`, the desktop apps, are given with `--harness` for one run) |
 | `DefaultSkill` | what to start on (empty = the assistant asks); `--skill <name>` sets it |
 | `DefaultPosition` / `DefaultRatio` | the layout; `--position` and `--ratio` set them |
 | `Skills` | your own assistant skills: a name and the path of its `SKILL.md` |
@@ -178,7 +204,7 @@ First run the check: `dotnet run runArshuLauncher.cs -- --doctor` (program file:
 
 If the file gets broken, delete it: the next session creates a fresh one.
 
-The launcher writes its skills into your folder (`.claude/skills`, `.agents/skills` or `.pi/skills`) and **never
+The launcher writes its skills into your folder (`.claude/skills` for Claude, `.agents/skills` for Codex and pi) and **never
 overwrites** them. To get an updated copy after downloading a newer launcher, delete those `arshu-…` folders and
 start a session again.
 
@@ -194,10 +220,13 @@ dotnet run runArshuLauncher.cs -- --harness claude --skill <name>
 
 | Skill | Way | What it does | Repository |
 |---|---|---|---|
-| `arshu-hackernews` | Active Browsing | Opens news.ycombinator.com in the shared browser and adds options to the pages you visit (topic groups, fast risers, high-karma submitters, comment folding, bookmarks, thread summaries), with the AI cost on screen. Read-only: it never posts, replies or votes. One command to try it is in its README. | [Arshu/arshu-hackernews](https://github.com/Arshu/arshu-hackernews) |
-| `local-ai-learning` | Active Learning | A hands-on lesson: run, measure and serve a language model on your own NVIDIA or Intel GPU, each step run and checked on your PC. Windows 11. | [Arshu/LocalAI](https://github.com/Arshu/LocalAI), site [localai.arshucs.com](https://localai.arshucs.com/) |
+| `arshu-hackernews` | Active Browsing | Opens news.ycombinator.com in the shared browser and adds options to the pages you visit (topic groups, fast risers, high-karma submitters, comment folding, bookmarks, thread summaries), with the AI cost on screen. Read-only: it never posts, replies or votes. One command to try it is in its README. | [hackernews.arshucs.com](https://hackernews.arshucs.com/) · [repository](https://github.com/Arshu/arshu-hackernews) |
+| `local-ai-learning` | Active Learning | A hands-on lesson: run, measure and serve a language model on your own NVIDIA or Intel GPU, each step run and checked on your PC. Windows 11. | [localai.arshucs.com](https://localai.arshucs.com/) · [repository](https://github.com/Arshu/LocalAI) |
 
-Both need Node.js 20+ (and `arshu-browser` sets up Playwright when you ask). Active Testing is shared on request.
+Both need Node.js 20+ (and `arshu-browser` sets up Playwright when you ask). Active Testing, [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify), is shared on request.
+
+A skill is installed from the catalog, or from an address and a SHA-256 you were given (`--install-skill <url>@sha256:<hex>`); `--update-skill <name>` and
+`--remove-skill <name>` update and remove one. Each asks you first, and each opens no session.
 
 To use a skill of your own, add it to `runArshuLauncher.json` (`"Skills": { "<name>": "<path of its SKILL.md>" }`, the path as
 it is from the folder you launch in) and start with `--skill <name>`.

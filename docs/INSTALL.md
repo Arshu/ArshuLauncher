@@ -21,7 +21,7 @@ Last checked: 2026-12-18 on Windows 11. The macOS and Linux sections are not yet
 
 | # | Needs | What it is for | Check |
 |---|---|---|---|
-| 1 | An AI assistant with a **command-line** version: Claude Code (`claude`), Codex (`codex`) or pi (`pi`) | the launcher opens a terminal and starts it there | `claude --version`, `codex --version` or `pi --version` |
+| 1 | An AI assistant: the **Claude** or **Codex desktop app** (the launcher runs inside it), or a command-line one: Claude Code (`claude`), Codex (`codex`) or pi (`pi`) | the launcher puts the app or a terminal beside the browser | `claude --version`, `codex --version` or `pi --version` |
 | 2 | **.NET 10 SDK** or newer | runs the launcher's one source file | `dotnet --version` prints 10 or higher |
 | 3 | A **Chromium-based browser**: Chrome or Edge | the shared browser window | Windows has Edge; else look for Chrome |
 | 4 | **Node.js 20** or newer | lets the assistant drive the shared browser | `node --version` prints v20 or higher |

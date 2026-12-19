@@ -22,7 +22,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/Arshu/ArshuLauncher?label=last%20updated)](https://github.com/Arshu/ArshuLauncher/commits/main)
 [![License: MIT](https://img.shields.io/github/license/Arshu/ArshuLauncher)](LICENSE)
 
-**Launcher: free. Works with the Claude Code, Codex or pi you already have** (the assistant may need its own
+**Launcher: free. Works with the Claude or Codex desktop app, or the Claude Code, Codex or pi you already have** (the assistant may need its own
 account or subscription; the launcher adds no cost). Changes are listed in the
 [releases](https://github.com/Arshu/ArshuLauncher/releases).
 
@@ -38,9 +38,9 @@ The launcher gives you the two windows; a **skill** tells the assistant what to 
 
 | | What you do with the assistant | Example | Get it |
 |---|---|---|---|
-| **Active Browsing** | Browse a site together: you read, the page gets new options as you go | [arshu-hackernews](https://github.com/Arshu/arshu-hackernews): topic tabs, fast risers and thread summaries on Hacker News, read-only, with the AI cost on screen | free, one command |
+| **Active Browsing** | Browse a site together: you read, the page gets new options as you go | [arshu-hackernews](https://hackernews.arshucs.com/): topic tabs, fast risers and thread summaries on Hacker News, read-only, with the AI cost on screen | free, one command |
 | **Active Learning** | Learn hands-on: the assistant teaches a lesson in the shared browser and runs and checks each step on your machine | [Local AI Learning](https://localai.arshucs.com/): run, measure and serve a language model on your own NVIDIA or Intel GPU | free, Windows 11 |
-| **Active Testing** | Test a site: run scenarios and watch each step live, with recordings and a report | the skill this launcher is verified with | on request |
+| **Active Testing** | Test a site: run scenarios and watch each step live, with recordings and a report | [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify): the skill this launcher is verified with | on request |
 
 The free example skills are in the launcher's catalog ([`skills/skills.json`](skills/skills.json)): pick one on the launcher's first
 page, or start it directly, for example `dotnet run runArshuLauncher.cs -- --harness claude --skill arshu-hackernews`.
@@ -48,7 +48,7 @@ Or skip the skills and ask in plain words, for your own site (see [RECIPES.md](d
 
 Arshu Launcher opens two windows on your screen with one command:
 
-- on one side, a **terminal** where you chat with an AI assistant (Claude Code, Codex or pi);
+- on one side, your **AI assistant**: the Claude or Codex **desktop app**, or a **terminal** with Claude Code, Codex or pi;
 - on the other side, a **browser window** that you and the assistant share.
 
 When you ask the assistant to open a web page, fill a form or check a sign-up flow, it does it **in that browser, in
@@ -56,7 +56,7 @@ front of you**. You can watch every step, stop it, or click around yourself.
 
 ```
 ┌──────────────────────┬──────────────────────────────────────────┐
-│  Terminal            │  Shared browser                          │
+│  Assistant           │  Shared browser                          │
 │                      │                                          │
 │  > Check the sign-up │   ┌──────────────────────────────┐       │
 │    page of my site   │   │  Sign up                     │       │
@@ -88,7 +88,7 @@ prompts to copy are in [RECIPES.md](docs/RECIPES.md). You need to be comfortable
   Launcher is about the *pairing*: your terminal and a visible browser are arranged side by side, you can click in the
   same window, and it adds a review workflow. It drives the browser with Playwright underneath (the `arshu-browser` skill).
 - **Claude in Chrome** works inside your everyday Chrome and its sign-ins. Arshu Launcher starts a **fresh, empty
-  browser profile** each session, and works with Claude Code, Codex and pi.
+  browser profile** each session, and works with the Claude and Codex desktop apps, Claude Code, Codex and pi.
 
 ## Platforms
 
@@ -99,7 +99,7 @@ Tested: **Windows 11, macOS and Ubuntu Linux**. Windows 10 has not been tested, 
 | | What | Why |
 |---|---|---|
 | 1 | Windows 11, macOS or Ubuntu (see Platforms) | to run it on |
-| 2 | An AI assistant: **Claude Code**, **Codex** or **pi** | the one you chat with |
+| 2 | An AI assistant: the **Claude** or **Codex desktop app**, or the command-line **Claude Code**, **Codex** or **pi** | the one you chat with (a terminal is opened only for the command-line ones) |
 | 3 | A Chromium-based browser: **Chrome** or **Edge** | the shared window (Windows already has Edge) |
 | 4 | **.NET 10 or newer** (the SDK) | runs the launcher from its source file, the way to start it |
 | 5 | *Optional:* **Node.js 20 or newer** | lets the assistant drive the browser |
@@ -138,6 +138,10 @@ source file and starts it:
 
    (Use `--harness codex` or `--harness pi` if that is your assistant.)
 
+   **In the Claude or Codex desktop app instead:** open its chat in your folder and ask it to run the same command with
+   `--harness claudeapp` (Claude Desktop) or `--harness codexapp` (Codex Desktop). The app moves to one half of the screen and the browser opens
+   on the other half. Placing the app's window works on Windows only for now; on a Mac the browser opens and the app stays where it is.
+
 The two windows open, and the assistant asks you what you'd like to do.
 
 In a clone of this repository, `runArshuLauncher.bat` (Windows), `./runArshuLauncher.sh` (Linux) or `runArshuLauncher.command` (Mac) runs the source file
@@ -150,8 +154,9 @@ from the clone's folder (these need .NET too).
   problems.
 - [FEATURE.md](docs/FEATURE.md): everything it can do, explained simply.
 - [RECIPES.md](docs/RECIPES.md): prompts to copy for testing and reviewing a site.
-- Example skills: [arshu-hackernews](https://github.com/Arshu/arshu-hackernews) (Active Browsing) and
-  [Local AI Learning](https://github.com/Arshu/LocalAI) (Active Learning). See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
+- Example skills: [arshu-hackernews](https://hackernews.arshucs.com/) (Active Browsing),
+  [Local AI Learning](https://localai.arshucs.com/) (Active Learning) and
+  [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify) (Active Testing). See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
 - [LICENSE](LICENSE): MIT, free to use, share and change.
 
 ## Questions and support
@@ -164,7 +169,10 @@ what it prints.
 
 - The launcher is built from **one readable file** ([`runArshuLauncher.cs`](csharp/Tools/ArshuLauncher/runArshuLauncher.cs)). It installs
   nothing by itself except its own two skill files, downloaded from this repository (`SkillsRemote` in `runArshuLauncher.json`, listed in
-  [`skills/skills.json`](skills/skills.json)): when anything else is missing, the assistant asks before installing it.
+  [`skills/skills.json`](skills/skills.json)), and a skill you ask for, which is checked against its SHA-256 and confirmed with you first.
+  When anything else is missing, the assistant asks before installing it.
+- When your assistant installs the launcher for you, it is told to **check for vulnerabilities first**: read the launcher file and every
+  installer, take each program only from its official source, look up known advisories, and report before you say yes.
 - The shared browser uses a **fresh, empty profile** every time: it can't see your normal browser's passwords,
   bookmarks or history.
 - The browser's remote control port (`127.0.0.1:9222`) only accepts connections from **your own computer**.

@@ -97,6 +97,13 @@ browser. The assistant asks what you want to do:</p>
 </tbody>
 </table></div>
 <blockquote>
+<h3 id="in-the-claude-or-codex-desktop-app">In the Claude or Codex desktop app</h3>
+<p>If you use a desktop app instead of a terminal, open its chat in your folder and ask it to run the start command with the app's harness name:</p>
+<pre><code>dotnet run runArshuLauncher.cs -- --harness claudeapp
+</code></pre>
+<p>Use <code>--harness codexapp</code> in Codex Desktop. No terminal opens: the app takes one half of the screen and the shared browser the other (1:1; placing the app's
+window works on Windows only for now, on a Mac the browser opens and the app stays where it is). <code>--skill</code>, <code>--skillargs</code> and <code>--group</code> are not taken inside an
+app: tell the assistant which skill to use in the chat instead.</p>
 <p><strong>The first time only:</strong> your assistant may ask whether you <strong>trust this folder</strong>. Say yes if it is your own work
 folder. On a <strong>Mac</strong>, it may also ask to let the terminal <strong>control Terminal</strong>: click <strong>OK</strong>.</p>
 </blockquote>
@@ -143,7 +150,7 @@ folder. On a <strong>Mac</strong>, it may also ask to let the terminal <strong>c
 <code>dotnet run runArshuLauncher.cs</code> with nothing after it only shows the help.</p>
 <hr />
 <h2 id="work-with-the-assistant">Work with the assistant</h2>
-<p>Just type what you want in the terminal, in plain words. Some examples:</p>
+<p>Just type what you want in the assistant's window (the terminal, or the desktop app's chat), in plain words. Some examples:</p>
 <ul>
 <li><em>&quot;Open <a href="https://example.com">https://example.com</a> and tell me what's on the page.&quot;</em></li>
 <li><em>&quot;Go to my site at http://localhost:3000 and walk me through the sign-up, one step at a time.&quot;</em></li>
@@ -195,7 +202,7 @@ tool called Playwright into a folder of your own). Say yes.</p>
 <p>The launcher <strong>remembers</strong> your choice for next time.</p>
 <hr />
 <h2 id="ending-a-session">Ending a session</h2>
-<p>Close the two windows: the terminal and the shared browser. That's it. Nothing keeps running in the background.</p>
+<p>Close the two windows: the terminal (or the desktop app's session) and the shared browser. That's it. Nothing keeps running in the background.</p>
 <hr />
 <h2 id="if-something-goes-wrong">If something goes wrong</h2>
 <p>First run the check: <code>dotnet run runArshuLauncher.cs -- --doctor</code> (program file: <code>./runArshuLauncher --doctor</code>). It names every problem and how to fix it.</p>
@@ -274,6 +281,39 @@ tool called Playwright into a folder of your own). Say yes.</p>
 </tbody>
 </table></div>
 <hr />
+<h2 id="more-options">More options</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--doctor</code></td>
+<td>checks every prerequisite and prints the fix; opens nothing</td>
+</tr>
+<tr>
+<td><code>--newterminal</code></td>
+<td>opens a terminal of its own for the assistant, even when started from inside one</td>
+</tr>
+<tr>
+<td><code>--group &lt;name&gt;</code></td>
+<td>tracks the launch in a session group; the AI cost bar adds up each group</td>
+</tr>
+<tr>
+<td><code>--status-page</code></td>
+<td>opens the session's first page again if its tab was closed</td>
+</tr>
+<tr>
+<td><code>--feedback</code></td>
+<td>writes a redacted feedback file (nothing is sent)</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>dotnet run runArshuLauncher.cs -- --help</code> lists all of them.</p>
+<hr />
 <h2 id="advanced-the-settings-file">Advanced: the settings file</h2>
 <p><code>runArshuLauncher.json</code> (in your folder, created on the first session):</p>
 <pre><code class="language-json">{
@@ -296,7 +336,7 @@ tool called Playwright into a folder of your own). Say yes.</p>
 <tbody>
 <tr>
 <td><code>DefaultHarness</code></td>
-<td>your assistant: <code>claude</code>, <code>codex</code> or <code>pi</code></td>
+<td>your command-line assistant: <code>claude</code>, <code>codex</code> or <code>pi</code> (<code>claudeapp</code> and <code>codexapp</code>, the desktop apps, are given with <code>--harness</code> for one run)</td>
 </tr>
 <tr>
 <td><code>DefaultSkill</code></td>
@@ -321,7 +361,7 @@ tool called Playwright into a folder of your own). Say yes.</p>
 </tbody>
 </table></div>
 <p>If the file gets broken, delete it: the next session creates a fresh one.</p>
-<p>The launcher writes its skills into your folder (<code>.claude/skills</code>, <code>.agents/skills</code> or <code>.pi/skills</code>) and <strong>never
+<p>The launcher writes its skills into your folder (<code>.claude/skills</code> for Claude, <code>.agents/skills</code> for Codex and pi) and <strong>never
 overwrites</strong> them. To get an updated copy after downloading a newer launcher, delete those <code>arshu-…</code> folders and
 start a session again.</p>
 <h2 id="optional-skills">Optional skills</h2>
@@ -344,17 +384,19 @@ one for each way to use it. Each lives in a repository of its own. Pick one on t
 <td><code>arshu-hackernews</code></td>
 <td>Active Browsing</td>
 <td>Opens news.ycombinator.com in the shared browser and adds options to the pages you visit (topic groups, fast risers, high-karma submitters, comment folding, bookmarks, thread summaries), with the AI cost on screen. Read-only: it never posts, replies or votes. One command to try it is in its README.</td>
-<td><a href="https://github.com/Arshu/arshu-hackernews">Arshu/arshu-hackernews</a></td>
+<td><a href="https://hackernews.arshucs.com/">hackernews.arshucs.com</a> · <a href="https://github.com/Arshu/arshu-hackernews">repository</a></td>
 </tr>
 <tr>
 <td><code>local-ai-learning</code></td>
 <td>Active Learning</td>
 <td>A hands-on lesson: run, measure and serve a language model on your own NVIDIA or Intel GPU, each step run and checked on your PC. Windows 11.</td>
-<td><a href="https://github.com/Arshu/LocalAI">Arshu/LocalAI</a>, site <a href="https://localai.arshucs.com/">localai.arshucs.com</a></td>
+<td><a href="https://localai.arshucs.com/">localai.arshucs.com</a> · <a href="https://github.com/Arshu/LocalAI">repository</a></td>
 </tr>
 </tbody>
 </table></div>
-<p>Both need Node.js 20+ (and <code>arshu-browser</code> sets up Playwright when you ask). Active Testing is shared on request.</p>
+<p>Both need Node.js 20+ (and <code>arshu-browser</code> sets up Playwright when you ask). Active Testing, <a href="https://github.com/Arshu/arshu-launcher-verify">arshu-launcher-verify</a>, is shared on request.</p>
+<p>A skill is installed from the catalog, or from an address and a SHA-256 you were given (<code>--install-skill &lt;url&gt;@sha256:&lt;hex&gt;</code>); <code>--update-skill &lt;name&gt;</code> and
+<code>--remove-skill &lt;name&gt;</code> update and remove one. Each asks you first, and each opens no session.</p>
 <p>To use a skill of your own, add it to <code>runArshuLauncher.json</code> (<code>&quot;Skills&quot;: { &quot;&lt;name&gt;&quot;: &quot;&lt;path of its SKILL.md&gt;&quot; }</code>, the path as
 it is from the folder you launch in) and start with <code>--skill &lt;name&gt;</code>.</p>
 

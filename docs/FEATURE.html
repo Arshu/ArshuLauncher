@@ -16,7 +16,7 @@
 <h1 id="what-arshu-launcher-can-do">What Arshu Launcher can do</h1>
 <p>A plain-language tour of every feature. For the step-by-step setup, see <a href="USAGE.html">USAGE.md</a>.</p>
 <h2 id="two-windows-arranged-for-you">1. Two windows, arranged for you</h2>
-<p>One command opens a <strong>terminal</strong> with your AI assistant and a <strong>shared browser</strong>, and places them neatly side by
+<p>One command opens your <strong>AI assistant</strong> (the Claude or Codex <strong>desktop app</strong>, or a <strong>terminal</strong> with a command-line assistant) and a <strong>shared browser</strong>, and places them neatly side by
 side (or one above the other) to fill your screen.</p>
 <ul>
 <li>Choose the side: terminal on the <strong>left, right, top or bottom</strong>.</li>
@@ -26,7 +26,8 @@ side (or one above the other) to fill your screen.</p>
 Terminal or xterm).</li>
 </ul>
 <h2 id="your-choice-of-ai-assistant">2. Your choice of AI assistant</h2>
-<p>Works with three assistants: <strong>Claude Code</strong>, <strong>Codex</strong> and <strong>pi</strong>. If the one you name isn't installed, the
+<p>Works with the <strong>Claude desktop app</strong> and the <strong>Codex desktop app</strong> (run the launcher from the app's chat with <code>--harness claudeapp</code> or <code>codexapp</code>; no terminal opens, and placing the
+app's window works on Windows only for now), and with the command-line <strong>Claude Code</strong>, <strong>Codex</strong> and <strong>pi</strong>. If the command-line one you name isn't installed, the
 launcher tells you the exact install command instead of failing with a confusing error.</p>
 <h2 id="a-shared-browser-you-can-both-use">3. A shared browser you can both use</h2>
 <p>The browser window is shared between you and the assistant:</p>
@@ -69,7 +70,7 @@ quietly skipped.</li>
 <ul>
 <li>The whole launcher is <strong>one file</strong> you can read: <a href="../csharp/Tools/ArshuLauncher/runArshuLauncher.cs"><code>runArshuLauncher.cs</code></a>, run with
 .NET 10 (<code>dotnet run</code>).</li>
-<li>It needs no extra packages, and installs nothing by itself.</li>
+<li>It needs no extra packages, and installs nothing by itself (apart from its own two skills and a skill you ask for, confirmed with you first).</li>
 <li>It works in <strong>any folder</strong>, with or without a project in it.</li>
 <li>When the windows are open, the launcher <strong>exits</strong>: nothing keeps running in the background. Close the two
 windows to end the session.</li>
@@ -84,9 +85,9 @@ when a session starts:</p>
 <h2 id="example-skills-browse-learn-test-optional">9. Example skills: browse, learn, test (optional)</h2>
 <p>A skill tells the assistant what to do in the two windows. The launcher's catalog has a free example for each way to use it,
 each in a repository of its own: <strong>Active Browsing</strong> with
-<a href="https://github.com/Arshu/arshu-hackernews">arshu-hackernews</a> (options on Hacker News while you read, read-only, the AI cost
+<a href="https://hackernews.arshucs.com/">arshu-hackernews</a> (options on Hacker News while you read, read-only, the AI cost
 on screen) and <strong>Active Learning</strong> with <a href="https://localai.arshucs.com/">Local AI Learning</a> (a lesson the assistant runs and
-checks on your own GPU). <strong>Active Testing</strong> is shared on request. Install one from the launcher's first page; see
+checks on your own GPU). <strong>Active Testing</strong>, <a href="https://github.com/Arshu/arshu-launcher-verify">arshu-launcher-verify</a>, is shared on request. Install one from the launcher's first page; see
 <a href="USAGE.html#optional-skills">USAGE.md</a>.</p>
 <h2 id="good-to-know">Good to know</h2>
 <ul>

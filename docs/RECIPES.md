@@ -1,6 +1,6 @@
 # Recipes: prompts to copy
 
-Start a session (`dotnet run runArshuLauncher.cs -- --harness claude`), then paste one of these. The assistant works in the shared
+Start a session (`dotnet run runArshuLauncher.cs -- --harness claude`; in the Claude or Codex desktop app, `--harness claudeapp` or `codexapp`), then paste one of these. The assistant works in the shared
 browser while you watch, and you can click in the window yourself at any time. Replace the example address with your own.
 
 ## Check a page

@@ -124,7 +124,7 @@
   body[data-os="windows"] [data-os-only="windows"], body[data-os="mac"] [data-os-only="mac"], body[data-os="linux"] [data-os-only="linux"] { display: block; }
 
   .cmd { display: flex; align-items: stretch; background: var(--term); color: var(--term-ink); border-radius: 10px; margin: 8px 0; overflow: hidden; }
-  .cmd pre { margin: 0; padding: 12px 14px; overflow-x: auto; flex: 1; min-width: 0; white-space: pre; }
+  .cmd pre { margin: 0; padding: 12px 14px; overflow-x: auto; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* grid and flex items may shrink below their content (a long command scrolls inside its box, not the page) */
   .hero > *, .steps > *, .step, .grid > *, .say > * { min-width: 0; }
   .cmd button { border: 0; border-left: 1px solid rgba(255,255,255,.12); background: transparent; color: var(--term-ink);
@@ -174,7 +174,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>
     <!-- disclaimer-launcher:start v=2 base=https://github.com/Arshu/ArshuLauncher/blob/main/ -->
 <p><strong>Fully vibe engineered and verified.</strong> This software was written entirely with an AI coding assistant, Claude, and verified in two ways. <a href="https://launcher.arshucs.com/Verification/behaviour-report.html">Behaviour Verification</a> is the screen recordings made with the <a href="https://launcher.arshucs.com">C# Launcher</a>, listed in the Verification Index, and the tests that apply. <a href="https://launcher.arshucs.com/Verification/structure-report.html">Structure Verification</a> is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the <a href="https://launcher.arshucs.com/license.html">MIT License</a>): use it at your own risk.</p>
-<p><strong>Verification index:</strong> <a href="Verification/README.html">Verification/README.md</a> has a screen recording of each Launcher feature on Windows 11, macOS and Ubuntu Linux.</p>
+<p><strong>Verification index:</strong> <a href="Verification/README.html">Verification/README.md</a> lists the reports; the screen recordings are being re-made with the current launcher.</p>
 <p><strong>Working today, not perfect.</strong> Verified here means it passed the checks we wrote, on the dates shown. A requirement or a check may be missing or wrong, so the honest claim is that it works as far as we know today; it will improve as issues are found. Read the <a href="https://launcher.arshucs.com/Verification/verification-report.html">verification report</a>.</p>
 <p><strong>Contributing:</strong> code contributions are not accepted; see <a href="#contributing">Contributing</a>.</p>
 <!-- disclaimer-launcher:end -->
@@ -207,7 +207,7 @@
       <h1>Work side by side with your <em>AI assistant</em>.</h1>
       <p class="lead">One command opens your AI assistant (the Claude or Codex desktop app, or a terminal) and a browser side by side, and you watch every click. Browse a site
         together, learn hands-on on your own machine, or test a site step by step: the assistant works in the shared browser in front of you.</p>
-      <p class="costline"><b>Launcher: free.</b> Works with the Claude Code, Codex or pi you already have (the assistant may need its own account).</p>
+      <p class="costline"><b>Launcher: free.</b> Works with the Claude or Codex desktop app, or the Claude Code, Codex or pi you already have (the assistant may need its own account).</p>
       <div class="cta">
         <a class="btn primary" href="#active">Three ways to use it</a>
         <a class="btn ghost" href="#start">Install step by step</a>
@@ -215,7 +215,7 @@
       </div>
       <div class="pills">
         <span class="pill">Windows 11 · macOS · Ubuntu</span>
-        <span class="pill">Claude Code · Codex · pi</span>
+        <span class="pill">Claude · Codex desktop apps · Claude Code · Codex · pi</span>
         <span class="pill">Open source (MIT)</span>
       </div>
       <div class="badges">
@@ -242,7 +242,7 @@
         <h3>Browse a site together</h3>
         <p>You read; the page gets new options as you go. The example adds topic tabs, fast risers and thread summaries to Hacker News,
           read-only, with the AI cost on screen.</p>
-        <p class="more"><a href="https://github.com/Arshu/arshu-hackernews">arshu-hackernews</a> · free, one command to try</p>
+        <p class="more"><a href="https://hackernews.arshucs.com/">arshu-hackernews</a> · free, one command to try</p>
       </div>
       <div class="card">
         <p class="kind">Active Learning</p>
@@ -256,7 +256,7 @@
         <h3>Test a site, watch every step</h3>
         <p>Run test scenarios and watch each step live in real windows, with recordings and a report. It is how this launcher is verified
           on Windows, macOS and Linux.</p>
-        <p class="more">Skill on request</p>
+        <p class="more"><a href="https://github.com/Arshu/arshu-launcher-verify">arshu-launcher-verify</a> · skill on request</p>
       </div>
     </div>
     <p class="note" style="margin-top:16px">The example skills are in the launcher's catalog: pick one on its first page, or start it directly with
@@ -267,12 +267,26 @@
 <section id="start">
   <div class="wrap">
     <h2>Get started</h2>
-    <p class="sub">Tested on Windows 11, macOS and Ubuntu; Windows 10 has not been tested.</p>
+    <p class="sub">Tested on Windows 11, macOS and Ubuntu; Windows 10 has not been tested. Placing a desktop app's window works on Windows only for now.</p>
 
     <div class="step quick">
       <h3 style="counter-increment:none">Easiest: let your AI assistant install it</h3>
       <p>No commands to type and no paths to set. Open <b>Claude</b>, <b>Codex</b> or <b>pi</b> (no assistant yet? the <a href="https://claude.com/download">Claude desktop app</a> installs like any program: open its <b>Code</b> tab), paste this, and answer its questions. It installs what is missing, asking first, and starts the launcher.</p>
-      <div class="cmd"><pre>Please install Arshu Launcher on this computer and start it. Read the instructions at https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/docs/INSTALL.md (the same page is at https://launcher.arshucs.com/docs/INSTALL.html) and follow them for my operating system. I am not technical: explain every step in plain words and ask me before you install anything. If you cannot open that address, tell me, and I will paste the page here. When everything is installed, start the launcher from this chat with --harness claudeapp if you are Claude Desktop, codexapp if you are Codex Desktop (claude, codex or pi if you are the command-line version) and tell me which two windows should appear.</pre><button data-copy>Copy</button></div>
+      <div class="cmd"><pre style="white-space:pre-wrap">Please install Arshu Launcher on this computer and start it.
+Read the instructions at https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/docs/INSTALL.md
+(the same page is at https://launcher.arshucs.com/docs/INSTALL.html)
+and follow them for my operating system.
+I am not technical: explain every step in plain words and ask me before you install anything.
+First check for vulnerabilities, before anything is installed:
+read runArshuLauncher.cs and every installer or command you would run, take each program (.NET, Node.js,
+a browser, an assistant) only from its official vendor address over https, and look up known security
+advisories for the versions you would install. Tell me what you found in plain words
+and wait for my yes before you go on.
+If you cannot open that address, tell me, and I will paste the page here.
+When everything is installed, start the launcher from this chat with --harness claudeapp
+if you are Claude Desktop, codexapp if you are Codex Desktop
+(claude, codex or pi if you are the command-line version),
+and tell me which two windows should appear.</pre><button data-copy>Copy</button></div>
       <p class="note">The same text is in <a href="docs/INSTALL-WITH-CLAUDE.html">Install with your AI assistant</a>; the detailed steps for each computer are in <a href="docs/INSTALL.html">the installation page</a>.</p>
     </div>
 
@@ -291,7 +305,7 @@
       <div data-os-only="windows"><div class="cmd"><pre>mkdir $HOME\AIWork -Force; cd $HOME\AIWork; iwr https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -OutFile runArshuLauncher.cs; dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
       <div data-os-only="mac"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs &amp;&amp; dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
       <div data-os-only="linux"><div class="cmd"><pre>mkdir -p ~/AIWork &amp;&amp; cd ~/AIWork &amp;&amp; curl -fsSL https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs -o runArshuLauncher.cs &amp;&amp; dotnet run runArshuLauncher.cs -- --harness claude</pre><button data-copy>Copy</button></div></div>
-      <p class="note">Use <code>--harness codex</code> or <code>--harness pi</code> for those assistants. The launcher itself installs nothing.</p>
+      <p class="note">Use <code>--harness codex</code> or <code>--harness pi</code> for those assistants. In the Claude or Codex desktop app, ask its chat to run the same command with <code>--harness claudeapp</code> or <code>--harness codexapp</code>: the app takes one half of the screen and the browser the other. The launcher itself installs nothing.</p>
     </div>
 
     <details style="margin-top:18px">
@@ -381,7 +395,7 @@
     <p class="sub">The first question developers ask, answered in a line each.</p>
     <div class="compare">
       <div class="card"><h3>Playwright MCP, Browser Use</h3><p>They give an assistant a browser to drive on its own, usually out of sight. Arshu Launcher is the pairing: terminal and a visible browser side by side, a shared window you can click in, and a review workflow. It uses Playwright underneath.</p></div>
-      <div class="card"><h3>Claude in Chrome</h3><p>Works inside your everyday Chrome and its sign-ins. Arshu Launcher starts a fresh, empty browser profile each session, and also works with Codex and pi.</p></div>
+      <div class="card"><h3>Claude in Chrome</h3><p>Works inside your everyday Chrome and its sign-ins. Arshu Launcher starts a fresh, empty browser profile each session, and also works with the Codex desktop app, Claude Code, Codex and pi.</p></div>
     </div>
   </div>
 </section>
@@ -394,7 +408,7 @@
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="12" y="4" width="9" height="16" rx="1.5"/></svg></div>
         <h3>Arranged for you</h3>
-        <p>Terminal and browser fill your screen side by side or stacked, in the sizes you choose, and it remembers them.</p>
+        <p>Your assistant (a desktop app or a terminal) and the browser fill your screen side by side or stacked, in the sizes you choose, and it remembers them.</p>
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/></svg></div>
@@ -435,7 +449,7 @@
     </details>
     <details>
       <summary>Is it free?</summary>
-      <p>The launcher is free and open source under the MIT license. It works with the Claude Code, Codex or pi you already have; that assistant may need its own account or subscription, which the launcher does not add to.</p>
+      <p>The launcher is free and open source under the MIT license. It works with the Claude or Codex desktop app, or the Claude Code, Codex or pi you already have; that assistant may need its own account or subscription, which the launcher does not add to.</p>
     </details>
     <details>
       <summary>Can the assistant see my passwords or browsing history?</summary>
@@ -443,7 +457,7 @@
     </details>
     <details>
       <summary>Will it install things without asking?</summary>
-      <p>No. The launcher installs nothing by itself. When something is missing, the assistant explains it and asks before each install.</p>
+      <p>No. The launcher installs nothing by itself except its own two skill files and a skill you ask for (checked against its SHA-256, and confirmed with you). When something is missing, the assistant explains it and asks before each install, and checks for known vulnerabilities first.</p>
     </details>
     <details>
       <summary>How do I stop a session?</summary>
