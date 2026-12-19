@@ -17,7 +17,7 @@
 <p><a href="structure-report.html">Structure</a> › Function shape</p>
 <h1 id="function-shape">Function shape</h1>
 <p>Function shape verification takes each function in the Lean4 copy and looks for the C# method with the same name, then compares the parameters they take. It is a <em>pairing</em>, not a proof that the two behave identically: that is what the <a href="proofs-report.html">proofs</a> and <a href="behaviour-report.html">behaviour checks</a> are for.</p>
-<p><strong>Result: PASS</strong> (made 2026-12-18). Every Lean4 function that should have a C# twin has one.</p>
+<p><strong>Result: PASS</strong> (made 2026-12-19). Every Lean4 function that should have a C# twin has one.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -32,13 +32,13 @@
 <td>Launcher</td>
 <td style="text-align: right;">43</td>
 <td style="text-align: right;">21</td>
-<td style="text-align: right;">1,247</td>
+<td style="text-align: right;">1,252</td>
 </tr>
 <tr>
 <td>Launcher, web page version</td>
 <td style="text-align: right;">51</td>
 <td style="text-align: right;">34</td>
-<td style="text-align: right;">1,247</td>
+<td style="text-align: right;">1,252</td>
 </tr>
 <tr>
 <td>Capture host (screenshots, video)</td>
@@ -66,9 +66,9 @@
 </tr>
 <tr>
 <td>Shared core</td>
-<td style="text-align: right;">1988</td>
-<td style="text-align: right;">1580</td>
-<td style="text-align: right;">1,704</td>
+<td style="text-align: right;">1995</td>
+<td style="text-align: right;">1585</td>
+<td style="text-align: right;">1,709</td>
 </tr>
 <tr>
 <td>Build tool</td>
@@ -84,6 +84,16 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="the-checks-in-plain-words">The checks, in plain words</h2>
+<p>A gated check must be clean or the run fails. The others only count things for the developers.</p>
+<ul>
+<li><strong>Pure functions have a twin</strong> (gated): Every pure Lean4 function (it only works out an answer) has a C# method of the same name, stands in for a library call, or is on a list of known gaps that may only shrink.</li>
+<li><strong>Effect functions have a twin</strong> (gated): The same for functions that touch the outside world. A function written in C for the operating system counts as its twin.</li>
+<li><strong>Same parameters at the boundary</strong> (gated): Where deciding meets acting, the C# takes the same parameters as the Lean4, in the same number, with the same names and in the same order.</li>
+<li><strong>Tools that share code stay equal</strong> (gated): Tools built on the same pieces carry identical copies of them; a difference or a missing piece fails unless it is listed with a reason.</li>
+<li><strong>Same parameters everywhere</strong> (advisory): The same parameter comparison for every paired method; the differences are a work list.</li>
+<li><strong>C# without a Lean4 twin</strong> (information): How much the C# adds beyond the Lean4 specification: operating-system glue, test hooks and library wrappers.</li>
+</ul>
 <h2 id="what-the-numbers-mean">What the numbers mean</h2>
 <ul>
 <li>Lean4 functions without a C# twin are not a gap in the pairing when they are library stand-ins or small helpers written in C; the check passes when no function that should be paired is missing.</li>

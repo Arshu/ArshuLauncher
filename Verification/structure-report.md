@@ -10,9 +10,9 @@ Think of it as an architect's drawing checked against the finished house: the dr
 
 | Check | The question | Latest result | Date |
 |---|---|---|---|
-| [Shape](shape-report.md) | Do both copies have the same outline? | **PASS** for all 9 tools | 2026-12-18 |
-| [Proofs](proofs-report.md) | Is the Lean4 copy actually proved correct? | **PASS**: 14,199 statements checked, 0 unfinished | 2026-12-18 |
-| [Function shape](function-shape-report.md) | Does each function in one copy have a twin in the other? | **PASS** | 2026-12-18 |
+| [Shape](shape-report.md) | Do both copies have the same outline? | **PASS** for all 9 tools | 2026-12-19 |
+| [Proofs](proofs-report.md) | Is the Lean4 copy actually proved correct? | **PASS**: 14,199 statements checked, 0 unfinished | 2026-12-19 |
+| [Function shape](function-shape-report.md) | Does each function in one copy have a twin in the other? | **PASS** | 2026-12-19 |
 
 ## The three parts
 

@@ -6,7 +6,7 @@
 
 A test shows that one example works. A **proof** shows that *every possible* example works, the way a maths proof shows something is true for all numbers, not just the ones you tried. Here the proofs are written in Lean4, and Lean4 itself checks every step, so a proof cannot quietly skip a step.
 
-**Result: PASS** (made 2026-12-18). 14,199 statements are proved across all tools, with **0 unfinished or assumed proofs**.
+**Result: PASS** (made 2026-12-19). 14,199 statements are proved across all tools, with **0 unfinished or assumed proofs**.
 
 ## What was proved, tool by tool
 
@@ -23,6 +23,19 @@ Functions come in two kinds. A **pure** function only works out an answer from i
 | Shared core | 1448 of 1511 | 26 of 412 | 3,682 | 0 |
 | Build tool | 127 of 130 | 0 of 31 | 741 | 0 |
 | Deploy tool | 60 of 69 | 0 of 19 | 240 | 0 |
+
+## The checks, in plain words
+
+A gated check must pass or the run fails. Indicators only count what is left to improve.
+
+- **The proofs build** (gated): Every Lean4 package builds, which makes Lean4 check every proof.
+- **Provable statements only go up** (gated): The number of statements true for all inputs may not fall below the recorded number.
+- **No empty or shortcut proofs** (gated): No statement that only says a thing equals itself, no proof that trusts compiled code instead of checking it, no function the prover cannot see into, and no unfinished (sorry, admit) or assumed (axiom) proof.
+- **Tests tied to the Lean4** (gated): The number of functions that a test runs on both copies and compares may only rise.
+- **Not yet proved** (indicator): Pure functions no proved statement uses, as a work list.
+- **Proved but not tested against the C#** (indicator): Proved functions that no test runs on the C#, so nothing ties the proof to the shipped code.
+- **Effects with logic inside** (indicator): Effect functions that decide things inline or call no pure function, so that logic cannot be proved yet.
+- **Risky effects not tested** (indicator): Functions that use the network, files or processes and that no test names.
 
 ## What the numbers mean
 

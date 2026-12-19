@@ -17,7 +17,7 @@
 <p><a href="structure-report.html">Structure</a> › Shape</p>
 <h1 id="shape">Shape</h1>
 <p>Shape verification compares the <em>outline</em> of the C# program with the Lean4 copy it is checked against: the pieces that exist, how they connect, and whether anything is unused or missing. It says nothing about behaviour; nothing is run.</p>
-<p><strong>Result: PASS</strong> for all 9 tools (made 2026-12-18).</p>
+<p><strong>Result: PASS</strong> for all 9 tools (made 2026-12-19).</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -32,13 +32,13 @@
 <td>Launcher</td>
 <td><strong>PASS</strong></td>
 <td style="text-align: right;">0</td>
-<td style="text-align: right;">950</td>
+<td style="text-align: right;">955</td>
 </tr>
 <tr>
 <td>Launcher, web page version</td>
 <td><strong>PASS</strong></td>
 <td style="text-align: right;">0</td>
-<td style="text-align: right;">952</td>
+<td style="text-align: right;">957</td>
 </tr>
 <tr>
 <td>Capture host (screenshots, video)</td>
@@ -68,7 +68,7 @@
 <td>Shared core</td>
 <td><strong>PASS</strong></td>
 <td style="text-align: right;">0</td>
-<td style="text-align: right;">3,620</td>
+<td style="text-align: right;">3,630</td>
 </tr>
 <tr>
 <td>Build tool</td>
@@ -84,6 +84,24 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="the-checks-in-plain-words">The checks, in plain words</h2>
+<p>Each tool is put through these checks. A gated check must be clean or the whole run fails. An advisory check only lists things for the developers to look at; it never fails the run. The advisory notes in the table above are the findings of the advisory checks.</p>
+<ul>
+<li><strong>Matching folders and files</strong> (gated): The Lean4 and C# folders and files match one to one by name.</li>
+<li><strong>Dead code</strong> (gated): Every piece of code is used somewhere; nothing is declared and never called.</li>
+<li><strong>Pure stays pure</strong> (gated): A C# method whose Lean4 twin is pure uses no files, network, processes, clock or other effects.</li>
+<li><strong>Generated files</strong> (gated): Files made by a generator are exactly what the generator writes now.</li>
+<li><strong>Same owner and same members</strong> (gated): Each type and method has a Lean4 twin by name, with the same fields, cases and result kind (a value, an optional value or a value-or-error).</li>
+<li><strong>The effect boundary</strong> (gated): The methods that mark where deciding ends and acting begins exist in both copies, are pure on the Lean4 side and do no effect directly.</li>
+<li><strong>No silent fallbacks</strong> (gated): No quiet default value and no error swallowed in the C#, and an empty argument is passed only where the Lean4 passes the same.</li>
+<li><strong>Copies of shared text</strong> (gated): A skill embedded in several tools is identical in every copy.</li>
+<li><strong>Everything is built and ordered</strong> (gated): Every Lean4 file is part of the build, no Lean4 definition is declared twice, and the program's steps stay in the same order.</li>
+<li><strong>Lean4 and C interfaces</strong> (gated): Each Lean4 call into C has a matching C function with the same types, and the other way round; the Lean4 stays within its recorded limits on mutable state, loops and partial functions.</li>
+<li><strong>Web security text checks</strong> (gated): For the web version: the token size, response rules, authorization refusal and origin check are present in both copies.</li>
+<li><strong>Function pairing</strong> (gated): Every Lean4 function that should have a C# twin has one (detailed in the Function shape report).</li>
+<li><strong>Repeated code, size and complexity</strong> (advisory): Repeated stretches of code, forwarding-only methods, long or complex methods, and the size of each side.</li>
+<li><strong>Order, grouping, types and extras</strong> (advisory): Whether members come in the same order, how helpers are grouped, unmapped field types, and pieces that exist in only one copy.</li>
+</ul>
 <h2 id="what-the-columns-mean">What the columns mean</h2>
 <ul>
 <li><strong>Failing checks:</strong> checks that must be clean for the result to pass. It is 0 for every tool.</li>

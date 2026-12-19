@@ -17,7 +17,7 @@
 <p><a href="structure-report.html">Structure</a> › Proofs</p>
 <h1 id="proofs">Proofs</h1>
 <p>A test shows that one example works. A <strong>proof</strong> shows that <em>every possible</em> example works, the way a maths proof shows something is true for all numbers, not just the ones you tried. Here the proofs are written in Lean4, and Lean4 itself checks every step, so a proof cannot quietly skip a step.</p>
-<p><strong>Result: PASS</strong> (made 2026-12-18). 14,199 statements are proved across all tools, with <strong>0 unfinished or assumed proofs</strong>.</p>
+<p><strong>Result: PASS</strong> (made 2026-12-19). 14,199 statements are proved across all tools, with <strong>0 unfinished or assumed proofs</strong>.</p>
 <h2 id="what-was-proved-tool-by-tool">What was proved, tool by tool</h2>
 <p>Functions come in two kinds. A <strong>pure</strong> function only works out an answer from its input, so it can be proved completely. An <strong>effect</strong> function touches the outside world (files, the network, other programs), so it is harder to prove and is also covered by tests.</p>
 <div class="table-wrap"><table>
@@ -96,6 +96,18 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="the-checks-in-plain-words">The checks, in plain words</h2>
+<p>A gated check must pass or the run fails. Indicators only count what is left to improve.</p>
+<ul>
+<li><strong>The proofs build</strong> (gated): Every Lean4 package builds, which makes Lean4 check every proof.</li>
+<li><strong>Provable statements only go up</strong> (gated): The number of statements true for all inputs may not fall below the recorded number.</li>
+<li><strong>No empty or shortcut proofs</strong> (gated): No statement that only says a thing equals itself, no proof that trusts compiled code instead of checking it, no function the prover cannot see into, and no unfinished (sorry, admit) or assumed (axiom) proof.</li>
+<li><strong>Tests tied to the Lean4</strong> (gated): The number of functions that a test runs on both copies and compares may only rise.</li>
+<li><strong>Not yet proved</strong> (indicator): Pure functions no proved statement uses, as a work list.</li>
+<li><strong>Proved but not tested against the C#</strong> (indicator): Proved functions that no test runs on the C#, so nothing ties the proof to the shipped code.</li>
+<li><strong>Effects with logic inside</strong> (indicator): Effect functions that decide things inline or call no pure function, so that logic cannot be proved yet.</li>
+<li><strong>Risky effects not tested</strong> (indicator): Functions that use the network, files or processes and that no test names.</li>
+</ul>
 <h2 id="what-the-numbers-mean">What the numbers mean</h2>
 <ul>
 <li><strong>Proved statements:</strong> theorems Lean4 has checked, each true for all inputs.</li>
