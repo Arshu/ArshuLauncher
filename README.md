@@ -2,7 +2,7 @@
 
 <!-- disclaimer-launcher:start v=2 ai -->
 > [!WARNING]
-> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://launcher.arshucs.com/Verification/behaviour-report.html) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com) (being re-made), and the tests that apply. [Structure Verification](https://launcher.arshucs.com/Verification/structure-report.html) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [MIT License](https://launcher.arshucs.com/license.html)): use it at your own risk.
+> **Fully vibe engineered and verified.** This software was written entirely with an AI coding assistant, Claude, and verified in two ways. [Behaviour Verification](https://launcher.arshucs.com/Verification/behaviour-report.html) is the screen recordings made with the [C# Launcher](https://launcher.arshucs.com) (being re-made), and the tests that apply. [Structure Verification](https://launcher.arshucs.com/Verification/structure-report.html) is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the [0BSD License](https://launcher.arshucs.com/license.html)): use it at your own risk.
 >
 > **Verification index:** [Verification/README.md](Verification/README.md) lists the reports; the screen recordings are being re-made with the current launcher.
 >
@@ -20,7 +20,7 @@
 [![Latest release](https://img.shields.io/github/v/release/Arshu/ArshuLauncher?label=release)](https://github.com/Arshu/ArshuLauncher/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/Arshu/ArshuLauncher?style=flat)](https://github.com/Arshu/ArshuLauncher/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/Arshu/ArshuLauncher?label=last%20updated)](https://github.com/Arshu/ArshuLauncher/commits/main)
-[![License: MIT](https://img.shields.io/github/license/Arshu/ArshuLauncher)](LICENSE)
+[![License: 0BSD](https://img.shields.io/github/license/Arshu/ArshuLauncher)](LICENSE)
 
 **Launcher: free. Works with the Claude or Codex desktop app, or the Claude Code, Codex or pi you already have** (the assistant may need its own
 account or subscription; the launcher adds no cost). Changes are listed in the
@@ -157,7 +157,7 @@ from the clone's folder (these need .NET too).
 - Example skills: [arshu-hackernews](https://hackernews.arshucs.com/) (Active Browsing),
   [Local AI Learning](https://localai.arshucs.com/) (Active Learning) and
   [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify) (Active Testing). See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
-- [LICENSE](LICENSE): MIT, free to use, share and change.
+- [LICENSE](LICENSE): 0BSD, free to use, share and change.
 
 ## Questions and support
 
@@ -180,7 +180,7 @@ what it prints.
 <!-- contributing:start v=1 ai -->
 ## Contributing
 
-This is a free and open source project under the [MIT License](LICENSE). You are free to use, share and change it, even in a paid service.
+This is a free and open source project under the [0BSD License](LICENSE). You are free to use, share and change it, even in a paid service.
 
 **Code contributions are not accepted.** Only the maintainer changes this repository.
 
@@ -196,4 +196,6 @@ Issues for bug fixes and fine-tuning are handled when time is available, so plea
 
 ## License
 
-[MIT](LICENSE) © 2026 Sridharan Srinivasan
+[0BSD](LICENSE) © 2026 Sridharan Srinivasan
+
+The 0BSD license has no condition to keep a copyright or license notice, so you can fork, rename and rebrand this project as your own without acknowledging Arshu. Notices of third-party components stay with those components.

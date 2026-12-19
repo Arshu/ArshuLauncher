@@ -35,7 +35,7 @@ What happens next: when a problem is found, it is fixed, a check is added so it 
 
 ## More specific limits
 
-- **There is no warranty.** See the [MIT License](../license.html). Use it at your own risk.
+- **There is no warranty.** See the [0BSD License](../license.html). Use it at your own risk.
 - **A check only covers what it looks at.** The structure checks examine the Launcher's internal development version, which has a Lean4 copy beside its C#. They do **not** measure the published `runArshuLauncher.cs` file itself, and the Lean4 source is not published.
 - **They are a snapshot.** A change made after a check was run is not covered until the check is run again. These reports were made from commit f793bc0e1f plus changes not yet committed of the checking tools.
 - **Some tests are skipped.** 13 of the 4,621 automated tests were not run on the computer that made this report. A skipped test is not counted as a pass.
