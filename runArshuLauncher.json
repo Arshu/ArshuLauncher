@@ -1,0 +1,16 @@
+{
+  "DefaultHarness": "",
+  "DefaultSkill": "",
+  "DefaultPosition": "left:right",
+  "DefaultRatio": "1:2",
+  "Skills": {},
+  "DefaultBrowser": "",
+  "SkillsRemote": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills",
+  "LauncherRemote": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main",
+  "Launcher": {
+    "runArshuLauncher.cs": {
+      "sha256": "2bc11a6fb1e7d295164e1a4db757d5bab5e721174a31d71d6d730f25c81d8955",
+      "url": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs"
+    }
+  }
+}

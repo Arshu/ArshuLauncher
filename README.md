@@ -17,14 +17,13 @@
 
 **Work side by side with your AI assistant. One command opens your AI assistant (the Claude or Codex desktop app, or a terminal) and a browser side by side, and you watch every click.**
 
-[![Latest release](https://img.shields.io/github/v/release/Arshu/ArshuLauncher?label=release)](https://github.com/Arshu/ArshuLauncher/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/Arshu/ArshuLauncher?style=flat)](https://github.com/Arshu/ArshuLauncher/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/Arshu/ArshuLauncher?label=last%20updated)](https://github.com/Arshu/ArshuLauncher/commits/main)
 [![License: 0BSD](https://img.shields.io/github/license/Arshu/ArshuLauncher)](LICENSE)
 
 **Launcher: free. Works with the Claude or Codex desktop app, or the Claude Code, Codex or pi you already have** (the assistant may need its own
 account or subscription; the launcher adds no cost). Changes are listed in the
-[releases](https://github.com/Arshu/ArshuLauncher/releases).
+[commit history](https://github.com/Arshu/ArshuLauncher/commits/main).
 
 *Active Browsing · Active Learning · Active Testing.*
 

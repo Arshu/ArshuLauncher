@@ -1,5 +1,7 @@
 # What the launcher writes when you try it out in this folder
 runArshuLauncher.json
+# except the published one at the root: the launcher's update check reads it
+!/runArshuLauncher.json
 .claude/
 .agents/
 .pi/

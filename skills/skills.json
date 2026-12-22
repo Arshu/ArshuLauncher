@@ -33,6 +33,13 @@
       "source": "https://raw.githubusercontent.com/Arshu/LocalAI/main/skills/local-ai-learning/manifest.json",
       "requires": ["node-20"],
       "links": { "site": "https://localai.arshucs.com/", "repo": "https://github.com/Arshu/LocalAI" }
+    },
+    "arshu-launcher-verify": {
+      "description": "Verify the Launcher's scenarios on this machine from a page in the shared browser: pick the harness and the groups, press Run, watch the run and its report.",
+      "kind": "node",
+      "access": "email",
+      "request": "mailto:srid68@gmail.com",
+      "links": { "site": "https://launcherverify.arshucs.com/", "repo": "https://github.com/Arshu/arshu-launcher-verify" }
     }
   }
 }
