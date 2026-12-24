@@ -68,7 +68,9 @@ static class CostReaderAST
 
     public const string CostReaderBinaryName = "ArshuCostAST";
 
-    public const string CostReaderMissing = "ArshuCostAST.cs not found beside this tool: this session's cost is not captured";
+    public const string CostReaderMissing = "ArshuCostAST cost reader unavailable: this session's cost is not captured";
+
+    public const string CostReaderFix = "install ArshuCostAST (.exe on Windows) or ArshuCostAST.cs beside the launcher, or use a launcher with embedded cost support";
 
     /// <summary>Where the cost reader is looked for, in order: beside the tool, else in ../ArshuCost.</summary>
     public static List<string> CostReaderCandidates(string tool) =>
@@ -97,6 +99,15 @@ static class CostReaderAST
         reader.EndsWith(".cs")
             ? ("dotnet", CostWatchArgs(reader, workspaceDir, harness))
             : (reader, new List<string> { "--watch", "--folder", workspaceDir, "--harness", harness });
+
+    /// <summary>An embedded reader is dispatched through its launcher, including the inlined script form.</summary>
+    public static (string File, List<string> Args) EmbeddedCostReaderCommand(string reader, string workspaceDir, string harness)
+    {
+        var args = new List<string> { "--cost", "--watch", "--folder", workspaceDir, "--harness", harness };
+        return reader.EndsWith(".cs")
+            ? ("dotnet", new List<string> { "run", reader, "--" }.Concat(args).ToList())
+            : (reader, args);
+    }
 }
 
 /// <summary>
@@ -495,6 +506,9 @@ static partial class SkillCatalogAST
 
         /// <summary>A file Node.js runs.</summary>
         public static bool ScriptFile(string file) => Extension(file) is "mjs" or "js" or "cjs";
+
+        /// <summary>A C# script, run by `dotnet run`: a program in the `code` part, so a `node` skill may not carry it.</summary>
+        public static bool CSharpFile(string file) => Extension(file) == "cs";
     }
 }
 
@@ -529,8 +543,8 @@ static partial class SkillCatalogAST
         public static bool TextFile(string file) => Extension(file) is "md" or "txt";
 
         /// <summary>A file that runs as a program on the user's PC (owner 2026-12-15, skills-sim: a skill no catalog describes is told native or mixed by
-        /// these): a binary, or a script a shell or Python runs. Here beside its one reader, KindOfFiles (lean4 skillCatalogProgramFile).</summary>
-        public static bool ProgramFile(string path) => Extension(path) is "exe" or "dll" or "so" or "dylib" or "ps1" or "psm1" or "bat" or "cmd" or "sh" or "py";
+        /// these): a binary, or a script a shell, Python or .NET runs. Here beside its one reader, KindOfFiles (lean4 skillCatalogProgramFile).</summary>
+        public static bool ProgramFile(string path) => Extension(path) is "exe" or "dll" or "so" or "dylib" or "ps1" or "psm1" or "bat" or "cmd" or "sh" or "py" or "cs";
 
         /// <summary>The kind the names of a skill's files show, by what runs on this PC: every file is text, a page, a script Node.js runs or a program,
         /// and then markdown when nothing runs, node when scripts run, native when programs run and mixed when both do; unknown when a file is none of
@@ -943,11 +957,11 @@ static partial class SkillCatalogAST
             catalog.FirstOrDefault(entry => entry.Name == row.Entry.Name && entry.Access == SkillAccess.Free) is { } entry ? row with { Entry = row.Entry with { Source = entry.Source } } : row;
 
         /// <summary>What the installed group says under its heading.</summary>
-        public const string InstalledNote = "Found in this folder: the Skills of the defaults file and the skills folder that skills.json does not list: skills downloaded, received by email or added by you.";
+        public const string InstalledNote = "On this PC and ready to use.";
 
         /// <summary>What the local group says under its heading: why the folder's `skills.json` is not used, else where its rows come from.</summary>
         public static string LocalNote(string problem) =>
-            problem.Length != 0 ? problem : "Listed in skills.json of this folder.";
+            problem.Length != 0 ? problem : "Listed in this folder's skills.json.";
 
         /// <summary>The remote group: the catalog's entries in its order, without those that are installed (`usable`: the names a launch can start on)
         /// unless an update is published (`updates`), which are tagged.</summary>
@@ -1026,7 +1040,7 @@ static partial class SkillCatalogAST
         public static string RemoteText(RemoteState state) => state.Kind switch
         {
             RemoteKind.Off => "The remote catalog is not read: SkillsRemote is \"\" (set in the defaults file or by --skillsremote, which turns the built-in catalog off), or ARSHU_SKILLS_CATALOG is off.",
-            RemoteKind.Read => $"Read from {state.Url} on {state.Date}.",
+            RemoteKind.Read => $"Skills you can add. Source: {state.Url} ({state.Date}).",
             RemoteKind.Old => $"The remote catalog could not be read now ({state.Why}): this is the list read from {state.Url} on {state.Date}.",
             RemoteKind.Unread => $"The remote catalog could not be read: {state.Url} ({state.Why}).",
             _ => $"The remote catalog at {state.Url} is not used: {state.Why}.",
@@ -1116,19 +1130,25 @@ static partial class SkillCatalogAST
         public static string Anchor(string url, string label) =>
             $"<a href=\"{WebUtility.HtmlEncode(url)}\" target=\"_blank\" rel=\"noopener\">{WebUtility.HtmlEncode(label)}</a>";
 
+        /// <summary>A link of the page drawn as a button, which opens in a new tab.</summary>
+        public static string ButtonLink(string url, string label) =>
+            $"<a class=\"act\" href=\"{WebUtility.HtmlEncode(url)}\" target=\"_blank\" rel=\"noopener\">{WebUtility.HtmlEncode(label)}</a>";
+
         /// <summary>The skill that sends the launcher's log with the feedback mail.</summary>
         public const string FeedbackSkill = "arshu-feedback";
 
-        /// <summary>The Feedback section at the top of the skills (owner 2026-12-13; it was on the arshu-feedback row): the "Send feedback" link, a
-        /// short mail without the log, and how the arshu-feedback skill sends the log with it. "" when there is no link.</summary>
+        /// <summary>The Feedback section at the top of the skills (owner 2026-12-13; it was on the arshu-feedback row): the "Send feedback" button, a
+        /// short mail without the log, how the arshu-feedback skill sends the log with it, and under Details the command that starts on that skill. ""
+        /// when there is no link.</summary>
         public static string FeedbackHtml(string launch, string feedbackLink) =>
             feedbackLink.Length == 0 ? ""
-            : "  <h2>Feedback</h2>\n  <p class=\"get\">" + Anchor(feedbackLink, "Send feedback") +
-                $" now: a short mail with the launcher's facts. To send the launcher's log with it, say <code>load {FeedbackSkill}</code> to the harness, or start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {FeedbackSkill}</code></p>\n";
+            : "  <h2>Feedback</h2>\n  <div class=\"get\">" + ButtonLink(feedbackLink, "Send feedback") +
+                $"<span>Opens a short mail to the launcher's author. To add the launcher's log, tell the assistant: <code>load {FeedbackSkill}</code></span></div>\n" +
+                $"  <details class=\"more\"><summary>Details</summary><div>Start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {FeedbackSkill}</code></div></details>\n";
 
         /// <summary>What an installed default skill's row says on a line of its own: the launch installed it and keeps it current (owner 2026-12-14).</summary>
         public const string DefaultText =
-            "Installed automatically: a default skill, which each launch downloads when it is missing and updates when a new version is published.";
+            "Added automatically and kept up to date at each start.";
 
         /// <summary>Whether a row is a default skill the launch installed: a default with an origin (an installed row).</summary>
         public static bool AutoInstalled(SkillRow row) => row.Entry.IsDefault && row.Origin.Length != 0;
@@ -1189,31 +1209,49 @@ static partial class SkillCatalogAST
         public static string RemoveConfirmHref(string name, string code) => $"{RemoveHref(name)}&{ConfirmWord}={code}";
 
         /// <summary>The Uninstall button of an installed row that can be removed (owner 2026-12-15): once removed, the skill is offered in Remote again.</summary>
-        public static string UninstallButton(string name) => $"<a class=\"act\" href=\"{WebUtility.HtmlEncode(RemoveHref(name))}\">Uninstall</a>";
+        public static string UninstallButton(string name) => $"<a class=\"act quiet\" href=\"{WebUtility.HtmlEncode(RemoveHref(name))}\">Uninstall</a>";
 
-        /// <summary>What a row offers: an update's command; the words that load a usable skill and the command that starts on it, and the command that
-        /// removes it when it can be; a default download that the next launch fetches; the command that downloads a free skill; the request mail of an
-        /// email skill, or that it cannot be requested.</summary>
+        /// <summary>What a row offers, as buttons and one short sentence: an update's command; the words that load a usable skill, with Uninstall when it
+        /// can be removed; Reinstall for a skill whose files are missing; a default download that the next start adds; Install for a free skill; the
+        /// request mail of an email skill, or that it cannot be requested. The commands are the row's Details (How).</summary>
         public static string Offer(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
         {
             var entry = row.Entry;
             if (row.Update)
-                return $"An update is published. Run <code>{WebUtility.HtmlEncode(launch)} --update-skill {WebUtility.HtmlEncode(entry.Name)}</code>";
+                return $"<span>An update is ready. Run <code>{WebUtility.HtmlEncode(launch)} --update-skill {WebUtility.HtmlEncode(entry.Name)}</code></span>";
             if (row.Usable)
-                return $"Say <code>load {WebUtility.HtmlEncode(entry.Name)}</code> to the harness, or start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code>" +
-                    (row.Removable ? $". {UninstallButton(entry.Name)} it here, or remove it: <code>{WebUtility.HtmlEncode(launch)} --remove-skill {WebUtility.HtmlEncode(entry.Name)}</code>" : "");
+                return $"<span>Ready. Tell the assistant: <code>load {WebUtility.HtmlEncode(entry.Name)}</code></span>" + (row.Removable ? UninstallButton(entry.Name) : "");
             switch (entry.Access)
             {
                 case SkillAccess.Email:
-                    return entry.Request.Length == 0 ? "Not installed. It cannot be requested (no request address)."
-                        : "Not installed. " + Anchor(RequestLink(entry, facts), AskText(entry));
+                    return entry.Request.Length == 0 ? "<span>Not installed. It cannot be requested (no request address).</span>"
+                        : ButtonLink(RequestLink(entry, facts), AskText(entry));
                 default:
-                    return row.Origin.Length != 0 && entry.Source.Length != 0
-                        ? $"Its SKILL.md is missing. {ReinstallButton(entry.Name)} it here (its manifest is at <code>{WebUtility.HtmlEncode(entry.Source)}</code>)."
-                        : entry.IsDefault ? "Not installed. A launch downloads it when the harness's skills folder lacks it."
-                        : entry.Source.Length == 0 ? "Not available: its SKILL.md is not on this PC."
-                        : $"Not installed. {InstallButton(entry.Name)} it here, say <code>install {WebUtility.HtmlEncode(entry.Name)}</code> to the harness, or download it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code> (its manifest is at <code>{WebUtility.HtmlEncode(entry.Source)}</code>).";
+                    return row.Origin.Length != 0 && entry.Source.Length != 0 ? ReinstallButton(entry.Name) + "<span>Its files are missing.</span>"
+                        : entry.IsDefault ? "<span>Not installed. The next start adds it.</span>"
+                        : entry.Source.Length == 0 ? "<span>Not available: its SKILL.md is not on this PC.</span>"
+                        : InstallButton(entry.Name);
             }
+        }
+
+        /// <summary>The commands of a row, a line each, for its Details: how a usable skill is started on and removed, the other ways to install a free
+        /// skill, and where a free skill's files come from. None for an update (its command is the offer) and for a skill that cannot be installed.</summary>
+        public static List<string> How(string launch, SkillRow row)
+        {
+            var entry = row.Entry;
+            var lines = new List<string>();
+            if (row.Update) return lines;
+            if (row.Usable)
+            {
+                lines.Add($"Start on it: <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code>");
+                if (row.Removable) lines.Add($"Remove it: <code>{WebUtility.HtmlEncode(launch)} --remove-skill {WebUtility.HtmlEncode(entry.Name)}</code>");
+                return lines;
+            }
+            if (entry.Access != SkillAccess.Free || entry.Source.Length == 0) return lines;
+            if (row.Origin.Length == 0 && !entry.IsDefault)
+                lines.Add($"Or tell the assistant <code>install {WebUtility.HtmlEncode(entry.Name)}</code>, or run <code>{WebUtility.HtmlEncode(launch)} --skill {WebUtility.HtmlEncode(entry.Name)}</code>");
+            lines.Add($"Source: <code>{WebUtility.HtmlEncode(entry.Source)}</code>");
+            return lines;
         }
 
         /// <summary>A small label of a row.</summary>
@@ -1229,27 +1267,37 @@ static partial class SkillCatalogAST
         public static string StateTag(SkillRow row) =>
             row.Update ? MarkedTag("warn", "update available") : row.Usable ? MarkedTag("ok", AutoInstalled(row) ? "auto-installed" : "installed") : Tag("not installed");
 
-        /// <summary>One row: the name with its kind, access and state, then the description, the origin of an installed skill, the kind's warning, what is
-        /// needed, the offer and the links.</summary>
-        public static string RowHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
+        /// <summary>The Details of a row, closed until asked for, a line each: the kind, the origin of an installed skill, that a default is kept current,
+        /// what is needed, the commands and the links.</summary>
+        public static string MoreHtml(string launch, SkillRow row)
         {
             var entry = row.Entry;
             var needs = new List<string>();
             if (entry.Requires.Count > 0) needs.Add("Needs: " + string.Join(", ", entry.Requires));
             if (entry.Platforms.Count > 0) needs.Add("Runs on: " + string.Join(", ", entry.Platforms));
             string links = string.Join(" ", entry.Links.Select(link => Anchor(link.Url, link.Name)));
-            return $"    <li class=\"skill\">\n      <div><strong>{WebUtility.HtmlEncode(entry.Name)}</strong> " +
-                (entry.Kind == SkillKind.Markdown ? Tag(KindWord(entry.Kind)) : MarkedTag("warn", KindWord(entry.Kind))) + " " +
+            var more = new List<string> { WebUtility.HtmlEncode("Type: " + KindWord(entry.Kind)) };
+            if (row.Origin.Length != 0) more.Add(WebUtility.HtmlEncode("Origin: " + row.Origin));
+            if (AutoInstalled(row)) more.Add(WebUtility.HtmlEncode(DefaultText));
+            more.AddRange(needs.Select(need => WebUtility.HtmlEncode(need)));
+            more.AddRange(How(launch, row));
+            if (links.Length != 0) more.Add(links);
+            return "\n      <details class=\"more\"><summary>Details</summary>" + string.Concat(more.Select(line => $"<div>{line}</div>")) + "</details>";
+        }
+
+        /// <summary>One row: the name with its access and state, then the description, the kind's warning, the offer (its buttons and one sentence) and
+        /// its Details (MoreHtml).</summary>
+        public static string RowHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
+        {
+            var entry = row.Entry;
+            return $"    <li class=\"skill\">\n      <div class=\"head\"><strong>{WebUtility.HtmlEncode(entry.Name)}</strong> " +
                 Tag(AccessWord(entry.Access)) + " " +
                 StateTag(row) + "</div>" +
                 Line("desc", WebUtility.HtmlEncode(entry.Description)) +
                 Line("desc", WebUtility.HtmlEncode(row.Note)) +
-                Line("desc", row.Origin.Length == 0 ? "" : WebUtility.HtmlEncode("Origin: " + row.Origin)) +
-                Line("desc", AutoInstalled(row) ? WebUtility.HtmlEncode(DefaultText) : "") +
                 Line("warn", WebUtility.HtmlEncode(KindWarning(entry.Kind))) +
-                Line("desc", WebUtility.HtmlEncode(string.Join("; ", needs))) +
                 Line("get", Offer(launch, facts, row)) +
-                Line("links", links) + "\n    </li>\n";
+                MoreHtml(launch, row) + "\n    </li>\n";
         }
 
         /// <summary>One group: its heading with the count, its note (plain text) and its rows, or that it lists nothing.</summary>
@@ -1268,13 +1316,20 @@ static partial class SkillCatalogAST
         public const string Style =
             "  <style>\n" +
             "    h2 { font-size: 18px; margin: 32px 0 4px; } h3 { font-size: 15px; margin: 22px 0 2px; }\n" +
-            "    ul.skills { list-style: none; padding: 0; margin: 8px 0; } li.skill { margin: 0 0 10px; padding: 10px 12px; background: var(--code); border-radius: 6px; }\n" +
-            "    .tag { font-size: 12px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--muted); color: var(--muted); }\n" +
+            "    ul.skills { list-style: none; padding: 0; margin: 8px 0; } li.skill { margin: 0 0 10px; padding: 12px 14px; background: var(--code); border-radius: 8px; }\n" +
+            "    .head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .head strong { margin-right: 4px; }\n" +
+            "    .tag { font-size: 12px; padding: 1px 8px; border-radius: 9px; border: 1px solid var(--muted); color: var(--muted); white-space: nowrap; }\n" +
             "    .tag.ok { border-color: #2e7d32; color: #2e7d32; } .tag.warn { border-color: #b26a00; color: #b26a00; }\n" +
-            "    .desc { color: var(--muted); font-size: 14px; } .warn { color: #b26a00; font-size: 14px; } .get, .links { font-size: 14px; margin-top: 4px; }\n" +
+            "    .desc { color: var(--muted); font-size: 14px; } .warn { color: #b26a00; font-size: 14px; }\n" +
+            "    .get { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 14px; margin-top: 8px; }\n" +
             "    li.skill code { background: var(--bg); }\n" +
-            "    .prompt { margin: 16px 0; padding: 10px 12px; border: 1px solid #b26a00; border-radius: 6px; font-size: 14px; } .prompt p { margin: 4px 0; }\n" +
-            "    a.act { display: inline-block; padding: 1px 10px; border-radius: 6px; background: #2e7d32; color: #fff; text-decoration: none; }\n" +
+            "    details.more { margin-top: 6px; font-size: 13px; color: var(--muted); } details.more summary { cursor: pointer; padding: 4px 0; } details.more div { margin: 4px 0; }\n" +
+            "    .prompt { margin: 16px 0; padding: 12px 14px; border: 1px solid #b26a00; border-radius: 8px; font-size: 14px; } .prompt p { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }\n" +
+            "    a.act, button.act { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 36px; padding: 0 16px; border: 1px solid #2e7d32; border-radius: 8px; background: #2e7d32; color: #fff; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }\n" +
+            "    a.act.quiet, button.act.quiet { background: transparent; color: var(--fg); border-color: var(--muted); font-weight: 400; }\n" +
+            "    .field { margin-top: 12px; font-size: 14px; } .field label, .field .label { display: block; margin-bottom: 4px; }\n" +
+            "    .field input { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
+            "    @media (max-width: 600px) { a.act, button.act, .field input { min-height: 44px; } .field input { flex-basis: 100%; } }\n" +
             "  </style>\n";
 
         /// <summary>A request of the page: the skill, and the code of the question it answers ("" for a click on a row).</summary>
@@ -1366,12 +1421,12 @@ static partial class SkillCatalogAST
         /// <summary>The question for a click on a row: the console's words, an Install link that answers it with `code`, and Cancel.</summary>
         public static string QuestionHtml(string name, string question, string code) =>
             PromptHtml(RequestKey(new PageRequest(name, "")), PromptAsk,
-                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(ConfirmHref(name, code))}\">Install</a> <a href=\"?\">Cancel</a></p>");
+                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(ConfirmHref(name, code))}\">Install</a> <a class=\"act quiet\" href=\"?\">Cancel</a></p>");
 
         /// <summary>The question for a click on an Uninstall button: the launcher's words, an Uninstall link that answers it with `code`, and Cancel.</summary>
         public static string RemoveQuestionHtml(string name, string question, string code) =>
             PromptHtml(RequestKey(new PageRequest(name, "", true)), PromptAsk,
-                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(RemoveConfirmHref(name, code))}\">Uninstall</a> <a href=\"?\">Cancel</a></p>");
+                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(RemoveConfirmHref(name, code))}\">Uninstall</a> <a class=\"act quiet\" href=\"?\">Cancel</a></p>");
 
         /// <summary>The answer while the launcher installs or removes: the page keeps asking for the answer.</summary>
         public static string WaitHtml(PageRequest request) =>
@@ -1388,7 +1443,7 @@ static partial class SkillCatalogAST
         /// <summary>The question for an import: the launcher's words, an Import link that answers it with `code`, and Cancel (lean4 skillCatalogImportQuestionHtml).</summary>
         public static string ImportQuestionHtml(PageRequest request, string question, string code) =>
             PromptHtml(RequestKey(request with { Code = "" }), PromptAsk,
-                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(ImportConfirmHref(request, code))}\">Import</a> <a href=\"?\">Cancel</a></p>");
+                $"<p>{WebUtility.HtmlEncode(question)}</p><p><a class=\"act\" href=\"{WebUtility.HtmlEncode(ImportConfirmHref(request, code))}\">Import</a> <a class=\"act quiet\" href=\"?\">Cancel</a></p>");
 
         /// <summary>A line of a zip list: a link that puts the path into the Zip file box (lean4 skillCatalogListRow).</summary>
         public static string ListRow(string path) => $"<li><a href=\"#\" data-zip=\"{WebUtility.HtmlEncode(path)}\">{WebUtility.HtmlEncode(path)}</a></li>";
@@ -1473,7 +1528,7 @@ static partial class SkillCatalogAST
             "          show(a);\n" +
             "          if (a.getAttribute('data-state') !== 'wait') { window.name = ''; return; }\n" +
             "        } else if (Date.now() - start >= " + AskLimit.ToString(CultureInfo.InvariantCulture) + ") {\n" +
-            "          ask.textContent = 'The launcher skill is not watching this page: ask the harness to start --watch-page, or ' + (verb ? 'press the button again.' : (rm ? 'run the --remove-skill command on its row' : 'say install ' + name + ' to the harness') + ' instead.');\n" +
+            "          ask.textContent = 'The launcher did not answer. Ask the assistant to watch this page (--watch-page), or ' + (verb ? 'press the button again.' : (rm ? 'run the remove command under Details on its row' : 'tell the assistant: install ' + name) + ' instead.');\n" +
             "          window.name = '';\n" +
             "          history.replaceState(null, '', location.pathname);\n" +
             "          return;\n" +
@@ -1540,16 +1595,18 @@ static partial class SkillCatalogAST
         /// exports. The launcher answers them like the Install button (lean4 skillCatalogShareHtml).</summary>
         public static string ShareHtml(IReadOnlyList<string> names) =>
             "  <h2>Share a Skill</h2>\n" +
-            "  <p class=\"sub\">Export a skill of the skills folder as a zip to send it by mail, or import a zip you received. The zip is installed only after a question, and only with the SHA-256 the sender gave you.</p>\n" +
-            "  <p class=\"get\"><label>Export folder <input id=\"arshu-exportdir\" type=\"text\" size=\"48\" placeholder=\"an existing folder\"></label> <a class=\"act\" href=\"#\" data-verb=\"choose\" data-box=\"arshu-exportdir\">Select folder</a></p>\n" +
-            (names.Count == 0 ? "  <p class=\"get\">No installed or local skill to export.</p>\n"
-                : "  <p class=\"get\">Export: " + string.Join(" ", names.Select(ExportButton)) + "</p>\n") +
-            "  <form id=\"arshu-import\" class=\"get\">\n" +
-            "    <label>Zip file <input id=\"arshu-zip\" type=\"text\" size=\"48\" placeholder=\"C:\\mail\\my-skill-1.zip\"></label>\n" +
-            "    <label>SHA-256 <input id=\"arshu-pin\" type=\"text\" size=\"26\" placeholder=\"from the sender's mail\"></label>\n" +
-            "    <button type=\"submit\">Import</button> <span id=\"arshu-import-note\"></span>\n" +
+            "  <p class=\"sub\">Send a skill to someone as a zip file, or add one you received. A zip is added only after you confirm, and only with the code (SHA-256) its sender gave you.</p>\n" +
+            "  <h3>Send a skill</h3>\n" +
+            "  <div class=\"field\"><label for=\"arshu-exportdir\">Save the zip in this folder</label><div class=\"get\"><input id=\"arshu-exportdir\" type=\"text\" placeholder=\"an existing folder\"> <a class=\"act quiet\" href=\"#\" data-verb=\"choose\" data-box=\"arshu-exportdir\">Select folder</a></div></div>\n" +
+            (names.Count == 0 ? "  <div class=\"field\">No installed or local skill to export.</div>\n"
+                : "  <div class=\"field\"><span class=\"label\">Export</span><div class=\"get\">" + string.Join(" ", names.Select(ExportButton)) + "</div></div>\n") +
+            "  <h3>Add a skill you received</h3>\n" +
+            "  <form id=\"arshu-import\">\n" +
+            "    <div class=\"field\"><label for=\"arshu-zip\">Zip file</label><div class=\"get\"><input id=\"arshu-zip\" type=\"text\" placeholder=\"C:\\mail\\my-skill-1.zip\"></div></div>\n" +
+            "    <div class=\"field\"><label for=\"arshu-pin\">Code (SHA-256)</label><div class=\"get\"><input id=\"arshu-pin\" type=\"text\" placeholder=\"from the sender's mail\"></div></div>\n" +
+            "    <div class=\"get\"><button class=\"act\" type=\"submit\">Import</button> <span id=\"arshu-import-note\"></span></div>\n" +
             "  </form>\n" +
-            "  <p class=\"get\"><label>Zip folder <input id=\"arshu-zipdir\" type=\"text\" size=\"48\" placeholder=\"the export folder\"></label> <a class=\"act\" href=\"#\" data-verb=\"choose\" data-box=\"arshu-zipdir\">Select folder</a> <a class=\"act\" href=\"#\" data-verb=\"list\" data-from=\"arshu-zipdir\">List zips</a></p>\n" +
+            "  <div class=\"field\"><label for=\"arshu-zipdir\">Find zips in this folder</label><div class=\"get\"><input id=\"arshu-zipdir\" type=\"text\" placeholder=\"the export folder\"> <a class=\"act quiet\" href=\"#\" data-verb=\"choose\" data-box=\"arshu-zipdir\">Select folder</a> <a class=\"act quiet\" href=\"#\" data-verb=\"list\" data-from=\"arshu-zipdir\">List zips</a></div></div>\n" +
             "  <div id=\"arshu-exports\"></div>\n" +
             "  <script src=\"exports.js\"></script>\n" +
             ShareScript;
@@ -1572,7 +1629,7 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             GroupHtml(launch, facts, "Installed Skills", InstalledNote, installed) +
             GroupHtml(launch, facts, "Local Skills", localNote, locals) +
             ShareHtml(installed.Concat(locals).Where(row => row.Usable).Select(row => row.Entry.Name).ToList()) +
-            GroupHtml(launch, facts, "Embedded Skills", "Carried by this launcher.", embedded) +
+            GroupHtml(launch, facts, "Embedded Skills", "Built into the launcher.", embedded) +
             Script + SectionEnd;
         }
 
@@ -1585,9 +1642,9 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             notes.Count == 0 ? ""
             : $"  <h2>Updates ({notes.Count})</h2>\n  <ul class=\"skills\">\n" +
                 string.Concat(notes.Select(note =>
-                    $"    <li class=\"skill\">\n      <div><strong>{WebUtility.HtmlEncode(note.What)}</strong> " + MarkedTag("warn", "update") + "</div>" +
+                    $"    <li class=\"skill\">\n      <div class=\"head\"><strong>{WebUtility.HtmlEncode(note.What)}</strong> " + MarkedTag("warn", "update") + "</div>" +
                     Line("desc", WebUtility.HtmlEncode(note.Text)) +
-                    Line("get", (note.Link.Length == 0 ? "" : Anchor(note.Link, "Download it")) +
+                    Line("get", (note.Link.Length == 0 ? "" : ButtonLink(note.Link, "Download it")) +
                         (note.Link.Length == 0 || note.Command.Length == 0 ? "" : " or run ") +
                         (note.Command.Length == 0 ? "" : $"<code>{WebUtility.HtmlEncode(note.Command)}</code>")) + "\n    </li>\n")) +
                 "  </ul>\n";
@@ -2016,11 +2073,11 @@ static partial class SkillOciAST
         /// <summary>A page file a helper serves, images included.</summary>
         public static bool PageFile(string path) => SkillCatalog.Extension(path) is "html" or "htm" or "css" or "svg" or "png" or "jpg" or "jpeg" or "gif" or "ico" or "webp";
 
-        /// <summary>Whether a file belongs to a part: `skill` the text files, `pages` the pages, `code` the scripts Node.js runs, a native part any file.</summary>
+        /// <summary>Whether a file belongs to a part: `skill` the text files, `pages` the pages, `code` the scripts Node.js runs and C# scripts, a native part any file.</summary>
         public static bool FitsPart(string part, string path) =>
             part == "skill" ? SkillManifest.TextFile(path)
             : part == "pages" ? PageFile(path)
-            : part == "code" ? SkillCatalog.ScriptFile(path)
+            : part == "code" ? SkillCatalog.ScriptFile(path) || SkillCatalog.CSharpFile(path)
             : IsNative(part);
 
         /// <summary>Whether a kind may carry a part: markdown `skill` and `pages`; node also `code`; native `skill`, `pages` and the native parts; mixed
@@ -2033,6 +2090,10 @@ static partial class SkillOciAST
             SkillCatalog.SkillKind.Mixed => ValidPart(part),
             _ => false,
         };
+
+        /// <summary>Whether a kind may carry a layer: its part, and no C# script in a `node` skill (it runs a program, so the skill says native or mixed).</summary>
+        public static bool KindAllowsLayer(SkillCatalog.SkillKind kind, OciLayer layer) =>
+            KindAllows(kind, layer.Part) && !(kind == SkillCatalog.SkillKind.Node && SkillCatalog.CSharpFile(layer.Path));
 
         // ---- Why a manifest is refused ----
 
@@ -2114,7 +2175,7 @@ static partial class SkillOciAST
         {
             if (config.Name != wantName) return new SkillOciProblem(ProblemKind.NameDiffers, config.Name, wantName);
             if (catalogKind is { } kind && config.Kind != kind) return new SkillOciProblem(ProblemKind.KindDiffers, Stated: config.Kind, Catalog: kind);
-            return manifest.Layers.FirstOrDefault(l => !KindAllows(config.Kind, l.Part)) is { } layer
+            return manifest.Layers.FirstOrDefault(l => !KindAllowsLayer(config.Kind, l)) is { } layer
                 ? new SkillOciProblem(ProblemKind.KindPart, layer.Part, Stated: config.Kind) : null;
         }
 
@@ -3471,7 +3532,7 @@ static partial class SkillOciAST
         // ---- The text the packer writes ----
 
         /// <summary>The part a file of an author's folder belongs to: a file under `native/&lt;os&gt;-&lt;arch&gt;/` the native part of that platform (the path
-        /// is kept), else by its extension a text file `skill`, a script `code`, a page `pages`; null for any other file.</summary>
+        /// is kept), else by its extension a text file `skill`, a script or C# script `code`, a page `pages`; null for any other file.</summary>
         public static string? PartOf(string path)
         {
             string[] names = path.Split('/');
@@ -3480,7 +3541,7 @@ static partial class SkillOciAST
                 string part = "native-" + names[1];
                 return IsNative(part) ? part : null;
             }
-            return SkillManifest.TextFile(path) ? "skill" : SkillCatalog.ScriptFile(path) ? "code" : PageFile(path) ? "pages" : null;
+            return SkillManifest.TextFile(path) ? "skill" : SkillCatalog.ScriptFile(path) || SkillCatalog.CSharpFile(path) ? "code" : PageFile(path) ? "pages" : null;
         }
 
         /// <summary>A config as JSON.</summary>
@@ -8751,9 +8812,8 @@ static class PathFullAST
 /// reader (ArshuCostAST.cs) totals every session of a group, whatever launch started it.
 ///
 /// Repository-independent: copy this file and the skills folder into any folder (a repository or not) on Windows,
-/// macOS or Linux and run it from there with .NET 10+. It needs no package. ArshuBuild.cs compiles it to the
-/// NativeAOT single file runArshuLauncher-&lt;os&gt;-&lt;arch&gt; (e.g. runArshuLauncher-win-x64.exe), which runs the
-/// same way without .NET; the help, the doctor and the skills name whichever was run (LaunchCommand). It embeds the skills arshu-launcher-install and arshu-launcher-doctor (EmbeddedSkills), takes arshu-launcher
+/// macOS or Linux and run it from there with .NET 10+. It needs no package.
+/// The help, the doctor and the skills name the command that was run (LaunchCommand). It embeds the skills arshu-launcher-install and arshu-launcher-doctor (EmbeddedSkills), takes arshu-launcher
 /// and arshu-browser (FolderSkills) from the nearest skills folder at or above it (absent, the install skill downloads them from
 /// SkillsRemote in runArshuLauncher.json) and writes them to the harness's skills folder
 /// there when missing, never over a copy already there; other skills are named in runArshuLauncher.json with their
@@ -8779,7 +8839,7 @@ static class PathFullAST
 /// (Terminal.app through AppleScript, the browser placed by its window flags) and Linux (gnome-terminal, konsole,
 /// xfce4-terminal or xterm; on X11 both windows are placed through libX11, on Wayland both open unplaced).
 ///
-/// Usage: dotnet run csharp/ArshuLauncher/runArshuLauncher.cs -- (or runArshuLauncher-&lt;os&gt;-&lt;arch&gt;) [--harness claude|codex|pi] [--skill <name>] [--skillargs "<args>"]
+/// Usage: dotnet run csharp/ArshuLauncher/runArshuLauncher.cs -- [--harness claude|codex|pi] [--skill <name>] [--skillargs "<args>"]
 ///        [--position left:right|right:left|top:bottom|bottom:top] [--ratio 1:4]
 /// </summary>
 class RunArshuLauncher
@@ -8803,7 +8863,7 @@ class RunArshuLauncher
     private const string DefaultsFileName = "runArshuLauncher.json";
     // This file by its path from the workspace (the current folder), as `dotnet run` takes it from there.
     private static string LauncherSourcePath => Path.GetRelativePath(Directory.GetCurrentDirectory(), (string)AppContext.GetData("EntryPointFilePath")!).Replace('\\', '/');
-    // Run from source, the SDK sets EntryPointFilePath; the published single-file binary (ArshuBuild.cs) has none.
+    // Run from source, the SDK sets EntryPointFilePath; a compiled build has none.
     private static readonly bool FromSource = AppContext.GetData("EntryPointFilePath") is string;
 
     /// <summary>
@@ -8871,7 +8931,7 @@ class RunArshuLauncher
     static int Main(string[] args)
     {
 #if EMBEDDED_COST
-        // The NativeAOT binary carries the cost reader (ArshuBuildAST.cs compiles ArshuCostAST.cs into it): --cost runs it, so the
+        // A compiled build of this tool carries the cost reader: --cost runs it, so the
         // watcher and the Arshu skills need no script and no .NET. The script form of this tool has no such mode.
         if (args.Length > 0 && args[0] == "--cost") return ArshuCostAST.Launch(args[1..]);
 #endif
@@ -9408,7 +9468,11 @@ class RunArshuLauncher
             return null;
         }
         // The watcher outlives this tool and holds none of its streams; it is not waited for.
-        var (readerFile, args) = CostCommand(reader, "--watch", "--folder", workspaceDir, "--harness", harness);
+#if EMBEDDED_COST
+        var (readerFile, args) = CostReaderAST.EmbeddedCostReaderCommand(reader, workspaceDir, harness);
+#else
+        var (readerFile, args) = CostReaderAST.CostReaderCommand(reader, workspaceDir, harness);
+#endif
         try
         {
             if (OperatingSystem.IsWindows())
@@ -9426,28 +9490,14 @@ class RunArshuLauncher
         return null;
     }
 
-    /// <summary>How the reader runs: "dotnet run ArshuCostAST.cs -- args" for the script, "&lt;binary&gt; --cost args" for the reader
-    /// a binary carries. The two ways to ship this tool stay independent: the script needs the .cs beside it (or in ../ArshuCost)
-    /// and the binary needs nothing.</summary>
-    static (string File, List<string> Args) CostCommand(string reader, params string[] args)
-    {
-        bool script = reader.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
-        var list = script ? new List<string> { "run", reader, "--" } : new List<string> { "--cost" };
-        // A tool script that carries the reader (the inlined single file, run with dotnet) takes it behind --cost, as the binary does;
-        // the reader's own script takes the arguments directly.
-        if (script && !Path.GetFileName(reader).Equals("ArshuCostAST.cs", StringComparison.OrdinalIgnoreCase)) list.Add("--cost");
-        list.AddRange(args);
-        return (script ? "dotnet" : reader, list);
-    }
-
 #if EMBEDDED_COST
     /// <summary>This tool itself: the cost reader is compiled into the binary, or inlined into the single file run with dotnet (then its path is the entry file's).</summary>
     static string? FindCostReader() => AppContext.GetData("EntryPointFilePath") as string ?? Environment.ProcessPath;
 #else
-    /// <summary>The cost reader (ArshuCostAST.cs) beside this tool, else in ../ArshuCost; null when neither has it.</summary>
+    /// <summary>Find a standalone source or binary using the same locations as the AST launcher.</summary>
     static string? FindCostReader()
     {
-        foreach (var candidate in CostReaderAST.CostReaderCandidates(ToolDir()))
+        foreach (var candidate in CostReaderAST.CostReaderAllCandidates(ToolDir(), OperatingSystem.IsWindows()))
             if (File.Exists(candidate)) return Path.GetFullPath(candidate);
         return null;
     }
@@ -10337,7 +10387,7 @@ Answer 'refused no new window appeared'
         string remote = defaults?.SkillsRemote ?? InitialDefaults.SkillsRemote;
         Check(true, $"skills folder {FindSkillsFolder()}, SkillsRemote {(remote.Length == 0 ? "\"\" (downloads nothing: set to \"\" in the defaults file or by --skillsremote, which turns the built-in catalog off)" : remote)}", "");
         string? costReader = FindCostReader();
-        Check(costReader != null, costReader != null ? $"cost reader {costReader}" : CostReaderAST.CostReaderMissing, "copy ArshuCostAST.cs beside the tool", required: false);
+        Check(costReader != null, costReader != null ? $"cost reader {costReader}" : CostReaderAST.CostReaderMissing, CostReaderAST.CostReaderFix, required: false);
         if (defaults != null)
         {
             foreach (var (name, path) in defaults.Skills)
@@ -10850,8 +10900,7 @@ Answer 'refused no new window appeared'
 Opens an Arshu Launcher session: the terminal it runs in, with its AI harness, and a shared Chromium-based browser (DevTools
 protocol on 127.0.0.1:9222) splitting the primary monitor, and never a second terminal. Inside a harness it opens the
 browser beside that harness and exits; from a plain terminal the harness starts right there. Copy this file and the skills folder into any folder (a repository or not)
-and run it from there, on the desktop (not over ssh): runArshuLauncher.cs with the .NET 10 SDK or later, or the
-single-file binary runArshuLauncher-<os>-<arch> (e.g. runArshuLauncher-win-x64.exe), which needs no .NET. Nothing else
+and run it from there, on the desktop (not over ssh): runArshuLauncher.cs with the .NET 10 SDK or later. Nothing else
 is needed; runArshuLauncher.json is created there on the first session.
 
   --harness <name>       what the terminal starts, for this run only (never saved): claude, codex or pi (claudeapp, codexapp: the desktop apps, run from inside them); required
@@ -10956,27 +11005,28 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
             : $"    <li>{WebUtility.HtmlEncode(harnessName)} is starting in the terminal{(skillPrompt.Length == 0 ? "" : " on <code>" + WebUtility.HtmlEncode(skillPrompt) + "</code>")}.</li>\n";
         return ("""
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Arshu Launcher</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Arshu Launcher</title>
 <style>
   :root { color-scheme: light dark; --fg: #1d1d1f; --bg: #f7f7f5; --muted: #6b6b6b; --code: #ebebe8; }
   @media (prefers-color-scheme: dark) { :root { --fg: #ececec; --bg: #1b1b1d; --muted: #9a9a9a; --code: #2a2a2d; } }
-  body { margin: 0; padding: 48px; font: 16px/1.55 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
-  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { color: var(--muted); margin: 0 0 28px; }
-  ol { padding-left: 22px; } li { margin: 10px 0; }
+  body { margin: 0 auto; max-width: 900px; padding: 32px 20px; font: 16px/1.55 system-ui, sans-serif; color: var(--fg); background: var(--bg); overflow-wrap: anywhere; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { color: var(--muted); margin: 0 0 20px; }
+  ol { padding-left: 22px; } li { margin: 8px 0; }
   code { background: var(--code); padding: 2px 6px; border-radius: 4px; font-size: 14px; }
+  @media (max-width: 600px) { body { padding: 20px 14px; } }
 </style></head>
 <body>
   <h1>Arshu Launcher</h1>
   <p class="sub">
 """ + shared + """
- (DevTools protocol on 127.0.0.1:{{cdp}}).</p>
+.</p>
   <ol>
 
 """ + starting + """
-    <li>Whatever the session opens shows here; a browser tool attached to 127.0.0.1:{{cdp}} drives this window.</li>
+    <li>Whatever the session opens shows in this window, and you can click and type here too.</li>
   </ol>
 </body></html>
-""").Replace("{{cdp}}", CdpPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
+""");
     }
 
     /// <summary>
