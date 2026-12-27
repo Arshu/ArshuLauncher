@@ -36,9 +36,10 @@
     },
     "arshu-launcher-verify": {
       "description": "Verify the Launcher's scenarios on this machine from a page in the shared browser: pick the harness and the groups, press Run, watch the run and its report.",
-      "kind": "node",
-      "access": "email",
-      "request": "mailto:srid68@gmail.com",
+      "kind": "mixed",
+      "access": "free",
+      "source": "https://raw.githubusercontent.com/Arshu/arshu-launcher-verify/main/skills/arshu-launcher-verify/manifest.json",
+      "requires": ["node-20"],
       "links": { "site": "https://launcherverify.arshucs.com/", "repo": "https://github.com/Arshu/arshu-launcher-verify" }
     }
   }
