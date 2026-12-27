@@ -6,3 +6,6 @@
 # The OCI skill layouts the catalog points at: the digests are of these exact bytes, never convert them.
 skills/*/manifest.json -text
 skills/*/blobs/** -text
+
+# The update check compares these exact bytes with the published hash: never convert them.
+*.cs text eol=lf
