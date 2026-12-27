@@ -12,7 +12,7 @@
 <!-- disclaimer-launcher:end -->
 
 <!-- code-checks:start -->
-
+Code checks of 2026-12-25: shape, proof and function shape all pass: [report](Verification/structure-report.md).
 <!-- code-checks:end -->
 
 **Work side by side with your AI assistant. One command opens your AI assistant (the Claude or Codex desktop app, or a terminal) and a browser side by side, and you watch every click.**
