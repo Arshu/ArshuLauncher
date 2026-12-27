@@ -94,9 +94,9 @@ static class CostReaderAST
         return all;
     }
 
-    /// <summary>The program and arguments that start the watcher: dotnet for the source file, the binary itself otherwise.</summary>
-    public static (string File, List<string> Args) CostReaderCommand(string reader, string workspaceDir, string harness) =>
-        reader.EndsWith(".cs")
+    /// <summary>Select the watcher invocation by packaging mode. Standalone readers never receive --cost.</summary>
+    public static (string File, List<string> Args) CostReaderCommand(string reader, string workspaceDir, string harness, bool embedded = false) =>
+        embedded ? EmbeddedCostReaderCommand(reader, workspaceDir, harness) : reader.EndsWith(".cs")
             ? ("dotnet", CostWatchArgs(reader, workspaceDir, harness))
             : (reader, new List<string> { "--watch", "--folder", workspaceDir, "--harness", harness });
 
@@ -108,6 +108,15 @@ static class CostReaderAST
             ? ("dotnet", new List<string> { "run", reader, "--" }.Concat(args).ToList())
             : (reader, args);
     }
+
+    /// <summary>The names a standalone cost reader has: a reader of any other name is a tool that carries it.</summary>
+    public static readonly string[] StandaloneReaderNames = { CostReaderName, CostReaderBinaryName, CostReaderBinaryName + ".exe" };
+
+    /// <summary>The program and arguments that start the watcher of the reader found: the reader's own, or a carrying tool's --cost.</summary>
+    public static (string File, List<string> Args) CostReaderStart(string reader, string workspaceDir, string harness) =>
+        StandaloneReaderNames.Contains(FileName(reader))
+            ? CostReaderCommand(reader, workspaceDir, harness)
+            : EmbeddedCostReaderCommand(reader, workspaceDir, harness);
 }
 
 /// <summary>
@@ -532,12 +541,16 @@ static partial class SkillCatalogAST
         /// <summary>What the page warns of for a kind; "" for markdown, which the harness only reads.</summary>
         public static string KindWarning(SkillKind kind) => KindTexts(kind).Warning;
 
-        /// <summary>The access's word on the page.</summary>
+        /// <summary>The access's word in a launch's messages; the page's tag says the cost alone (CostWord).</summary>
         public static string AccessWord(SkillAccess access) => access switch
         {
             SkillAccess.Free => "free",
             _ => "by email",
         };
+
+        /// <summary>The cost a row's tag says: the price, or free when the entry has none. How the skill is obtained is the button's to say
+        /// (lean4 skillCatalogCostWord; owner 2026-12-28: cost and action are not mixed).</summary>
+        public static string CostWord(string price) => price.Length == 0 ? "free" : price;
 
         /// <summary>A file the harness only reads.</summary>
         public static bool TextFile(string file) => Extension(file) is "md" or "txt";
@@ -951,6 +964,11 @@ static partial class SkillCatalogAST
         public static SkillRow WithCatalogKind(IReadOnlyList<CatalogEntry> catalog, SkillRow row) =>
             catalog.FirstOrDefault(entry => entry.Name == row.Entry.Name) is { } entry ? row with { Entry = row.Entry with { Kind = entry.Kind } } : row;
 
+        /// <summary>An installed row with the price the remote catalog states for the skill, when it names the skill: a skill received by mail keeps its
+        /// cost once installed (lean4 skillCatalogWithCatalogPrice). Otherwise unchanged.</summary>
+        public static SkillRow WithCatalogPrice(IReadOnlyList<CatalogEntry> catalog, SkillRow row) =>
+            catalog.FirstOrDefault(entry => entry.Name == row.Entry.Name) is { } entry ? row with { Entry = row.Entry with { Price = entry.Price } } : row;
+
         /// <summary>An installed row with the manifest address of the remote catalog's free entry of its name, when there is one: an installed skill whose
         /// SKILL.md is missing is installed again from there (Reinstall, owner 2026-12-15). Otherwise unchanged (lean4 skillCatalogWithCatalogSource).</summary>
         public static SkillRow WithCatalogSource(IReadOnlyList<CatalogEntry> catalog, SkillRow row) =>
@@ -1123,8 +1141,8 @@ static partial class SkillCatalogAST
         public static string RequestLink(CatalogEntry entry, IReadOnlyList<(string Name, string Value)> facts) =>
             entry.Request + "?subject=" + FeedbackAST.Feedback.Percent(RequestSubject(entry)) + "&body=" + FeedbackAST.Feedback.Percent(RequestBody(entry, facts));
 
-        /// <summary>What an email row says its link does: "Ask for it by email (&lt;price&gt;)", without the price when there is none.</summary>
-        public static string AskText(CatalogEntry entry) => "Ask for it by email" + (entry.Price.Length == 0 ? "" : $" ({entry.Price})");
+        /// <summary>What an email row says its link does; the cost is the row's tag (CostWord).</summary>
+        public const string AskText = "Ask for it by email";
 
         /// <summary>A link of the page that opens in a new tab, so the first page stays in its own.</summary>
         public static string Anchor(string url, string label) =>
@@ -1225,7 +1243,7 @@ static partial class SkillCatalogAST
             {
                 case SkillAccess.Email:
                     return entry.Request.Length == 0 ? "<span>Not installed. It cannot be requested (no request address).</span>"
-                        : ButtonLink(RequestLink(entry, facts), AskText(entry));
+                        : ButtonLink(RequestLink(entry, facts), AskText);
                 default:
                     return row.Origin.Length != 0 && entry.Source.Length != 0 ? ReinstallButton(entry.Name) + "<span>Its files are missing.</span>"
                         : entry.IsDefault ? "<span>Not installed. The next start adds it.</span>"
@@ -1291,7 +1309,7 @@ static partial class SkillCatalogAST
         {
             var entry = row.Entry;
             return $"    <li class=\"skill\">\n      <div class=\"head\"><strong>{WebUtility.HtmlEncode(entry.Name)}</strong> " +
-                Tag(AccessWord(entry.Access)) + " " +
+                Tag(CostWord(entry.Price)) + " " +
                 StateTag(row) + "</div>" +
                 Line("desc", WebUtility.HtmlEncode(entry.Description)) +
                 Line("desc", WebUtility.HtmlEncode(row.Note)) +
@@ -1322,6 +1340,7 @@ static partial class SkillCatalogAST
             "    .tag.ok { border-color: #2e7d32; color: #2e7d32; } .tag.warn { border-color: #b26a00; color: #b26a00; }\n" +
             "    .desc { color: var(--muted); font-size: 14px; } .warn { color: #b26a00; font-size: 14px; }\n" +
             "    .get { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 14px; margin-top: 8px; }\n" +
+            "    .get > span:first-child { flex-basis: 100%; }\n" +
             "    li.skill code { background: var(--bg); }\n" +
             "    details.more { margin-top: 6px; font-size: 13px; color: var(--muted); } details.more summary { cursor: pointer; padding: 4px 0; } details.more div { margin: 4px 0; }\n" +
             "    .prompt { margin: 16px 0; padding: 12px 14px; border: 1px solid #b26a00; border-radius: 8px; font-size: 14px; } .prompt p { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }\n" +
@@ -1695,7 +1714,7 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             var embeddedRows = EmbeddedRows(embedded);
             var locals = LocalRows(localCatalog, found);
             var installed = Apart(embeddedRows.Concat(locals).Select(row => row.Entry.Name).ToList(),
-                InstalledRows(localCatalog, Defaults(catalog), found).Select(row => WithCatalogSource(catalog, WithCatalogKind(catalog, row))).ToList());
+                InstalledRows(localCatalog, Defaults(catalog), found).Select(row => WithCatalogSource(catalog, WithCatalogPrice(catalog, WithCatalogKind(catalog, row)))).ToList());
             var remotes = ApartOrUpdate(embeddedRows.Concat(installed).Concat(locals).Select(row => row.Entry.Name).ToList(),
                 RemoteRows(catalog, Usable(embedded, found), updates));
             var remoteNames = catalog.Select(entry => entry.Name).ToList();
@@ -2645,7 +2664,7 @@ static partial class SkillManifestAST
             var entry = entries.FirstOrDefault(e => e.Name == name);
             if (entry == null) return (null, "");
             if (entry.Access != SkillCatalog.SkillAccess.Free)
-                return (null, $"the catalog has it {SkillCatalog.AccessWord(entry.Access)}, not as a free download");
+                return (null, $"the catalog has it {SkillCatalog.AccessWord(entry.Access)}, not as a download");
             if (!ValidSource(entry.Source)) return (null, $"its catalog source '{entry.Source}' is no https address or local test server");
             return (entry, "");
         }
@@ -2710,7 +2729,7 @@ static partial class SkillManifestAST
             if (entry == null || entry.Access != SkillCatalog.SkillAccess.Email) return null;
             return entry.Request.Length == 0
                 ? $"the {name} skill is obtained by email, but the catalog gives no request address (it cannot be requested)"
-                : $"the {name} skill is obtained by email, not downloaded: {SkillCatalog.AskText(entry)}: {SkillCatalog.RequestLink(entry, facts)}";
+                : $"the {name} skill is obtained by email, not downloaded{(entry.Price.Length == 0 ? "" : $" (price: {entry.Price})")}: {SkillCatalog.AskText}: {SkillCatalog.RequestLink(entry, facts)}";
         }
 
         /// <summary>The catalog skills a launch downloads whenever they are missing, without a question: free entries marked `default` that name a source
@@ -3413,6 +3432,11 @@ static class SkillDownloadIOAST
             request.Verb.Length > 0 ? "This question about the zip was answered already or is out of date: press Import on the form again."
             : request.Remove ? SkillManifest.PageRemoveStale(request.Name) : SkillManifest.PageStale(request.Name);
 
+        /// <summary>What the page is told before a request is answered: the wait text for the folder dialog, which waits for the user; null for every
+        /// other request (lean4 skillDownloadIOFirstWait).</summary>
+        internal static string? FirstWait(SkillCatalog.PageRequest request) =>
+            request.Verb == SkillCatalog.ChooseWord ? SkillCatalog.WaitHtml(request) : null;
+
         /// <summary>Answers one request of the page through `write`, which puts an answer into the page: a click gets the question with a new
         /// code (or what the page says instead), the Install link of the question installs, and any other code is out of date.</summary>
         public static PageAsked PageAnswer(PageHost host, Action<string> write, PageAsked state, SkillCatalog.PageRequest request)
@@ -3424,7 +3448,7 @@ static class SkillDownloadIOAST
             {
                 (string? Question, string Text) asked;
                 // A folder dialog waits for the user: the page is told so first, or it would give up on an answer.
-                if (request.Verb == SkillCatalog.ChooseWord) write(SkillCatalog.WaitHtml(request));
+                if (FirstWait(request) is { } wait) write(wait);
                 if (request.Verb.Length > 0) asked = host.ShareAsk?.Invoke(request) ?? (null, ZipNotTaken);
                 else if (request.Remove) asked = PageRemoveQuestion(host.Place, request.Name, host.Carried);
                 else
@@ -4090,9 +4114,9 @@ static partial class SkillZipAST
         /// <summary>The exports of a history, oldest first (lean4 skillZipLogEntries).</summary>
         public static List<ExportEntry> LogEntries(string text) => text.Split('\n').Select(LogParse).OfType<ExportEntry>().ToList();
 
-        /// <summary>The version of the skill's last export; 1 when it has none (lean4 skillZipLastVersion).</summary>
+        /// <summary>The version of the skill's last export, a text of 1 to 9 ASCII digits; 1 when it has none or its text is anything else (lean4 skillZipLastVersion).</summary>
         public static int LastVersion(IReadOnlyList<ExportEntry> entries, string name) =>
-            entries.LastOrDefault(entry => entry.Name == name) is { } last && int.TryParse(last.Version, out int version) ? version : 1;
+            entries.LastOrDefault(entry => entry.Name == name) is { Version.Length: <= 9 } last && last.Version.All(char.IsAsciiDigit) && int.TryParse(last.Version, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int version) ? version : 1;
 
         /// <summary>Whether the history holds this version of the skill with other content (lean4 skillZipVersionTaken).</summary>
         public static bool VersionTaken(IReadOnlyList<ExportEntry> entries, string name, string version, string hex) =>
@@ -4102,8 +4126,11 @@ static partial class SkillZipAST
         public static bool Logged(IReadOnlyList<ExportEntry> entries, ExportEntry made) =>
             entries.Any(entry => entry.Name == made.Name && entry.Hex == made.Hex && entry.Path == made.Path);
 
+        /// <summary>The history's text once an export is recorded: unchanged when it holds that very export, else with its line added (lean4 skillZipRecorded).</summary>
+        public static string Recorded(string text, ExportEntry made) => Logged(LogEntries(text), made) ? text : text + LogLine(made);
+
         /// <summary>The date and minute of a round-trip UTC time (lean4 skillZipStamp).</summary>
-        public static string Stamp(string utc) => utc[..Math.Min(16, utc.Length)].Replace("T", " ") + " UTC";
+        public static string Stamp(string utc) => string.Concat(utc.EnumerateRunes().Take(16)).Replace("T", " ") + " UTC";
 
         /// <summary>The history's table row of an export (lean4 skillZipHistoryRow).</summary>
         public static string HistoryRow(ExportEntry entry) =>
@@ -4332,7 +4359,7 @@ static partial class SkillZipIOAST
         public static void Record(string deskDir, SkillZip.ExportEntry made)
         {
             string text = History(deskDir);
-            string next = SkillZip.Logged(SkillZip.LogEntries(text), made) ? text : text + SkillZip.LogLine(made);
+            string next = SkillZip.Recorded(text, made);
             File.WriteAllText(Combine(deskDir, "exports.tsv"), next);
             File.WriteAllText(Combine(deskDir, "exports.js"), SkillZip.HistoryScript(SkillZip.HistoryHtml(SkillZip.LogEntries(next))));
         }
@@ -4361,8 +4388,9 @@ static partial class SkillZipIOAST
         {
             string folder = SkillZip.ExportFolder(host.WorkspaceDir, typed);
             if (!Directory.Exists(folder)) return $"{folder} is not a folder.";
-            var files = Directory.GetFiles(folder).Select(file => FileName(file)).Where(SkillZip.IsZip).Select(file => Combine(folder, file))
-                .OrderBy(file => file, StringComparer.Ordinal).ToList();
+            var files = Directory.GetFiles(folder).Select(file => FileName(file)).Where(SkillZip.IsZip).Select(file => Combine(folder, file)).ToList();
+            // By code point, as lean4 orders text: the UTF-8 bytes sort that way, UTF-16 units do not.
+            files.Sort((a, b) => Encoding.UTF8.GetBytes(a).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(b)));
             return SkillZip.ListText(folder, files);
         }
 
@@ -4397,23 +4425,37 @@ static partial class SkillZipIOAST
             ChooseRun(host.Place.Tag, SkillZip.ChooseCommands(SkillDownloadIO.Platform)) is { } folder ? SkillZip.ChooseText(box, folder)
                 : SkillZip.ChooseText("", "No folder dialog program is on this PC: type the folder.");
 
+        /// <summary>What a zip request of the page asks for: an export, a folder dialog, a zip list, or (any other verb) an import (lean4 SkillZipPageAsk).</summary>
+        internal enum ZipPageAsk { ExportZip, ChooseFolder, ListZips, ImportZip }
+
+        /// <summary>The kind of zip request the request's verb names (lean4 skillZipIOPageAskKind).</summary>
+        internal static ZipPageAsk PageAskKind(string verb) => verb == SkillCatalog.ExportWord ? ZipPageAsk.ExportZip
+            : verb == SkillCatalog.ChooseWord ? ZipPageAsk.ChooseFolder
+            : verb == SkillCatalog.ListWord ? ZipPageAsk.ListZips
+            : ZipPageAsk.ImportZip;
+
         /// <summary>The question for a click of a zip request: an export is written and answered; an import is read and checked, and asked (what the zip holds, its
         /// SHA-256 and where it is from); a zip list and a folder choice are answered. Null with what the page says instead when there is no question (lean4 skillZipIOPageAsk).</summary>
         public static (string? Question, string Text) PageAsk(SkillDownloadIO.PageHost host, SkillCatalog.PageRequest request)
         {
-            if (request.Verb == SkillCatalog.ExportWord)
-                return SkillZip.Unhex(request.Folder) is { } exportTo ? (null, PageExport(host, request.Name, exportTo))
-                    : (null, SkillZip.PageExportRefused("the export folder is not text"));
-            if (request.Verb == SkillCatalog.ChooseWord) return (null, PageChoose(host, request.Name));
-            if (request.Verb == SkillCatalog.ListWord)
-                return SkillZip.Unhex(request.Name) is { } typed ? (null, PageList(host, typed)) : (null, "The folder is not text.");
-            return PageReady(host, request, (path, hex, ready, _) =>
+            switch (PageAskKind(request.Verb))
             {
-                var wanted = SkillOci.Wanted(ready.Fetched.Manifest.Layers, SkillDownloadIO.Platform);
-                var kind = ready.Fetched.Config.Kind;
-                return (SkillManifest.PageQuestion(SkillOci.Summary(ready.Fetched.Config, wanted), SkillCatalog.KindTexts(kind).Item2,
-                    $"{SkillZip.Source(path)} (SHA-256 {hex})"), "");
-            });
+                case ZipPageAsk.ExportZip:
+                    return SkillZip.Unhex(request.Folder) is { } exportTo ? (null, PageExport(host, request.Name, exportTo))
+                        : (null, SkillZip.PageExportRefused("the export folder is not text"));
+                case ZipPageAsk.ChooseFolder:
+                    return (null, PageChoose(host, request.Name));
+                case ZipPageAsk.ListZips:
+                    return SkillZip.Unhex(request.Name) is { } typed ? (null, PageList(host, typed)) : (null, "The folder is not text.");
+                default:
+                    return PageReady(host, request, (path, hex, ready, _) =>
+                    {
+                        var wanted = SkillOci.Wanted(ready.Fetched.Manifest.Layers, SkillDownloadIO.Platform);
+                        var kind = ready.Fetched.Config.Kind;
+                        return (SkillManifest.PageQuestion(SkillOci.Summary(ready.Fetched.Config, wanted), SkillCatalog.KindTexts(kind).Item2,
+                            $"{SkillZip.Source(path)} (SHA-256 {hex})"), "");
+                    });
+            }
         }
 
         /// <summary>The import a question was answered for: the checks again, then the install as `--install-skill &lt;file&gt;.zip` does it (the origin
@@ -5267,7 +5309,7 @@ static class FeedbackAST
 /// ArshuCore.LauncherLog, the csharp side of lean4/ArshuCore/ArshuCore/LauncherLogAST.lean: the log every launcher keeps of the lines it prints
 /// (PLAN_SKILLS_DOWNLOAD.md, slice 3). The launcher's Console.Out is passed through a writer that prints each text and keeps each line it ends,
 /// with its UTC time, in `.arshu/&lt;tool&gt;/launcher.log`. Lines printed before the session folder is known are held and written once it is;
-/// a log grown past its limit is cut when it is opened. The log stays on the PC: it is redacted only when feedback is sent. Every decision
+/// a log grown past its limit is cut when it is opened. The log redacts Web URL credentials. Every decision
 /// (the line, the split, the cut) is FeedbackAST's; here are only the writer, the reads and the writes. The state sits behind a lock (lean4's
 /// mutex): a launcher prints from more than one thread. A core file for `#:include ../ArshuCore/LauncherLogAST.cs` (after FeedbackAST.cs): no
 /// Main; a tool says `using static LauncherLogAST;`.
@@ -5332,8 +5374,16 @@ static class LauncherLogAST
         /// <summary>What a text printed at `ticks` makes of the log, when `pending` is the start of a line not ended yet (lean4 launcherLogTaken).</summary>
         internal static LauncherLogTaken Taken(long ticks, string pending, string text)
         {
-            var (lines, rest) = FeedbackAST.Feedback.LauncherLogSplit(pending, text);
+            var (ended, rest) = FeedbackAST.Feedback.LauncherLogSplit(pending, text);
+            var lines = ended.Select(Redact).ToList();
             return new LauncherLogTaken(lines, string.Concat(lines.Select(line => FeedbackAST.Feedback.LauncherLogLine(ticks, line))), rest);
+        }
+
+        internal static string Redact(string line)
+        {
+            const string marker = "/?token=";
+            int index = line.IndexOf(marker, StringComparison.Ordinal);
+            return index < 0 ? line : line[..(index + marker.Length)] + "[redacted]";
         }
 
         /// <summary>The state once the lines a text ended went to the log's file: written (`why` null), the rest of the text waits for its end;
@@ -8474,6 +8524,30 @@ class ArshuCostAST
         catch (System.ComponentModel.Win32Exception e) { throw new IOException($"cannot start {copy} ({e.Message})", e); }
     }
 
+    /// <summary>Whether the program's folder lies under the copies' folder, as spelled or with the links of both resolved: the system names the
+    /// running program by its real path, while the folder keeps the path --folder gave (macOS: /var is a link to /private/var). A copies'
+    /// folder that is not there holds no copy.</summary>
+    private static bool IsWatcherCopy(string programDir, string root)
+    {
+        if (UnderFolder(programDir, root)) return true;
+        if (!DirExists(root)) return false;
+        return UnderFolder(RealFolder(programDir), RealFolder(root));
+    }
+
+    /// <summary>The folder with every link among its parts followed (lean4 IO.FS.realPath).</summary>
+    private static string RealFolder(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string real = Path.GetPathRoot(full)!;
+        foreach (string part in full[real.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string next = Combine(real, part);
+            var target = Directory.ResolveLinkTarget(next, returnFinalTarget: true);
+            real = target == null ? next : RealFolder(target.FullName);
+        }
+        return real;
+    }
+
     /// <summary>The watch runs from a copy of its program in the folder's .arshu-cost/watcher, made once per build, never from the
     /// program's own build: it outlives the session by up to its idle time, and a rebuild or an update of the program meanwhile must not
     /// find it in use (skills-sim 2026-12-14). A watch started elsewhere copies the program, starts the copy with the same arguments
@@ -8483,7 +8557,7 @@ class ArshuCostAST
     {
         var (identity, run, files, host) = ProgramFiles();
         string root = WatcherRoot(folder);
-        if (UnderFolder(Path.GetDirectoryName(identity)!, root)) return null;
+        if (IsWatcherCopy(Path.GetDirectoryName(identity)!, root)) return null;
         string key = WatcherKey(new FileInfo(identity).Length, LastWrite(identity));
         string build = Combine(root, key);
         int pid = ProcessId();
