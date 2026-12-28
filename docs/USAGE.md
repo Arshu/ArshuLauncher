@@ -222,6 +222,7 @@ dotnet run runArshuLauncher.cs -- --harness claude --skill <name>
 |---|---|---|---|
 | `arshu-hackernews` | Active Browsing | Opens news.ycombinator.com in the shared browser and adds options to the pages you visit (topic groups, fast risers, high-karma submitters, comment folding, bookmarks, thread summaries), with the AI cost on screen. Read-only: it never posts, replies or votes. One command to try it is in its README. | [hackernews.arshucs.com](https://hackernews.arshucs.com/) · [repository](https://github.com/Arshu/arshu-hackernews) |
 | `local-ai-learning` | Active Learning | A hands-on lesson: run, measure and serve a language model on an NVIDIA, Intel, AMD or Apple GPU (your PC, over SSH or on RunPod), each step run and checked. Windows 11. | [localai.arshucs.com](https://localai.arshucs.com/) · [repository](https://github.com/Arshu/LocalAI) |
+| `edge-ai-learning` | Active Learning | A hands-on lesson: serve, measure and route a language model with vLLM on a rented NVIDIA RunPod pod, which costs money. | [edgeai.arshucs.com](https://edgeai.arshucs.com/) · [repository](https://github.com/Arshu/EdgeAI) |
 
 Both need Node.js 20+ (and `arshu-browser` sets up Playwright when you ask). Active Testing, [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify), is shared on request.
 
