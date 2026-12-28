@@ -38,9 +38,9 @@
       "description": "Edge AI Learning workshop, modules 1 to 5: serve, measure and route a language model with vLLM on a rented NVIDIA GPU pod.",
       "kind": "node",
       "access": "free",
-      "source": "https://raw.githubusercontent.com/Arshu/EdgeAI/main/skills/edge-ai-learning/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/arshu-edge-ai/main/skills/edge-ai-learning/manifest.json",
       "requires": ["node-20"],
-      "links": { "site": "https://edgeai.arshucs.com/", "repo": "https://github.com/Arshu/EdgeAI" }
+      "links": { "site": "https://edgeai.arshucs.com/", "repo": "https://github.com/Arshu/arshu-edge-ai" }
     },
     "arshu-launcher-verify": {
       "description": "Verify the Launcher's scenarios on this machine from a page in the shared browser: pick the harness and the groups, press Run, watch the run and its report.",
