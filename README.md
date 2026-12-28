@@ -38,7 +38,7 @@ The launcher gives you the two windows; a **skill** tells the assistant what to 
 | | What you do with the assistant | Example | Get it |
 |---|---|---|---|
 | **Active Browsing** | Browse a site together: you read, the page gets new options as you go | [arshu-hackernews](https://hackernews.arshucs.com/): topic tabs, fast risers and thread summaries on Hacker News, read-only, with the AI cost on screen | free, one command |
-| **Active Learning** | Learn hands-on: the assistant teaches a lesson in the shared browser and runs and checks each step on your machine | [Local AI Learning](https://localai.arshucs.com/): run, measure and serve a language model on your own NVIDIA or Intel GPU | free, Windows 11 |
+| **Active Learning** | Learn hands-on: the assistant teaches a lesson in the shared browser and runs and checks each step on your machine | [Local AI Learning](https://localai.arshucs.com/): run, measure and serve a language model on an NVIDIA, Intel, AMD or Apple GPU, on your PC, over SSH or on RunPod | free, Windows 11 |
 | **Active Testing** | Test a site: run scenarios and watch each step live, with recordings and a report | [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify): the skill this launcher is verified with | on request |
 
 The free example skills are in the launcher's catalog ([`skills/skills.json`](skills/skills.json)): pick one on the launcher's first

@@ -27,7 +27,7 @@
       "links": { "site": "https://hackernews.arshucs.com/", "repo": "https://github.com/Arshu/arshu-hackernews" }
     },
     "local-ai-learning": {
-      "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on your own GPU.",
+      "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on an NVIDIA, Intel, AMD or Apple GPU: on your PC, over SSH or on RunPod.",
       "kind": "node",
       "access": "free",
       "source": "https://raw.githubusercontent.com/Arshu/LocalAI/main/skills/local-ai-learning/manifest.json",
