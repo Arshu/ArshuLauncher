@@ -86,7 +86,7 @@ A skill tells the assistant what to do in the two windows. The launcher's catalo
 each in a repository of its own: **Active Browsing** with
 [arshu-hackernews](https://hackernews.arshucs.com/) (options on Hacker News while you read, read-only, the AI cost
 on screen) and **Active Learning** with [Local AI Learning](https://localai.arshucs.com/) (a lesson the assistant runs and
-checks on your own GPU). **Active Testing**, [arshu-launcher-verify](https://github.com/Arshu/arshu-launcher-verify), is shared on request. Install one from the launcher's first page; see
+checks on your own GPU). **Active Testing**, [arshu-launcher-verify](https://launcherverify.arshucs.com/), is shared on request. Install one from the launcher's first page; see
 [USAGE.md](USAGE.md#optional-skills).
 
 ## Good to know

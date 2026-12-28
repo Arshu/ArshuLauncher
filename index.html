@@ -99,6 +99,7 @@
   .active { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
   .active .card { display: flex; flex-direction: column; padding: 12px 12px 18px; }
   .active figure { margin: 0 0 14px; }
+  .active figure a { display: block; }
   .active figure img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--term); }
   .active .soon { aspect-ratio: 16 / 9; margin: 0 0 14px; border-radius: 8px; background: var(--term); color: var(--term-ink); display: grid; place-items: center; font-weight: 700; letter-spacing: .04em; }
   .active .kind, .active h3, .active p { padding: 0 8px; }
@@ -236,30 +237,32 @@
       example skill you can try, or you can ask in plain words for your own site.</p>
     <div class="active">
       <div class="card">
-        <figure><img src="assets/launcher-app-browser.gif" width="1200" height="716" loading="lazy" alt="In the same session the assistant opens Hacker News in the shared browser, with the AI cost bar at the bottom"></figure>
+        <figure><a href="https://hackernews.arshucs.com/#see-it-run"><img src="assets/launcher-app-browser.gif" width="1200" height="716" loading="lazy" alt="In the same session the assistant opens Hacker News in the shared browser, with the AI cost bar at the bottom"></a></figure>
         <p class="kind">Active Browsing</p>
         <h3>Browse a site together</h3>
         <p>You read; the page gets new options as you go. The example adds topic tabs, fast risers and thread summaries to Hacker News,
           read-only, with the AI cost on screen.</p>
-        <p class="more"><a href="https://hackernews.arshucs.com/">arshu-hackernews</a> · free, one command to try</p>
+        <p class="more"><a href="https://hackernews.arshucs.com/">arshu-hackernews</a> · free, one command to try · <a href="https://hackernews.arshucs.com/#see-it-run">see it run</a></p>
       </div>
       <div class="card">
+        <figure><a href="https://localai.arshucs.com/#see-it-run"><img src="assets/localai-start.gif" width="800" height="656" loading="lazy" alt="The Local AI Learning skill checking a PC and running the first lesson steps"></a></figure>
         <p class="kind">Active Learning</p>
         <h3>Learn hands-on, on your own machine</h3>
         <p>The assistant teaches a lesson in the shared browser and runs and checks each step on your PC. The example runs, measures and
           serves a language model on an NVIDIA, Intel, AMD or Apple GPU: on your PC, over SSH or on a rented RunPod pod.</p>
-        <p class="more"><a href="https://localai.arshucs.com/">Local AI Learning</a> · free, Windows 11. On a server: <a href="https://edgeai.arshucs.com/">Edge AI Learning</a>, the pod costs money</p>
+        <p class="more"><a href="https://localai.arshucs.com/">Local AI Learning</a> · free, Windows 11 · <a href="https://localai.arshucs.com/site/index.html">open the lessons</a>. On a server: <a href="https://edgeai.arshucs.com/">Edge AI Learning</a> (<a href="https://edgeai.arshucs.com/site/index.html">lessons</a>), the pod costs money</p>
       </div>
       <div class="card">
+        <figure><a href="https://launcherverify.arshucs.com/#see-it-run"><img src="assets/verify-page.gif" width="900" height="563" loading="lazy" alt="A test run of the launcher: the terminal and the shared browser are placed side by side and the assistant starts"></a></figure>
         <p class="kind">Active Testing</p>
         <h3>Test a site, watch every step</h3>
         <p>Run test scenarios and watch each step live in real windows, with recordings and a report. It is how this launcher is verified
           on Windows, macOS and Linux.</p>
-        <p class="more"><a href="https://github.com/Arshu/arshu-launcher-verify">arshu-launcher-verify</a> · skill on request</p>
+        <p class="more"><a href="https://launcherverify.arshucs.com/">arshu-launcher-verify</a> · skill on request · <a href="https://launcherverify.arshucs.com/#see-it-run">see it run</a></p>
       </div>
     </div>
     <p class="note" style="margin-top:16px">The example skills are in the launcher's catalog: pick one on its first page, or start it directly with
-      <code>--skill arshu-hackernews</code> or <code>--skill local-ai-learning</code>.</p>
+      <code>--skill arshu-hackernews</code> or <code>--skill arshu-local-ai</code>.</p>
   </div>
 </section>
 
