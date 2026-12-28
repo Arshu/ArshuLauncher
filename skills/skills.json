@@ -30,9 +30,9 @@
       "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on an NVIDIA, Intel, AMD or Apple GPU: on your PC, over SSH or on RunPod.",
       "kind": "node",
       "access": "free",
-      "source": "https://raw.githubusercontent.com/Arshu/LocalAI/main/skills/local-ai-learning/manifest.json",
+      "source": "https://raw.githubusercontent.com/Arshu/arshu-local-ai/main/skills/local-ai-learning/manifest.json",
       "requires": ["node-20"],
-      "links": { "site": "https://localai.arshucs.com/", "repo": "https://github.com/Arshu/LocalAI" }
+      "links": { "site": "https://localai.arshucs.com/", "repo": "https://github.com/Arshu/arshu-local-ai" }
     },
     "edge-ai-learning": {
       "description": "Edge AI Learning workshop, modules 1 to 5: serve, measure and route a language model with vLLM on a rented NVIDIA GPU pod.",
