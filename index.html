@@ -74,8 +74,6 @@
          text-decoration: none; border: 1.5px solid var(--accent); font-size: 16px; }
   .btn.primary { background: var(--accent); color: var(--accent-ink); }
   .btn.ghost { color: var(--accent); background: transparent; }
-  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
-  .pill { font-size: 13px; padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
 
   .screen { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
             box-shadow: 0 20px 50px -24px rgba(60, 30, 10, .35); }
@@ -85,8 +83,7 @@
   .costline b { color: var(--ok); }
   .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   .badges img { height: 20px; display: block; }
-  .tag { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
-  .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .compare { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
   .compare .card h3 { font-size: 17px; }
   .quick { border: 2px solid var(--accent); }
   .screen img.demo { display: block; width: 100%; height: auto; border-radius: 8px; background: var(--term); }
@@ -102,8 +99,7 @@
   .active figure a { display: block; }
   .active figure img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--term); }
   .active .soon { aspect-ratio: 16 / 9; margin: 0 0 14px; border-radius: 8px; background: var(--term); color: var(--term-ink); display: grid; place-items: center; font-weight: 700; letter-spacing: .04em; }
-  .active .kind, .active h3, .active p { padding: 0 8px; }
-  .active .kind { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0 0 4px; }
+  .active h3, .active p { padding: 0 8px; }
   .active .more { margin-top: auto; padding-top: 12px; font-size: 14.5px; }
 
   section { padding: 56px 0; border-top: 1px solid var(--line); }
@@ -170,20 +166,6 @@
 </style>
 </head>
 <body data-os="windows">
-<div class="warning" role="note">
-  <div class="wrap">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>
-    <!-- disclaimer-launcher:start v=2 base=https://github.com/Arshu/ArshuLauncher/blob/main/ -->
-<p><strong>Fully vibe engineered and verified.</strong> This software was written entirely with an AI coding assistant, Claude, and verified in two ways. <a href="https://launcher.arshucs.com/Verification/behaviour-report.html">Behaviour Verification</a> is the screen recordings made with the <a href="https://launcher.arshucs.com">C# Launcher</a>, listed in the Verification Index, and the tests that apply. <a href="https://launcher.arshucs.com/Verification/structure-report.html">Structure Verification</a> is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the <a href="https://launcher.arshucs.com/license.html">0BSD License</a>): use it at your own risk.</p>
-<p><strong>Verification index:</strong> <a href="Verification/README.html">Verification/README.md</a> lists the reports; the screen recordings are being re-made with the current launcher.</p>
-<p><strong>Working today, not perfect.</strong> Verified here means it passed the checks we wrote, on the dates shown. A requirement or a check may be missing or wrong, so the honest claim is that it works as far as we know today; it will improve as issues are found. Read the <a href="https://launcher.arshucs.com/Verification/verification-report.html">verification report</a>.</p>
-<p><strong>Contributing:</strong> code contributions are not accepted; see <a href="#contributing">Contributing</a>.</p>
-<!-- disclaimer-launcher:end -->
-<!-- code-checks:start -->
-<p>Code checks of 2026-12-25: shape, proof and function shape all pass: <a href="Verification/structure-report.html">report</a>.</p>
-<!-- code-checks:end -->
-  </div>
-</div>
 <div class="wrap">
   <header class="top">
     <a class="brand" href="#">
@@ -204,7 +186,6 @@
 
   <div class="hero">
     <div>
-      <p class="tag">Active Browsing · Active Learning · Active Testing</p>
       <h1>Work side by side with your <em>AI assistant</em>.</h1>
       <p class="lead">One command opens your AI assistant (the Claude or Codex desktop app, or a terminal) and a browser side by side, and you watch every click. Browse a site
         together, learn hands-on on your own machine, or test a site step by step: the assistant works in the shared browser in front of you.</p>
@@ -213,11 +194,6 @@
         <a class="btn primary" href="#active">Three ways to use it</a>
         <a class="btn ghost" href="#start">Install step by step</a>
         <a class="btn ghost" href="https://github.com/Arshu/ArshuLauncher">GitHub</a>
-      </div>
-      <div class="pills">
-        <span class="pill">Windows 11 · macOS · Ubuntu</span>
-        <span class="pill">Claude · Codex desktop apps · Claude Code · Codex · pi</span>
-        <span class="pill">Open source (0BSD)</span>
       </div>
       <div class="badges">
         <a href="https://github.com/Arshu/ArshuLauncher/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Arshu/ArshuLauncher?style=flat"></a>
@@ -238,31 +214,28 @@
     <div class="active">
       <div class="card">
         <figure><a href="https://hackernews.arshucs.com/#see-it-run"><img src="assets/launcher-app-browser.gif" width="1200" height="716" loading="lazy" alt="In the same session the assistant opens Hacker News in the shared browser, with the AI cost bar at the bottom"></a></figure>
-        <p class="kind">Active Browsing</p>
-        <h3>Browse a site together</h3>
-        <p>You read; the page gets new options as you go. The example adds topic tabs, fast risers and thread summaries to Hacker News,
+        <h3>Active Browsing</h3>
+        <p>Browse a site together. You read; the page gets new options as you go. The example adds topic tabs, fast risers and thread summaries to Hacker News,
           read-only, with the AI cost on screen.</p>
         <p class="more"><a href="https://hackernews.arshucs.com/">arshu-hackernews</a> · free, one command to try · <a href="https://hackernews.arshucs.com/#see-it-run">see it run</a></p>
       </div>
       <div class="card">
         <figure><a href="https://localai.arshucs.com/#see-it-run"><img src="assets/localai-start.gif" width="800" height="656" loading="lazy" alt="The Local AI Learning skill checking a PC and running the first lesson steps"></a></figure>
-        <p class="kind">Active Learning</p>
-        <h3>Learn hands-on, on your own machine</h3>
-        <p>The assistant teaches a lesson in the shared browser and runs and checks each step on your PC. The example runs, measures and
+        <h3>Active Learning</h3>
+        <p>Learn hands-on, on your own machine. The assistant teaches a lesson in the shared browser and runs and checks each step on your PC. The example runs, measures and
           serves a language model on an NVIDIA, Intel, AMD or Apple GPU: on your PC, over SSH or on a rented RunPod pod.</p>
         <p class="more"><a href="https://localai.arshucs.com/">Local AI Learning</a> · free, Windows 11 · <a href="https://localai.arshucs.com/site/index.html">open the lessons</a>. On a server: <a href="https://edgeai.arshucs.com/">Edge AI Learning</a> (<a href="https://edgeai.arshucs.com/site/index.html">lessons</a>), the pod costs money</p>
       </div>
       <div class="card">
         <figure><a href="https://launcherverify.arshucs.com/#see-it-run"><img src="assets/verify-page.gif" width="900" height="563" loading="lazy" alt="A test run of the launcher: the terminal and the shared browser are placed side by side and the assistant starts"></a></figure>
-        <p class="kind">Active Testing</p>
-        <h3>Test a site, watch every step</h3>
-        <p>Run test scenarios and watch each step live in real windows, with recordings and a report. It is how this launcher is verified
+        <h3>Active Testing</h3>
+        <p>Test a site, watch every step. Run test scenarios and watch each step live in real windows, with recordings and a report. It is how this launcher is verified
           on Windows, macOS and Linux.</p>
         <p class="more"><a href="https://launcherverify.arshucs.com/">arshu-launcher-verify</a> · skill on request · <a href="https://launcherverify.arshucs.com/#see-it-run">see it run</a></p>
       </div>
     </div>
     <p class="note" style="margin-top:16px">The example skills are in the launcher's catalog: pick one on its first page, or start it directly with
-      <code>--skill arshu-hackernews</code> or <code>--skill arshu-local-ai</code>.</p>
+      <code>--skill arshu-hackernews</code>, <code>--skill arshu-local-ai</code> or <code>--skill arshu-edge-ai</code>.</p>
   </div>
 </section>
 
@@ -394,7 +367,6 @@ and tell me which two windows should appear.</pre><button data-copy>Copy</button
 <section id="compare">
   <div class="wrap">
     <h2>How it is different</h2>
-    <p class="sub">The first question developers ask, answered in a line each.</p>
     <div class="compare">
       <div class="card"><h3>Playwright MCP, Browser Use</h3><p>They give an assistant a browser to drive on its own, usually out of sight. Arshu Launcher is the pairing: terminal and a visible browser side by side, a shared window you can click in, and a review workflow. It uses Playwright underneath.</p></div>
       <div class="card"><h3>Claude in Chrome</h3><p>Works inside your everyday Chrome and its sign-ins. Arshu Launcher starts a fresh, empty browser profile each session, and also works with the Codex desktop app, Claude Code, Codex and pi.</p></div>
@@ -419,7 +391,7 @@ and tell me which two windows should appear.</pre><button data-copy>Copy</button
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></div>
-        <h3>Nothing passes silently</h3>
+        <h3>Failures are reported</h3>
         <p>Each action is checked: a button that does nothing, a page error or a pop-up is reported, not skipped.</p>
       </div>
       <div class="card">
@@ -447,7 +419,7 @@ and tell me which two windows should appear.</pre><button data-copy>Copy</button
     <p class="sub">More answers, and fixes for common problems, in <a href="docs/USAGE.html#if-something-goes-wrong">the usage guide</a>.</p>
     <details>
       <summary>Who is it for?</summary>
-      <p>Developers and QA people who want to watch an AI assistant test or review a website. You paste a few commands into a terminal once, then you talk to the assistant in plain words.</p>
+      <p>Developers and QA people testing or reviewing a site, and anyone browsing or learning with an assistant beside them. You paste a few commands into a terminal once, then you talk to the assistant in plain words.</p>
     </details>
     <details>
       <summary>Is it free?</summary>
@@ -480,11 +452,25 @@ and tell me which two windows should appear.</pre><button data-copy>Copy</button
   </div>
 </section>
 
+<div class="warning" role="note">
+  <div class="wrap">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>
+    <!-- disclaimer-launcher:start v=2 base=https://github.com/Arshu/ArshuLauncher/blob/main/ -->
+<p><strong>Fully vibe engineered and verified.</strong> This software was written entirely with an AI coding assistant, Claude, and verified in two ways. <a href="https://launcher.arshucs.com/Verification/behaviour-report.html">Behaviour Verification</a> is the screen recordings made with the <a href="https://launcher.arshucs.com">C# Launcher</a>, listed in the Verification Index, and the tests that apply. <a href="https://launcher.arshucs.com/Verification/structure-report.html">Structure Verification</a> is the shape, proof and function shape checks against a backing Lean4 implementation. It comes with no warranty (see the <a href="https://launcher.arshucs.com/license.html">0BSD License</a>): use it at your own risk.</p>
+<p><strong>Verification index:</strong> <a href="Verification/README.html">Verification/README.md</a> lists the reports; the screen recordings are being re-made with the current launcher.</p>
+<p><strong>Working today, not perfect.</strong> Verified here means it passed the checks we wrote, on the dates shown. A requirement or a check may be missing or wrong, so the honest claim is that it works as far as we know today; it will improve as issues are found. Read the <a href="https://launcher.arshucs.com/Verification/verification-report.html">verification report</a>.</p>
+<p><strong>Contributing:</strong> code contributions are not accepted; see <a href="#contributing">Contributing</a>.</p>
+<!-- disclaimer-launcher:end -->
+<!-- code-checks:start -->
+<p>Code checks of 2026-12-25: shape, proof and function shape all pass: <a href="Verification/structure-report.html">report</a>.</p>
+<!-- code-checks:end -->
+  </div>
+</div>
 <section id="contributing">
   <div class="wrap">
     <h2>Contributing</h2>
     <p class="sub">Arshu Launcher is free and open source under the <a href="license.html">0BSD License</a>. You are free to use, share and change it, even in a paid service.</p>
-    <p><strong>Pull requests are disabled, and code contributions are not accepted.</strong> Only the maintainer changes this repository. If you want to change something:</p>
+    <p><strong>Code contributions are not accepted.</strong> Only the maintainer changes this repository. If you want to change something:</p>
     <ol>
       <li><strong>Fork</strong> the repository and make the change in your fork.</li>
       <li>Open an <a href="https://github.com/Arshu/ArshuLauncher/issues">issue</a> with a link to your fork, so others can find it. You can also use an issue to suggest a feature or report a problem.</li>

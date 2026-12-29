@@ -25,8 +25,6 @@ Code checks of 2026-12-25: shape, proof and function shape all pass: [report](Ve
 account or subscription; the launcher adds no cost). Changes are listed in the
 [commit history](https://github.com/Arshu/ArshuLauncher/commits/main).
 
-*Active Browsing · Active Learning · Active Testing.*
-
 ![In Claude Desktop the user asks for the launcher; the app moves to the left half of the screen and the shared browser opens on the right half](assets/launcher-app-opens.gif)
 
 ![In the same session the assistant opens Hacker News in the shared browser, with the AI cost bar at the bottom](assets/launcher-app-browser.gif)
@@ -154,7 +152,7 @@ from the clone's folder (these need .NET too).
 - [FEATURE.md](docs/FEATURE.md): everything it can do, explained simply.
 - [RECIPES.md](docs/RECIPES.md): prompts to copy for testing and reviewing a site.
 - Example skills: [arshu-hackernews](https://hackernews.arshucs.com/) (Active Browsing),
-  [Local AI Learning](https://localai.arshucs.com/) (Active Learning) and
+  [Local AI Learning](https://localai.arshucs.com/) and [Edge AI Learning](https://edgeai.arshucs.com/) (Active Learning), and
   [arshu-launcher-verify](https://launcherverify.arshucs.com/) (Active Testing). See [USAGE.md → Optional skills](docs/USAGE.md#optional-skills).
 - [LICENSE](LICENSE): 0BSD, free to use, share and change.
 
