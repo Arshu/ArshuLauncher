@@ -73,5 +73,5 @@ the user says `install <name>` (at any point, also instead of answering the ques
 
 Run from a harness, the launcher opens no terminal and no new harness: `{{launch --harness claude}}` (or `codex`, `pi`,
 which also installs `arshu-browser` for it) opens the shared browser beside this terminal and returns. `--position` and
-`--ratio` place them; when this terminal's window cannot be moved, the browser takes the whole work area. Run the
+`--ratio` place them; when this terminal's window cannot be moved, the browser takes its share of the screen alone. Run the
 launcher directly, not through a `.bat` wrapper: its `pause` would hang your shell. Then drive it with `arshu-browser`.

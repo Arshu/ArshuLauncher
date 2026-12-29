@@ -1373,6 +1373,15 @@ static partial class SkillCatalogAST
         /// `Folder`: the hex of the export folder an export names. `Stamp`: the time of the click of a zip request, so that a second click is a request of its own.</remarks>
         public sealed record PageRequest(string Name, string Code, bool Remove = false, string Verb = "", string Pin = "", string Folder = "", string Stamp = "");
 
+        /// <summary>What a request of the page is: a Load button, a click on a row (answered with a question), the link of that question, or a link
+        /// whose code is out of date (lean4 PageClick).</summary>
+        internal enum PageClick { Load, Ask, Confirmed, Stale }
+
+        /// <summary>Which click a request is; `asked` says whether its code is the code of the question asked. A Load button needs no code (lean4
+        /// skillCatalogClick).</summary>
+        internal static PageClick Click(PageRequest request, bool asked) =>
+            request.Verb == LoadWord ? PageClick.Load : request.Code.Length == 0 ? PageClick.Ask : asked ? PageClick.Confirmed : PageClick.Stale;
+
         /// <summary>The key the page and the launcher name a request by: the skill, a colon and the code.</summary>
         public static string RequestKey(PageRequest request) =>
             request.Verb.Length == 0 ? (request.Remove ? $"{RemoveWord}:" : "") + $"{request.Name}:{request.Code}" : $"{request.Verb}:{request.Name}:{request.Pin}:{request.Folder}:{request.Stamp}:{request.Code}";
@@ -3536,12 +3545,12 @@ static class SkillDownloadIOAST
             string key = SkillCatalog.RequestKey(request);
             string codeName = CodeName(request);
             var others = state.Codes.Where(asked => asked.Name != codeName).ToList();
-            if (request.Verb == SkillCatalog.LoadWord)
+            switch (SkillCatalog.Click(request, CodeAsked(state, codeName, request.Code)))
             {
+            case SkillCatalog.PageClick.Load:
                 write(SkillCatalog.AnswerHtml(request, host.Load?.Invoke(request.Name) ?? $"Tell the assistant: load {request.Name}"));
                 return state with { Shown = key };
-            }
-            if (request.Code.Length == 0)
+            case SkillCatalog.PageClick.Ask:
             {
                 (string? Question, string Text) asked;
                 // A folder dialog waits for the user: the page is told so first, or it would give up on an answer.
@@ -3563,16 +3572,16 @@ static class SkillDownloadIOAST
                 write(QuestionHtml(request, question, code));
                 return new PageAsked(key, others.Prepend((codeName, code)).ToList());
             }
-            if (CodeAsked(state, codeName, request.Code))
-            {
+            case SkillCatalog.PageClick.Confirmed:
                 write(SkillCatalog.WaitHtml(request));
                 write(SkillCatalog.AnswerHtml(request, request.Verb.Length > 0 ? host.ShareDo?.Invoke(request) ?? ZipNotTaken
                     : request.Remove ? PageRemove(host.Place, host.WorkspaceDir, request.Name, host.Carried)
                     : PageInstall(host.Place, request.Name, host.Facts)));
                 return new PageAsked(key, others);
+            default:
+                write(SkillCatalog.AnswerHtml(request, StaleText(request)));
+                return state with { Shown = key };
             }
-            write(SkillCatalog.AnswerHtml(request, StaleText(request)));
-            return state with { Shown = key };
         }
 
         /// <summary>Answers the first request of the tab list (`tabs`) that the page does not show the answer to; the state as it was when there
@@ -6148,9 +6157,10 @@ static class LaunchWatchAST
     internal static string WatchPageReady(string tag, string pageFile, int port) =>
         $"[{tag}] watching the first page {pageFile} (DevTools 127.0.0.1:{port}); it ends when the session's browser closes.";
 
-    /// <summary>The line the watch prints when the session's browser has closed (lean4 watchPageEnded).</summary>
+    /// <summary>The line the watch prints when another watcher already holds the session folder (lean4 watchPageTaken).</summary>
     internal static string WatchPageTaken(string tag) => $"[{tag}] the first page is already watched.";
 
+    /// <summary>The line the watch prints when the session's browser has closed (lean4 watchPageEnded).</summary>
     internal static string WatchPageEnded(string tag) => $"[{tag}] the session's browser closed: the first page is no longer watched.";
 
     /// <summary>Whether the browser answers on its DevTools port (lean4 watchPageAlive).</summary>
@@ -6244,6 +6254,13 @@ static class LaunchLoadAST
 
     internal static string LoadTypedText(string prompt) => $"Typed into your terminal: {prompt} - press Enter there to load it.";
 
+    /// <summary>The SKILL.md of the launcher's skills folder, when it is there (lean4 loadFoundFile).</summary>
+    internal static string? LoadFoundFile(string file, bool found) => found ? file : null;
+
+    /// <summary>What the page says after the typing: the typed command, or the system's error with what to tell the assistant (lean4 loadOutcomeText).</summary>
+    internal static string LoadOutcomeText(string name, string prompt, uint error) =>
+        error == 0 ? LoadTypedText(prompt) : $"Could not type into the terminal (error {error}). {LoadTellText(name)}";
+
     /// <summary>A click of Load: types the skill's load command into the noted console and says what happened (lean4 loadSkill).</summary>
     internal static string LoadSkill(string workspaceDir, string skillsFolder, string deskDir, string sessionFile, string name)
     {
@@ -6253,9 +6270,9 @@ static class LaunchLoadAST
         string harness = StatusPageHarness(File.ReadAllText(sessionFile));
         bool inHarness = File.Exists(CombineAll(new[] { workspaceDir, LoadHarnessFolder(harness), "skills", name, "SKILL.md" }));
         string file = CombineAll(new[] { skillsFolder, name, "SKILL.md" });
-        string prompt = LoadPrompt(harness, name, inHarness, File.Exists(file) ? file : null);
+        string prompt = LoadPrompt(harness, name, inHarness, LoadFoundFile(file, File.Exists(file)));
         uint error = TypeIntoConsole(pid, prompt);
-        return error == 0 ? LoadTypedText(prompt) : $"Could not type into the terminal (error {error}). {LoadTellText(name)}";
+        return LoadOutcomeText(name, prompt, error);
     }
 
     /// <summary>The process of the harness this launcher runs inside: the nearest in the chain that carries a harness's name (node: pi).</summary>
@@ -9122,8 +9139,8 @@ static class PathFullAST
 /// that missing starts the harness in the launcher's own console on arshu-launcher-install (a bootstrap) instead.
 ///
 /// A launch opens no second terminal unless asked to. Inside a harness (CallingHarness), or started by any other program (input that
-/// is no console), the caller's harness is the session's: the browser opens beside its terminal, or over the whole work
-/// area when that window cannot be moved, nothing else starts, and what is missing is printed with its fix. A named
+/// is no console), the caller's harness is the session's: the browser opens beside its terminal, or alone in its share of the
+/// work area when that window cannot be moved, nothing else starts, and what is missing is printed with its fix. A named
 /// harness only says whose skills folder gets the embedded skills; it need not be on PATH. From a plain terminal the
 /// harness starts in that terminal, beside the browser. --newterminal opens a terminal of its own instead, and so does a
 /// harness named inside another one, whose terminal then stays where it is.
@@ -9563,7 +9580,7 @@ class RunArshuLauncher
             Rect terminalArea = default, browserArea = default;
             if (placeWindows && !opensTerminal && moveCaller == null)
             {
-                browserArea = work;
+                Layout(work, position, layoutTerminal, layoutBrowser, out _, out browserArea);
                 Console.WriteLine($"[arshu-launcher] work area {work.Right - work.Left}x{work.Bottom - work.Top} at {work.Left},{work.Top}: the browser alone ({callerWhy})");
             }
             else if (placeWindows)
@@ -11233,7 +11250,7 @@ is needed; runArshuLauncher.json is created there on the first session.
   --newterminal          open a terminal of its own running the harness. Without it no second terminal opens: inside a
                          harness (claude, codex, pi), or started by any other program (input that is no console), that
                          harness is the session's and the browser opens beside its terminal (--position, --ratio; the
-                         whole work area when that window cannot be moved), so --skill, --skillargs and --group are refused and
+                         its share alone when that window cannot be moved), so --skill, --skillargs and --group are refused and
                          --harness is not needed there (from a program it only overrides whose skills folder gets the skills; inside a harness,
                          another one named starts in a terminal of its own and the caller's stays where it is). From a plain terminal the harness
                          starts right there, and its exit ends the session.
