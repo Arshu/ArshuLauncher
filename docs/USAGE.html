@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to use Arshu Launcher · Arshu Launcher</title>
-<meta name="description" content="How Arshu Launcher is verified, in plain words: what was checked, how, and what the results are.">
+<meta name="description" content="How to start and use Arshu Launcher, and fixes for common problems.">
 <link rel="stylesheet" href="../assets/pages.css">
 </head>
 <body>
@@ -14,8 +14,7 @@
 </div></header>
 <main class="wrap doc">
 <h1 id="how-to-use-arshu-launcher">How to use Arshu Launcher</h1>
-<p>This guide shows how to <strong>use</strong> the launcher once it is installed. To install it (the assistant, .NET, a browser, Node.js, for each computer),
-see <a href="INSTALL.html">INSTALL.md</a>. It assumes you have never used a terminal before.</p>
+<p>How to use the launcher. To install it, see <a href="INSTALL.html">INSTALL.md</a>.</p>
 <ul>
 <li><a href="#start-a-session">Start a session</a></li>
 <li><a href="#work-with-the-assistant">Work with the assistant</a></li>
@@ -400,7 +399,7 @@ one for each way to use it. Each lives in a repository of its own. Pick one on t
 </tr>
 </tbody>
 </table></div>
-<p>Both need Node.js 20+ (and <code>arshu-browser</code> sets up Playwright when you ask). Active Testing, <a href="https://launcherverify.arshucs.com/">arshu-launcher-verify</a>, is shared on request.</p>
+<p>All three need Node.js 20+ (and <code>arshu-browser</code> sets up Playwright when you ask). Active Testing, <a href="https://launcherverify.arshucs.com/">arshu-launcher-verify</a>, is shared on request.</p>
 <p>A skill is installed from the catalog, or from an address and a SHA-256 you were given (<code>--install-skill &lt;url&gt;@sha256:&lt;hex&gt;</code>); <code>--update-skill &lt;name&gt;</code> and
 <code>--remove-skill &lt;name&gt;</code> update and remove one. Each asks you first, and each opens no session.</p>
 <p>To use a skill of your own, add it to <code>runArshuLauncher.json</code> (<code>&quot;Skills&quot;: { &quot;&lt;name&gt;&quot;: &quot;&lt;path of its SKILL.md&gt;&quot; }</code>, the path as

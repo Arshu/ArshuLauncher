@@ -29,8 +29,6 @@ browser while you watch, and you can click in the window yourself at any time. R
 ## Tips
 
 - Ask for **one step at a time** when you want to watch; ask for the **whole flow** when you want a result.
-- Every click is checked: a button that does nothing, a page error or a pop-up is reported, not skipped. Ask the
-  assistant what it checked after a step.
 - Use `dotnet run runArshuLauncher.cs -- --doctor` (program file: `./runArshuLauncher --doctor`) if the browser does not open, and see [USAGE.md](USAGE.md#if-something-goes-wrong).
 
 More about the features: [FEATURE.md](FEATURE.md).

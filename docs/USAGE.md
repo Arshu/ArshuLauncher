@@ -1,7 +1,6 @@
 # How to use Arshu Launcher
 
-This guide shows how to **use** the launcher once it is installed. To install it (the assistant, .NET, a browser, Node.js, for each computer),
-see [INSTALL.md](INSTALL.md). It assumes you have never used a terminal before.
+How to use the launcher. To install it, see [INSTALL.md](INSTALL.md).
 
 - [Start a session](#start-a-session)
 - [Work with the assistant](#work-with-the-assistant)
@@ -224,7 +223,7 @@ dotnet run runArshuLauncher.cs -- --harness claude --skill <name>
 | `arshu-local-ai` | Active Learning | A hands-on lesson: run, measure and serve a language model on an NVIDIA, Intel, AMD or Apple GPU (your PC, over SSH or on RunPod), each step run and checked. Windows 11. | [localai.arshucs.com](https://localai.arshucs.com/) · [repository](https://github.com/Arshu/arshu-local-ai) |
 | `arshu-edge-ai` | Active Learning | A hands-on lesson: serve, measure and route a language model with vLLM on a rented NVIDIA RunPod pod, which costs money. | [edgeai.arshucs.com](https://edgeai.arshucs.com/) · [repository](https://github.com/Arshu/arshu-edge-ai) |
 
-Both need Node.js 20+ (and `arshu-browser` sets up Playwright when you ask). Active Testing, [arshu-launcher-verify](https://launcherverify.arshucs.com/), is shared on request.
+All three need Node.js 20+ (and `arshu-browser` sets up Playwright when you ask). Active Testing, [arshu-launcher-verify](https://launcherverify.arshucs.com/), is shared on request.
 
 A skill is installed from the catalog, or from an address and a SHA-256 you were given (`--install-skill <url>@sha256:<hex>`); `--update-skill <name>` and
 `--remove-skill <name>` update and remove one. Each asks you first, and each opens no session.

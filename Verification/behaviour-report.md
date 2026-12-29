@@ -6,16 +6,14 @@ This is the check you could do yourself, if you had the time: use the software a
 
 ## Result
 
-- **Screen recordings and scenarios:** 0 of 0 passed. See [the recordings](README.md) and [Tests](tests-report.md).
+- **Screen recordings:** being re-made.
 - **Automated tests:** 4,608 of 4,621 passed, 0 failed, 13 skipped. See [Tests](tests-report.md).
 
 ## The two parts
 
 ### 1. Visual verification: watch it work
 
-Each feature of the Launcher is run for real: it opens a terminal and a browser side by side, a person (or an assistant) asks it to do something, and the whole screen is recorded. A scenario passes only when the result on screen matches what was expected. The same scenarios are run on **Windows 11, macOS and Ubuntu Linux**, with each of the three assistants the Launcher supports (Claude Code, Codex and pi).
-
-[Open the recordings](README.md): one row for each scenario, with what it shows, whether it passed, and the date.
+Each feature of the Launcher is run for real: it opens a terminal and a browser side by side, a person (or an assistant) asks it to do something, and the whole screen is recorded. A scenario passes only when the result on screen matches what was expected.
 
 ### 2. Tests: let the computer check, thousands of times
 

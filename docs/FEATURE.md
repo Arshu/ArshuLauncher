@@ -45,7 +45,7 @@ It can also read the page, count things, take a **screenshot**, open and close t
 
 ## 5. Review a website together
 
-Ask for a **Arshu review** of a page or a flow, for example *"walk through the sign-up with me"*:
+Ask for a **review** of a page or a flow, for example *"walk through the sign-up with me"*:
 
 1. you agree what to check (the address, the steps, the test account);
 2. the assistant does **one step at a time**, shows you the result and waits for your comments;
@@ -82,12 +82,7 @@ when a session starts:
 
 ## 9. Example skills: browse, learn, test (optional)
 
-A skill tells the assistant what to do in the two windows. The launcher's catalog has a free example for each way to use it,
-each in a repository of its own: **Active Browsing** with
-[arshu-hackernews](https://hackernews.arshucs.com/) (options on Hacker News while you read, read-only, the AI cost
-on screen) and **Active Learning** with [Local AI Learning](https://localai.arshucs.com/) (a lesson the assistant runs and
-checks on your own GPU). **Active Testing**, [arshu-launcher-verify](https://launcherverify.arshucs.com/), is shared on request. Install one from the launcher's first page; see
-[USAGE.md](USAGE.md#optional-skills).
+Free examples for browsing and learning, and a testing skill on request: see [USAGE.md](USAGE.md#optional-skills).
 
 ## Good to know
 

@@ -1,9 +1,6 @@
 # Install Arshu Launcher: what it needs, for each computer
 
-This page is plain text on purpose: no pictures, so nothing on it goes out of date when an app changes its screens. It is written for two readers.
-
-- **An AI assistant** (Claude Desktop, Codex Desktop, Claude Code, Codex, pi) that a person asked to install the launcher: follow it, section by section.
-- **A person who prefers to do it by hand** in a terminal: the same steps, as commands.
+For an AI assistant asked to install the launcher, or a person doing it by hand.
 
 Last checked: 2026-12-18 on Windows 11. The macOS and Linux sections are not yet checked on a clean machine.
 
