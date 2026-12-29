@@ -25,7 +25,7 @@ source is not published. What the published Launcher does on screen is in the [v
 | Measure | Value |
 |---|---|
 | Lean4 functions with a C# counterpart of the same name | 21 of 43 (the rest are library substitutes or C) |
-| C# methods with no Lean4 function (host code) | 1475 of 1496 |
+| C# methods with no Lean4 function (host code) | 1493 of 1514 |
 
 ## Open improvements, all tools
 
@@ -36,4 +36,4 @@ source is not published. What the published Launcher does on screen is in the [v
 | I3 | Complex effect defs that call no pure def of the port (logic inside effect code) | 4 |
 | I4 | Effect defs of a risky kind (network, file system, process) that no test pins | 10 |
 | I6 | Effect defs with a decision on pure values still inline (a connective, an if or match used as a value, a comparison of two values gating an effect, an if inside a string interpolation; on a line with no effect bind), not already in I3 | 2 |
-| L5 | csharp methods whose parameters differ from their lean4 def (count, names or order) | 289 |
+| L5 | csharp methods whose parameters differ from their lean4 def (count, names or order) | 288 |

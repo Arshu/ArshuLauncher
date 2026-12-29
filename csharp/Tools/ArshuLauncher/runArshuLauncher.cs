@@ -1229,6 +1229,12 @@ static partial class SkillCatalogAST
         /// <summary>The Uninstall button of an installed row that can be removed (owner 2026-12-15): once removed, the skill is offered in Remote again.</summary>
         public static string UninstallButton(string name) => $"<a class=\"act quiet\" href=\"{WebUtility.HtmlEncode(RemoveHref(name))}\">Uninstall</a>";
 
+        /// <summary>The query word of the Load button's request.</summary>
+        public const string LoadWord = "load";
+
+        /// <summary>The Load button of a usable skill (owner 2026-12-29): the launcher types the skill's load command into the session's terminal.</summary>
+        public static string LoadButton(string name) => $"<a class=\"act\" data-load=\"{WebUtility.HtmlEncode(name)}\" href=\"{WebUtility.HtmlEncode($"?{LoadWord}={name}")}\">Load</a>";
+
         /// <summary>What a row offers, as buttons and one short sentence: an update's command; the words that load a usable skill, with Uninstall when it
         /// can be removed; Reinstall for a skill whose files are missing; a default download that the next start adds; Install for a free skill; the
         /// request mail of an email skill, or that it cannot be requested. The commands are the row's Details (How).</summary>
@@ -1238,7 +1244,7 @@ static partial class SkillCatalogAST
             if (row.Update)
                 return $"<span>An update is ready. Run <code>{WebUtility.HtmlEncode(launch)} --update-skill {WebUtility.HtmlEncode(entry.Name)}</code></span>";
             if (row.Usable)
-                return $"<span>Ready. Tell the assistant: <code>load {WebUtility.HtmlEncode(entry.Name)}</code></span>" + (row.Removable ? UninstallButton(entry.Name) : "");
+                return $"<span>Ready. Tell the assistant: <code>load {WebUtility.HtmlEncode(entry.Name)}</code></span>" + LoadButton(entry.Name) + (row.Removable ? UninstallButton(entry.Name) : "");
             switch (entry.Access)
             {
                 case SkillAccess.Email:
@@ -1349,6 +1355,16 @@ static partial class SkillCatalogAST
             "    .field { margin-top: 12px; font-size: 14px; } .field label, .field .label { display: block; margin-bottom: 4px; }\n" +
             "    .field input { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
             "    @media (max-width: 600px) { a.act, button.act, .field input { min-height: 44px; } .field input { flex-basis: 100%; } }\n" +
+            "    [hidden] { display: none !important; }\n" +
+            "    .tabs { display: flex; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--muted); position: sticky; top: 0; background: var(--bg); }\n" +
+            "    .tabs button { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 16px; cursor: pointer; }\n" +
+            "    .tabs button[aria-selected=\"true\"] { color: var(--fg); border-bottom-color: #2e7d32; }\n" +
+            "    .chips { display: flex; flex-wrap: wrap; gap: 8px; }\n" +
+            "    .chips button, button.copy { font: inherit; font-size: 13px; background: transparent; color: var(--fg); border: 1px solid var(--muted); border-radius: 14px; padding: 3px 12px; cursor: pointer; }\n" +
+            "    .chips button[aria-pressed=\"true\"] { background: #2e7d32; border-color: #2e7d32; color: #fff; }\n" +
+            "    button.copy { border-radius: 6px; padding: 2px 10px; }\n" +
+            "    li.skill .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n" +
+            "    li.skill:has(details[open]) .desc { -webkit-line-clamp: unset; }\n" +
             "  </style>\n";
 
         /// <summary>A request of the page: the skill, and the code of the question it answers ("" for a click on a row).</summary>
@@ -1386,10 +1402,11 @@ static partial class SkillCatalogAST
             string imported = QueryValue(pairs, ImportWord);
             string listed = QueryValue(pairs, ListWord);
             string chosen = QueryValue(pairs, ChooseWord);
+            string loaded = QueryValue(pairs, LoadWord);
             string verb = install.Length > 0 || removal.Length > 0 ? "" : exported.Length > 0 ? ExportWord : imported.Length > 0 ? ImportWord
-                : listed.Length > 0 ? ListWord : chosen.Length > 0 ? ChooseWord : "";
+                : listed.Length > 0 ? ListWord : chosen.Length > 0 ? ChooseWord : loaded.Length > 0 ? LoadWord : "";
             string name = install.Length > 0 ? install : removal.Length > 0 || verb.Length == 0 ? removal : verb == ExportWord ? exported : verb == ImportWord ? imported
-                : verb == ListWord ? listed : chosen;
+                : verb == ListWord ? listed : verb == LoadWord ? loaded : chosen;
             bool remove = install.Length == 0 && verb.Length == 0;
             string pin = verb == ImportWord ? QueryValue(pairs, PinWord) : "";
             string folder = verb == ExportWord ? QueryValue(pairs, ToWord) : "";
@@ -1512,7 +1529,8 @@ static partial class SkillCatalogAST
             "  (function () {\n" +
             "    var q = new URLSearchParams(location.search), name = q.get('install'), verb = '', rm = !name, p = document.getElementById('arshu-prompt'), ask = document.getElementById('arshu-ask');\n" +
             "    if (rm) name = q.get('remove');\n" +
-            "    if (!name) { verb = ['export', 'import', 'list', 'choose'].filter(function (v) { return q.get(v); })[0] || ''; name = verb ? q.get(verb) : ''; rm = rm && !verb; }\n" +
+            "    if (!name) { verb = ['export', 'import', 'list', 'choose', 'load'].filter(function (v) { return q.get(v); })[0] || ''; name = verb ? q.get(verb) : ''; rm = rm && !verb; }\n" +
+            "    document.addEventListener('click', function (e) { var l = e.target.closest ? e.target.closest('a[data-load]') : null; if (l) { e.preventDefault(); location.search = 'load=' + l.getAttribute('data-load') + '&at=' + Date.now().toString(36); } });\n" +
             "    if (!name) { if (p) p.hidden = true; return; }\n" +
             "    var key = verb ? verb + ':' + name + ':' + (verb === 'import' ? q.get('pin') || '' : '') + ':' + (verb === 'export' ? q.get('to') || '' : '') + ':' + (q.get('at') || '') + ':' + (q.get('confirm') || '') : (rm ? 'remove:' : '') + name + ':' + (q.get('confirm') || ''), shown = !!p && p.getAttribute('data-key') === key;\n" +
             "    if (shown) {\n" +
@@ -1563,7 +1581,7 @@ static partial class SkillCatalogAST
 
         /// <summary>The Export button of a skill: the page itself with the export request (owner 2026-12-22; lean4 skillCatalogExportButton).</summary>
         public static string ExportButton(string name) =>
-            $"<a class=\"act\" href=\"{WebUtility.HtmlEncode($"?{ExportWord}={name}")}\" data-verb=\"{ExportWord}\" data-name=\"{WebUtility.HtmlEncode(name)}\">{WebUtility.HtmlEncode(name)}</a>";
+            $"<a class=\"act quiet\" href=\"{WebUtility.HtmlEncode($"?{ExportWord}={name}")}\" data-verb=\"{ExportWord}\" data-name=\"{WebUtility.HtmlEncode(name)}\">{WebUtility.HtmlEncode(name)}</a>";
 
         /// <summary>The script of the share block. A folder or a zip's path travels as the hex of its UTF-8 (the words of a request are lower-case letters, digits and
         /// hyphens), the SHA-256 the sender gave as it is when it is 64 hex digits; every request carries the time of its click. The folder boxes are
@@ -1637,19 +1655,92 @@ static partial class SkillCatalogAST
         /// <summary>The rows of the section's four groups (lean4 SkillGroups).</summary>
         public sealed record SkillGroups(IReadOnlyList<SkillRow> Embedded, IReadOnlyList<SkillRow> Installed, IReadOnlyList<SkillRow> Locals, IReadOnlyList<SkillRow> Remotes);
 
-        /// <summary>The section: Feedback at the top, then the four groups (remote, installed, local, embedded). `head` is what it is headed by;
+        /// <summary>The tab bar of the section, shown by TabsScript (lean4 skillCatalogTabsHtml).</summary>
+        public const string TabsHtml =
+            "  <nav id=\"arshu-tabs\" class=\"tabs\" role=\"tablist\" hidden><button type=\"button\" role=\"tab\" data-tab=\"skills\">Skills</button><button type=\"button\" role=\"tab\" data-tab=\"share\">Share</button><button type=\"button\" role=\"tab\" data-tab=\"help\">Help</button></nav>\n";
+
+        /// <summary>The filters of the Skills tab, shown by TabsScript (lean4 skillCatalogChipsHtml).</summary>
+        public const string ChipsHtml =
+            "  <div id=\"arshu-chips\" class=\"chips\" hidden><button type=\"button\" data-f=\"all\">All</button><button type=\"button\" data-f=\"installed\">Installed</button><button type=\"button\" data-f=\"available\">Available</button><button type=\"button\" data-f=\"builtin\">Built-in</button></div>\n";
+
+        /// <summary>The script of the tabs, the filters and the Copy buttons; without it every tab shows, one below the other (lean4 skillCatalogTabsScript).</summary>
+        public const string TabsScript =
+            "  <script>\n" +
+            "  (function () {\n" +
+            "    var nav = document.getElementById('arshu-tabs'), chips = document.getElementById('arshu-chips');\n" +
+            "    if (!nav || !chips) return;\n" +
+            "    function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }\n" +
+            "    function store(k, v) { if (v === undefined) return sessionStorage.getItem(k) || ''; sessionStorage.setItem(k, v); return ''; }\n" +
+            "    function tab(id) {\n" +
+            "      all('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === id)); });\n" +
+            "      all('[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== id; });\n" +
+            "      store('arshu-tab', id);\n" +
+            "    }\n" +
+            "    function filter(f) {\n" +
+            "      all('[data-f]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-f') === f)); });\n" +
+            "      all('[data-kind]').forEach(function (g) { g.hidden = f !== 'all' && g.getAttribute('data-kind') !== f; });\n" +
+            "      store('arshu-filter', f);\n" +
+            "    }\n" +
+            "    all('[data-f]').forEach(function (b) {\n" +
+            "      var f = b.getAttribute('data-f'), n = all(f === 'all' ? '[data-kind] li.skill' : '[data-kind=\"' + f + '\"] li.skill').length;\n" +
+            "      b.textContent += ' (' + n + ')';\n" +
+            "    });\n" +
+            "    var steps = document.querySelector('body > ol'), help = document.querySelector('[data-pane=\"help\"]');\n" +
+            "    if (steps && help) help.insertBefore(steps, help.firstChild);\n" +
+            "    all('li.skill').forEach(function (li) {\n" +
+            "      var warn = li.querySelector(':scope > .warn'), head = li.querySelector('.head'), more = li.querySelector('details.more');\n" +
+            "      if (!warn || !head || !more) return;\n" +
+            "      var tag = document.createElement('span');\n" +
+            "      tag.className = 'tag warn';\n" +
+            "      tag.textContent = 'runs code';\n" +
+            "      tag.title = warn.textContent;\n" +
+            "      head.appendChild(tag);\n" +
+            "      more.appendChild(warn);\n" +
+            "    });\n" +
+            "    all('.get code').forEach(function (code) {\n" +
+            "      var button = document.createElement('button');\n" +
+            "      button.type = 'button';\n" +
+            "      button.className = 'copy';\n" +
+            "      button.textContent = 'Copy';\n" +
+            "      button.addEventListener('click', function () {\n" +
+            "        var failed = function () { button.textContent = 'Copy failed'; };\n" +
+            "        if (!navigator.clipboard) { failed(); return; }\n" +
+            "        navigator.clipboard.writeText(code.textContent).then(function () { button.textContent = 'Copied'; }, failed);\n" +
+            "      });\n" +
+            "      code.insertAdjacentElement('afterend', button);\n" +
+            "    });\n" +
+            "    all('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.getAttribute('data-tab')); }); });\n" +
+            "    all('[data-f]').forEach(function (b) { b.addEventListener('click', function () { filter(b.getAttribute('data-f')); }); });\n" +
+            "    var q = new URLSearchParams(location.search);\n" +
+            "    var share = ['export', 'import', 'list', 'choose'].some(function (v) { return q.get(v); });\n" +
+            "    nav.hidden = false;\n" +
+            "    chips.hidden = false;\n" +
+            "    tab(share ? 'share' : q.get('install') || q.get('remove') ? 'skills' : store('arshu-tab') || 'skills');\n" +
+            "    filter(store('arshu-filter') || 'all');\n" +
+            "  })();\n" +
+            "  </script>\n";
+
+        /// <summary>The section: the tabs Skills (installed, local, remote, embedded), Share and Help (Feedback). `head` is what it is headed by;
         /// `localNote` what the local group says under its heading (LocalNote).</summary>
 public static string Section(SectionHead head, SkillGroups groups, string localNote, RemoteState remote)
         {
             var (launch, feedbackLink, facts) = head;
             var (embedded, installed, locals, remotes) = groups;
-            return SectionStart + Style + AskHtml + FeedbackHtml(launch, feedbackLink) +
-            GroupHtml(launch, facts, "Remote Skills", RemoteText(remote), remotes) +
+            return SectionStart + Style + AskHtml + TabsHtml +
+            "  <div data-pane=\"skills\">\n" + ChipsHtml +
+            "  <div data-kind=\"installed\">\n" +
             GroupHtml(launch, facts, "Installed Skills", InstalledNote, installed) +
             GroupHtml(launch, facts, "Local Skills", localNote, locals) +
-            ShareHtml(installed.Concat(locals).Where(row => row.Usable).Select(row => row.Entry.Name).ToList()) +
+            "  </div>\n  <div data-kind=\"available\">\n" +
+            GroupHtml(launch, facts, "Remote Skills", RemoteText(remote), remotes) +
+            "  </div>\n  <div data-kind=\"builtin\">\n" +
             GroupHtml(launch, facts, "Embedded Skills", "Built into the launcher.", embedded) +
-            Script + SectionEnd;
+            "  </div>\n  </div>\n  <div data-pane=\"share\">\n" +
+            ShareHtml(installed.Concat(locals).Where(row => row.Usable).Select(row => row.Entry.Name).ToList()) +
+            "  </div>\n  <div data-pane=\"help\">\n" +
+            FeedbackHtml(launch, feedbackLink) +
+            "  </div>\n" +
+            Script + TabsScript + SectionEnd;
         }
 
         /// <summary>An update note of the first page (slice 5): what it is about (a launcher file or a skill), the words, a download link ("" for
@@ -2843,7 +2934,8 @@ static class SkillDownloadIOAST
         /// answers it (SkillZipIO.PageAsk), which this module cannot include. `ShareDo`: the zip request a question was answered for (the import): what the page says
         /// afterwards. Null: the page takes no zip requests.</remarks>
         public sealed record PageHost(CatalogPlace Place, string WorkspaceDir, IReadOnlyList<string> Carried, IReadOnlyList<(string Name, string Value)> Facts,
-            Func<SkillCatalog.PageRequest, (string? Question, string Text)>? ShareAsk = null, Func<SkillCatalog.PageRequest, string>? ShareDo = null);
+            Func<SkillCatalog.PageRequest, (string? Question, string Text)>? ShareAsk = null, Func<SkillCatalog.PageRequest, string>? ShareDo = null,
+            Func<string, string>? Load = null);
 
         /// <summary>What a page host that takes no zip requests says of one (the default of lean4 PageHost.shareAsk and shareDo).</summary>
         public const string ZipNotTaken = "This page does not take zip requests.";
@@ -3444,6 +3536,11 @@ static class SkillDownloadIOAST
             string key = SkillCatalog.RequestKey(request);
             string codeName = CodeName(request);
             var others = state.Codes.Where(asked => asked.Name != codeName).ToList();
+            if (request.Verb == SkillCatalog.LoadWord)
+            {
+                write(SkillCatalog.AnswerHtml(request, host.Load?.Invoke(request.Name) ?? $"Tell the assistant: load {request.Name}"));
+                return state with { Shown = key };
+            }
             if (request.Code.Length == 0)
             {
                 (string? Question, string Text) asked;
@@ -6052,6 +6149,8 @@ static class LaunchWatchAST
         $"[{tag}] watching the first page {pageFile} (DevTools 127.0.0.1:{port}); it ends when the session's browser closes.";
 
     /// <summary>The line the watch prints when the session's browser has closed (lean4 watchPageEnded).</summary>
+    internal static string WatchPageTaken(string tag) => $"[{tag}] the first page is already watched.";
+
     internal static string WatchPageEnded(string tag) => $"[{tag}] the session's browser closed: the first page is no longer watched.";
 
     /// <summary>Whether the browser answers on its DevTools port (lean4 watchPageAlive).</summary>
@@ -6089,6 +6188,17 @@ static class LaunchWatchAST
             return 1;
         }
         string deskDir = DirectoryName(sessionFile);
+        // One watcher a session folder: the launcher starts one, and the session's skill may start another.
+        FileStream only;
+        try { only = new FileStream(Combine(deskDir, "watch.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException)
+        {
+            Console.WriteLine(WatchPageTaken(tag));
+            return 0;
+        }
+        using var held = only;
+        // Started by the launcher it has a console of its own, which Load leaves: what it prints goes to a log.
+        if (!Console.IsOutputRedirected) Console.SetOut(new StreamWriter(Combine(deskDir, "watch.log")) { AutoFlush = true });
         string pageFile = Combine(deskDir, "desk.html");
         Console.WriteLine(WatchPageReady(tag, pageFile, port));
         Console.Out.Flush();
@@ -6098,7 +6208,8 @@ static class LaunchWatchAST
             Console.Out.Flush();
         };
         var baseHost = new SkillDownloadIO.PageHost(new SkillCatalogIO.CatalogPlace(tag, remote, builtIn, deskDir, skillsFolder), workspaceDir, carried, facts);
-        var host = baseHost with { ShareAsk = request => SkillZipIO.PageAsk(baseHost, request), ShareDo = request => SkillZipIO.PageDo(baseHost, request) };
+        var host = baseHost with { ShareAsk = request => SkillZipIO.PageAsk(baseHost, request), ShareDo = request => SkillZipIO.PageDo(baseHost, request),
+            Load = name => LaunchLoadAST.LoadSkill(workspaceDir, skillsFolder, deskDir, sessionFile, name) };
         var serving = SkillDownloadIO.PageServe(host, pageFile, FileUri(pageFile),
             () => GetText(port, "/json/list", 2000), () => withSkills(File.ReadAllText(pageFile), deskDir), print);
         // 100000000 looks, a second apart: more than three years.
@@ -6106,6 +6217,121 @@ static class LaunchWatchAST
         finally { SkillDownloadIO.PageStop(serving); }
         Console.WriteLine(WatchPageEnded(tag));
         return 0;
+    }
+}
+
+/// <summary>
+/// The Load button of the first page (owner 2026-12-29). The launcher notes a process of the session's terminal in `console.pid` beside
+/// session.json and starts the page's watcher; a click types the harness's load command into that console without Enter, so the user sends it.
+/// Windows only; anywhere else, and without the note, the page says what to tell the assistant (lean4 ArshuCore.LaunchLoad).
+/// </summary>
+static class LaunchLoadAST
+{
+    internal static string LoadConsoleFile(string deskDir) => Combine(deskDir, "console.pid");
+
+    internal static string? LoadSkillPrefix(string harness) => harness == "claude" ? "/" : harness == "codex" ? "$" : harness == "pi" ? "/skill:" : null;
+
+    internal static string LoadHarnessFolder(string harness) => harness == "claude" ? ".claude" : ".agents";
+
+    /// <summary>What is typed: the harness's command for a skill in its skills folder, else the instruction to read the SKILL.md of the launcher's
+    /// skills folder, else the words that ask the assistant (lean4 loadPrompt).</summary>
+    internal static string LoadPrompt(string harness, string name, bool inHarness, string? skillFile) =>
+        LoadSkillPrefix(harness) is { } command && inHarness ? command + name
+        : skillFile != null ? $"Read the Arshu skill {skillFile} and follow it."
+        : $"load {name}";
+
+    internal static string LoadTellText(string name) => $"Tell the assistant: load {name}";
+
+    internal static string LoadTypedText(string prompt) => $"Typed into your terminal: {prompt} - press Enter there to load it.";
+
+    /// <summary>A click of Load: types the skill's load command into the noted console and says what happened (lean4 loadSkill).</summary>
+    internal static string LoadSkill(string workspaceDir, string skillsFolder, string deskDir, string sessionFile, string name)
+    {
+        if (!OperatingSystem.IsWindows()) return LoadTellText(name);
+        string note = LoadConsoleFile(deskDir);
+        if (!File.Exists(note) || !uint.TryParse(File.ReadAllText(note).Trim(), out uint pid)) return LoadTellText(name);
+        string harness = StatusPageHarness(File.ReadAllText(sessionFile));
+        bool inHarness = File.Exists(CombineAll(new[] { workspaceDir, LoadHarnessFolder(harness), "skills", name, "SKILL.md" }));
+        string file = CombineAll(new[] { skillsFolder, name, "SKILL.md" });
+        string prompt = LoadPrompt(harness, name, inHarness, File.Exists(file) ? file : null);
+        uint error = TypeIntoConsole(pid, prompt);
+        return error == 0 ? LoadTypedText(prompt) : $"Could not type into the terminal (error {error}). {LoadTellText(name)}";
+    }
+
+    /// <summary>The process of the harness this launcher runs inside: the nearest in the chain that carries a harness's name (node: pi).</summary>
+    internal static int? LoadHarnessProcess(IReadOnlyList<(int Pid, string Name)> chain)
+    {
+        foreach (var (pid, name) in chain)
+            if (name is "claude" or "codex" or "pi" or "node") return pid;
+        return null;
+    }
+
+    /// <summary>Notes the terminal's process for the Load button; none: the note of an earlier session is removed (lean4 loadNoteConsole).</summary>
+    internal static void LoadNoteConsole(string deskDir, int? pid)
+    {
+        string note = LoadConsoleFile(deskDir);
+        if (pid is int process) File.WriteAllText(note, process.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        else File.Delete(note);
+    }
+
+    /// <summary>Whether this program has --watch-page: only a launcher does, so a test host that opens a session starts nothing (lean4 loadHasWatcher).</summary>
+    internal static bool LoadHasWatcher(string appName) => appName.StartsWith("runArshuLauncher", StringComparison.Ordinal);
+
+    /// <summary>Starts this program's --watch-page on its own, hidden, so the first page's buttons are answered while the browser is open. It
+    /// inherits no handle of this console. Windows only (lean4 loadStartWatcher).</summary>
+    internal static void LoadStartWatcher(string workspaceDir)
+    {
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not string program) return;
+        if (!LoadHasWatcher(Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]))) return;
+        var start = new ProcessStartInfo(program) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = workspaceDir };
+        if (Path.GetFileNameWithoutExtension(program).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
+        start.ArgumentList.Add("--watch-page");
+        try { Process.Start(start)?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception e) { Console.WriteLine($"[arshu-launcher] the first page's watcher did not start: {e.Message}"); }
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct KeyRecord
+    {
+        [FieldOffset(0)] internal ushort EventType;
+        [FieldOffset(4)] internal int KeyDown;
+        [FieldOffset(8)] internal ushort RepeatCount;
+        [FieldOffset(10)] internal ushort VirtualKey;
+        [FieldOffset(12)] internal ushort ScanCode;
+        [FieldOffset(14)] internal ushort UnicodeChar;
+        [FieldOffset(16)] internal uint ControlKeys;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool FreeConsole();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool WriteConsoleInputW(IntPtr input, KeyRecord[] records, uint count, out uint written);
+
+    /// <summary>Types the text, without Enter, into the input of the console the process is attached to; this process leaves its own console for
+    /// the moment and no window is focused or moved. 0, else the system's error code (lean4 typeIntoConsole).</summary>
+    private static uint TypeIntoConsole(uint pid, string text)
+    {
+        FreeConsole();
+        if (!AttachConsole(pid)) return (uint)Marshal.GetLastWin32Error();
+        uint error = 0;
+        IntPtr input = CreateFileW("CONIN$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        if (input == -1) error = (uint)Marshal.GetLastWin32Error();
+        else
+        {
+            var records = new KeyRecord[text.Length * 2];
+            for (int i = 0; i < records.Length; i++)
+                records[i] = new KeyRecord { EventType = 1, KeyDown = i % 2 == 0 ? 1 : 0, RepeatCount = 1, UnicodeChar = text[i / 2] };
+            if (!WriteConsoleInputW(input, records, (uint)records.Length, out _)) error = (uint)Marshal.GetLastWin32Error();
+            CloseHandle(input);
+        }
+        FreeConsole();
+        return error;
     }
 }
 
@@ -9415,6 +9641,9 @@ class RunArshuLauncher
 
             WriteSession(sessionFile, browser.Id, profileDir, workspaceDir, harness?.Name ?? "", startSkill, skipHarness);
             StartCostBar(workspaceDir, harness?.Name);
+            // Load types into this terminal (the harness runs here), or into the terminal of the harness this ran inside.
+            LaunchLoadAST.LoadNoteConsole(deskDir, hereTerminal ? Environment.ProcessId : skipHarness ? LaunchLoadAST.LoadHarnessProcess(chain) : null);
+            LaunchLoadAST.LoadStartWatcher(workspaceDir);
             // Only an opened session makes its command-line choices the defaults, so a refused run changes nothing.
             // A run that starts no harness does not create the file.
             if (defaultsChanged || (!skipHarness && !File.Exists(defaultsFile)))
@@ -9487,7 +9716,7 @@ class RunArshuLauncher
     static void RemoveSessionFile(string sessionFile)
     {
         try { File.Delete(sessionFile); }
-        catch (IOException e) { Console.WriteLine($"[arshu-launcher] {sessionFile} stays behind: {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine($"[arshu-launcher] {sessionFile} stays behind: {e.Message}"); }
     }
 
     static void WriteSession(string sessionFile, int browserPid, string profileDir, string workspaceDir, string harness, string skill, bool skipHarness)

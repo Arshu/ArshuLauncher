@@ -55,7 +55,7 @@ Do what the user asks, at human pace, in the shared window: they watch every ste
 | Command | Does |
 |---|---|
 | `pages` | the open tabs; `--page <index>` picks one for any command (default: the newest tab) |
-| `open <url>` | show a page: its tab is brought to the front and reloaded, else it opens in a new tab; how a skill opens its page |
+| `open <url>` | show a page: its tab is brought to the front and reloaded, else it opens in a new tab; how a skill opens its page, with `--name <skill name>` so the skill keeps one tab (reused whatever its address, never taken by another skill) |
 | `goto <url>` / `back` / `forward` / `reload` | navigate the chosen tab (`goto` is refused on the first page) |
 | `click`, `dblclick`, `hover`, `check`, `uncheck <selector>` | act on an element |
 | `fill <selector> <text>` / `type <selector> <text>` / `press <key> [selector]` / `select <selector> <value>` / `upload <selector> <file>` | input |

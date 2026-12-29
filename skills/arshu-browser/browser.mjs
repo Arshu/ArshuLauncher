@@ -32,6 +32,7 @@ Setup and state:
 Actions (each reports its effect):
   open <url>                    show a page: the tab that shows it is brought to the front and reloaded, else it opens in a new
                                 tab (the session's first page, desk.html, is never used); use this to open a skill's page
+                                with --name <skill>: the skill keeps one tab, reused whatever its address, and no skill takes another's
   goto <url>                    navigate the chosen tab (refused on the session's first page: use open)
   click <selector>              click (dblclick, hover, check, uncheck likewise)
   fill <selector> <text>        replace a field's text
@@ -60,6 +61,7 @@ Selectors are Playwright selectors: CSS ("#email", "button.primary"), text ("tex
 ("role=button[name='Sign in']"), label ("internal:label=\\"Email\\"i") or XPath ("xpath=//h1").
 Options:
   --cdp <url>                   the browser's DevTools endpoint (default: $ARSHU_CDP, else http://127.0.0.1:$ARSHU_CDP_PORT or 9222)
+  --name <skill>                open: the skill the page belongs to
   --page <index>                the tab (from 'pages'); default: the tab open showed last, else the newest that is not
                                 the session's first page
   --timeout <ms>                how long an action may wait for its element (default 10000)
@@ -83,6 +85,7 @@ function parse(argv) {
     };
     if (a === '--cdp') options.cdp = value();
     else if (a === '--page') options.page = Number(value());
+    else if (a === '--name') options.name = value();
     else if (a === '--timeout') options.timeout = Number(value());
     else if (a === '--settle') options.settle = Number(value());
     else if (a === '--expect-url') options.expect.push(['url', value()]);
@@ -157,14 +160,38 @@ function defaultPage(pages, cdp) {
   return shown || pages.filter((p) => !isFirstPage(p.url())).pop() || pages[pages.length - 1];
 }
 
-/** open: the tab that shows the page (same origin and path) is reloaded; else a tab on this machine with the same path whose
+/** The tab of each named skill on this port: {name: DevTools target id}, beside the last-open file. */
+function namedTabsFile(cdp) {
+  return lastOpenFile(cdp).replace(/\.json$/, '') + '-names.json';
+}
+
+async function targetId(context, page) {
+  const session = await context.newCDPSession(page);
+  try { return (await session.send('Target.getTargetInfo')).targetInfo.targetId; }
+  finally { await session.detach(); }
+}
+
+/** open: a named skill's own tab, whatever it shows now; else the tab that shows the page (same origin and path) is reloaded; else a tab on this machine with the same path whose
  *  server is gone takes the page; else a new tab opens. The first page's tab is never used. */
-async function openPage(context, pages, target, timeout, cdp) {
+async function openPage(context, pages, target, timeout, cdp, name) {
   const wanted = new URL(target);
   const where = (p) => { try { return new URL(p.url()); } catch { return null; } };
-  const candidates = pages.filter((p) => !isFirstPage(p.url()));
-  let page = candidates.find((p) => { const u = where(p); return u && u.origin === wanted.origin && u.pathname === wanted.pathname; });
-  let how = 'reload';
+  let candidates = pages.filter((p) => !isFirstPage(p.url()));
+  const file = namedTabsFile(cdp);
+  const names = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  let own = null;
+  if (name) {
+    const owned = new Set(Object.entries(names).filter(([n]) => n !== name).map(([, id]) => id));
+    const free = [];
+    for (const p of candidates) {
+      const id = await targetId(context, p);
+      if (id === names[name]) own = p;
+      else if (!owned.has(id)) free.push(p);
+    }
+    candidates = free;
+  }
+  let page = own || candidates.find((p) => { const u = where(p); return u && u.origin === wanted.origin && u.pathname === wanted.pathname; });
+  let how = own ? 'own-tab' : 'reload';
   if (!page) {
     for (const p of candidates) {
       const u = where(p);
@@ -172,11 +199,12 @@ async function openPage(context, pages, target, timeout, cdp) {
     }
   }
   if (!page) { page = await context.newPage(); how = 'newtab'; }
-  if (how === 'reload' && page.url() === wanted.href) await page.reload({ timeout });
+  if (how !== 'newtab' && page.url() === wanted.href) await page.reload({ timeout });
   else await page.goto(wanted.href, { timeout });
   await page.bringToFront();
   fs.mkdirSync(path.dirname(lastOpenFile(cdp)), { recursive: true });
   fs.writeFileSync(lastOpenFile(cdp), JSON.stringify({ url: page.url() }));
+  if (name) fs.writeFileSync(file, JSON.stringify({ ...names, [name]: await targetId(context, page) }));
   return { ok: true, action: 'open', how, index: context.pages().indexOf(page), url: page.url(), title: await page.title() };
 }
 
@@ -221,7 +249,7 @@ async function main() {
   }
   if (command === 'open') {
     if (!args[0]) throw new Error('open needs <url>');
-    print(await openPage(context, pages, args[0], options.timeout, options.cdp));
+    print(await openPage(context, pages, args[0], options.timeout, options.cdp, options.name));
     return 0;
   }
   if (pages.length === 0) throw new Error('the browser has no open tab (newtab opens one)');
