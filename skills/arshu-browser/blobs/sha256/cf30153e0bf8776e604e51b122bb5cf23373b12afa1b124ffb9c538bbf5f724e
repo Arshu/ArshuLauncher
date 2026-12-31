@@ -1,6 +1,6 @@
 ---
 name: arshu-browser
-description: Drive the Arshu session's shared browser (Chromium on DevTools port 127.0.0.1:9222) with Playwright together with the user - open pages, click, fill, read and check what changed - for any web app in any project, including an Arshu review of a flow (walk it step by step, validate every action, discuss, fix the code, re-run). Use for "drive the browser", "Arshu browser", "review this page/flow with me", "Arshu review" when no project-specific review skill applies.
+description: Drive the Arshu session's shared browser (Chromium, DevTools address in the session file) with Playwright together with the user - open pages, click, fill, read and check what changed - for any web app in any project, including an Arshu review of a flow (walk it step by step, validate every action, discuss, fix the code, re-run). Use for "drive the browser", "Arshu browser", "review this page/flow with me", "Arshu review" when no project-specific review skill applies.
 ---
 
 # arshu-browser
@@ -12,12 +12,15 @@ launcher started with `--folder`: under that folder; no such file: `Arshu sessio
 Skip it when this conversation already shows that line.
 
 An Arshu session (started by `runArshuLauncher.cs` or `runArshuLauncherWeb.cs`) is this terminal plus a shared
-Chromium-based browser the user watches, with its DevTools protocol on http://127.0.0.1:9222. You drive that window
+Chromium-based browser the user watches, with its DevTools protocol on the session file's `cdp` address. You drive that window
 with Playwright through `browser.mjs`, the helper beside this SKILL.md (in `.claude/skills/arshu-browser/`,
 or `.agents/skills/arshu-browser/` (codex and pi)): one action per call, each printing a JSON report. It
 attaches to the open window and never launches or closes a browser.
 
 ## 0. Ready
+
+The helper takes its address from `--cdp`, else `ARSHU_CDP`, else `ARSHU_CDP_PORT`, else port 9222. When the session
+file's `cdp` is not the one those give, add `--cdp <cdp>` to every call, so you never drive another session's browser.
 
 1. `node <this folder>/browser.mjs status`. It needs Node.js 20 or later, as Playwright does (`node --version`;
    install from nodejs.org, `winget install --id OpenJS.NodeJS.LTS -e`, `brew install node`, or on Debian/Ubuntu
@@ -28,7 +31,7 @@ attaches to the open window and never launches or closes a browser.
    (installs `playwright-core` with npm into `~/.arshu-browser/node`; no browser download, the shared one is used).
 3. `"browser": null`: the launcher opens the browser and starts the harness at the same moment, so the browser can still be
    starting (up to about 30 s on a slow or loaded machine): run `status` again every 5 s for up to 30 s first. Only when it is still null,
-   no Arshu session browser is open: ask the user to start the launcher (or to close whatever else holds port 9222).
+   no Arshu session browser is open: ask the user to start the launcher (or to close whatever else holds the session's DevTools port).
 4. Show the AI cost of the session at the bottom of every page: `node <this folder>/browser.mjs costbar start`. It
    starts a background daemon that injects a thin strip into every page, including the user's own navigation:
    on the left the tool, the browser's DevTools port ("CDP 9222", which tells two sessions apart) and the folder; on the right

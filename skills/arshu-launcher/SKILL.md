@@ -1,6 +1,6 @@
 ---
 name: arshu-launcher
-description: Start an Arshu session by asking the user what to do - load one of the skills configured in runArshuLauncher.json, install the launcher's prerequisites (arshu-launcher-install) or troubleshoot them (arshu-launcher-doctor) - then do it. The arshu-session launcher (runArshuLauncher.cs) starts the harness on this skill when no skill is given.
+description: Start an Arshu session by asking the user what to do - load one of the skills configured in runArshuLauncher.json, install the launcher's prerequisites (arshu-launcher-install) or troubleshoot them (arshu-launcher-doctor) - then do it. The arshu-session launcher starts the harness on this skill when no skill is given.
 ---
 
 # arshu-launcher
@@ -20,9 +20,9 @@ the task ends, or when the user asks, say what it installed or removed (its outp
 see a newly installed skill.
 
 The user opened an Arshu session with the launcher (`{{launch}}`, run from this folder): this
-terminal plus a shared browser whose DevTools protocol answers on http://127.0.0.1:9222. Any browser tool that can
-attach to a running Chromium over CDP (e.g. a Playwright MCP server started with `--cdp-endpoint
-http://127.0.0.1:9222`) acts on the window the user watches. The launcher records the session in
+terminal plus a shared browser whose DevTools protocol answers on the `cdp` address of the session file (below). Any
+browser tool that can attach to a running Chromium over CDP (e.g. a Playwright MCP server started with
+`--cdp-endpoint <that address>`) acts on the window the user watches. Never assume a port. The launcher records the session in
 `<working folder>/.arshu/arshu-launcher/session.json` (`cdp`, `harness`, `skill`). Every session starts on this skill. When it was given arguments, their first word names the skill to load and the rest are
 that skill's arguments: skip the question and do "2. Do it" with that skill. Without arguments, ask what to do, then do it.
 
@@ -44,11 +44,13 @@ in the question text as "not available", never as options.
 
 - A skill named in this skill's arguments: its SKILL.md is at its path in `Skills` of `runArshuLauncher.json`, else
   `skills/<name>/SKILL.md` in the working directory, else the harness's skills folder. Read it and follow it from its start, with
-  the remaining arguments as its arguments. No such file: say so, then ask as in "1. Ask".
+  the remaining arguments as its arguments. No such file: say so, then ask as in "1. Ask". A launcher skill
+  (`arshu-launcher...`) is read from the harness's skills folder only, never from `skills/`: the launcher writes that copy
+  with its own defaults file name.
 - A configured skill: read its SKILL.md and follow it from its start; it asks for its own arguments.
 - `arshu-browser`, `arshu-launcher-install` or `arshu-launcher-doctor`: skills beside this one in the same skills
   folder; load the chosen one and follow it.
-- Something else: do what the user asks, using the shared browser on 127.0.0.1:9222 where it helps.
+- Something else: do what the user asks, using the shared browser (the session file's `cdp`) where it helps.
 
 To skip this question next time, the user passes `--skill <name>` to the launcher (it then becomes `DefaultSkill` in
 `runArshuLauncher.json`).
