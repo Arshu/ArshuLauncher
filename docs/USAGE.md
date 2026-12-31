@@ -199,7 +199,7 @@ First run the check: `dotnet run runArshuLauncher.cs -- --doctor` (program file:
 | `DefaultPosition` / `DefaultRatio` | the layout; `--position` and `--ratio` set them |
 | `Skills` | your own assistant skills: a name and the path of its `SKILL.md` |
 | `DefaultBrowser` | `auto` (finds Chrome, Edge or Chromium), empty (Google Chrome), or the full path of the browser to use |
-| `SkillsRemote` | where the launcher downloads the skills it needs but does not find in its `skills` folder (`arshu-launcher`, `arshu-browser`; the list is `skills.json` there, with the built-in two as the fallback); empty = never download |
+| `SkillsRemote` | where the launcher downloads the skills it needs but does not find in its `skills` folder (`arshu-browser`; the list is `skills.json` there, with a built-in list as the fallback); empty = never download |
 
 If the file gets broken, delete it: the next session creates a fresh one.
 
@@ -209,7 +209,7 @@ start a session again.
 
 ## Optional skills
 
-Besides its own two skills, the launcher's catalog ([`skills/skills.json`](../skills/skills.json)) lists free example skills,
+Besides its own skills, the launcher's catalog ([`skills/skills.json`](../skills/skills.json)) lists free example skills,
 one for each way to use it. Each lives in a repository of its own. Pick one on the launcher's first page (**Install**, and
 **Uninstall** to remove it), or start on it directly, which downloads it the first time:
 

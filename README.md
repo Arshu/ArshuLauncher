@@ -87,7 +87,7 @@ A button that does nothing, a page error or a pop-up is reported, not skipped. Y
 | 4 | **.NET 10 or newer** (the SDK) | runs the launcher from its source file, the way to start it |
 | 5 | *Optional:* **Node.js 20 or newer** | lets the assistant drive the browser |
 
-Install these once ([INSTALL.md](docs/INSTALL.md)). The launcher is **one source file**, [`runArshuLauncher.cs`](csharp/Tools/ArshuLauncher/runArshuLauncher.cs). Its first run downloads two skills, `arshu-launcher` (start menu) and `arshu-browser` (AI cost bar), and lists what is left to fix.
+Install these once ([INSTALL.md](docs/INSTALL.md)). The launcher is **one source file**, [`runArshuLauncher.cs`](csharp/Tools/ArshuLauncher/runArshuLauncher.cs). The start menu skill, `arshu-launcher`, is built into it. Its first run downloads one skill, `arshu-browser` (AI cost bar), and lists what is left to fix.
 
 ## Install: let your AI assistant do it
 
@@ -123,7 +123,7 @@ what it prints.
 
 ## Is it safe?
 
-- The launcher is **one readable file**. It installs nothing by itself except its two skills and a skill you ask for (SHA-256 checked, confirmed first).
+- The launcher is **one readable file**. It installs nothing by itself except its own skills and a skill you ask for (SHA-256 checked, confirmed first).
 
 <!-- contributing:start v=1 ai -->
 ## Contributing

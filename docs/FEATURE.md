@@ -64,7 +64,7 @@ Ask for a **review** of a page or a flow, for example *"walk through the sign-up
 
 - The whole launcher is **one file** you can read: [`runArshuLauncher.cs`](../csharp/Tools/ArshuLauncher/runArshuLauncher.cs), run with
   .NET 10 (`dotnet run`).
-- It needs no extra packages, and installs nothing by itself (apart from its own two skills and a skill you ask for, confirmed with you first).
+- It needs no extra packages, and installs nothing by itself (apart from its own skills and a skill you ask for, confirmed with you first).
 - It works in **any folder**, with or without a project in it.
 - When the windows are open, the launcher **exits**: nothing keeps running in the background. Close the two
   windows to end the session.

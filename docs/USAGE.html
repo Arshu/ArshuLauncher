@@ -355,7 +355,7 @@ tool called Playwright into a folder of your own). Say yes.</p>
 </tr>
 <tr>
 <td><code>SkillsRemote</code></td>
-<td>where the launcher downloads the skills it needs but does not find in its <code>skills</code> folder (<code>arshu-launcher</code>, <code>arshu-browser</code>; the list is <code>skills.json</code> there, with the built-in two as the fallback); empty = never download</td>
+<td>where the launcher downloads the skills it needs but does not find in its <code>skills</code> folder (<code>arshu-browser</code>; the list is <code>skills.json</code> there, with a built-in list as the fallback); empty = never download</td>
 </tr>
 </tbody>
 </table></div>
@@ -364,7 +364,7 @@ tool called Playwright into a folder of your own). Say yes.</p>
 overwrites</strong> them. To get an updated copy after downloading a newer launcher, delete those <code>arshu-…</code> folders and
 start a session again.</p>
 <h2 id="optional-skills">Optional skills</h2>
-<p>Besides its own two skills, the launcher's catalog (<a href="../skills/skills.json"><code>skills/skills.json</code></a>) lists free example skills,
+<p>Besides its own skills, the launcher's catalog (<a href="../skills/skills.json"><code>skills/skills.json</code></a>) lists free example skills,
 one for each way to use it. Each lives in a repository of its own. Pick one on the launcher's first page (<strong>Install</strong>, and
 <strong>Uninstall</strong> to remove it), or start on it directly, which downloads it the first time:</p>
 <pre><code>dotnet run runArshuLauncher.cs -- --harness claude --skill &lt;name&gt;

@@ -1356,13 +1356,10 @@ static partial class SkillCatalogAST
             "    .field input { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
             "    @media (max-width: 600px) { a.act, button.act, .field input { min-height: 44px; } .field input { flex-basis: 100%; } }\n" +
             "    [hidden] { display: none !important; }\n" +
-            "    .tabs { display: flex; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--muted); position: sticky; top: 0; background: var(--bg); }\n" +
-            "    .tabs button { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 16px; cursor: pointer; }\n" +
+            "    .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--muted); position: sticky; top: 0; background: var(--bg); }\n" +
+            "    .tabs button { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 12px; cursor: pointer; }\n" +
             "    .tabs button[aria-selected=\"true\"] { color: var(--fg); border-bottom-color: #2e7d32; }\n" +
-            "    .chips { display: flex; flex-wrap: wrap; gap: 8px; }\n" +
-            "    .chips button, button.copy { font: inherit; font-size: 13px; background: transparent; color: var(--fg); border: 1px solid var(--muted); border-radius: 14px; padding: 3px 12px; cursor: pointer; }\n" +
-            "    .chips button[aria-pressed=\"true\"] { background: #2e7d32; border-color: #2e7d32; color: #fff; }\n" +
-            "    button.copy { border-radius: 6px; padding: 2px 10px; }\n" +
+            "    button.copy { font: inherit; font-size: 13px; background: transparent; color: var(--fg); border: 1px solid var(--muted); border-radius: 6px; padding: 2px 10px; cursor: pointer; }\n" +
             "    li.skill .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n" +
             "    li.skill:has(details[open]) .desc { -webkit-line-clamp: unset; }\n" +
             "  </style>\n";
@@ -1666,18 +1663,14 @@ static partial class SkillCatalogAST
 
         /// <summary>The tab bar of the section, shown by TabsScript (lean4 skillCatalogTabsHtml).</summary>
         public const string TabsHtml =
-            "  <nav id=\"arshu-tabs\" class=\"tabs\" role=\"tablist\" hidden><button type=\"button\" role=\"tab\" data-tab=\"skills\">Skills</button><button type=\"button\" role=\"tab\" data-tab=\"share\">Share</button><button type=\"button\" role=\"tab\" data-tab=\"help\">Help</button></nav>\n";
+            "  <nav id=\"arshu-tabs\" class=\"tabs\" role=\"tablist\" hidden><button type=\"button\" role=\"tab\" data-tab=\"installed\">Installed</button><button type=\"button\" role=\"tab\" data-tab=\"remote\">Remote</button><button type=\"button\" role=\"tab\" data-tab=\"builtin\">Built-in</button><button type=\"button\" role=\"tab\" data-tab=\"share\">Share</button><button type=\"button\" role=\"tab\" data-tab=\"help\">Help</button></nav>\n";
 
-        /// <summary>The filters of the Skills tab, shown by TabsScript (lean4 skillCatalogChipsHtml).</summary>
-        public const string ChipsHtml =
-            "  <div id=\"arshu-chips\" class=\"chips\" hidden><button type=\"button\" data-f=\"all\">All</button><button type=\"button\" data-f=\"installed\">Installed</button><button type=\"button\" data-f=\"available\">Available</button><button type=\"button\" data-f=\"builtin\">Built-in</button></div>\n";
-
-        /// <summary>The script of the tabs, the filters and the Copy buttons; without it every tab shows, one below the other (lean4 skillCatalogTabsScript).</summary>
+        /// <summary>The script of the tabs and the Copy buttons; without it every tab shows, one below the other (lean4 skillCatalogTabsScript).</summary>
         public const string TabsScript =
             "  <script>\n" +
             "  (function () {\n" +
-            "    var nav = document.getElementById('arshu-tabs'), chips = document.getElementById('arshu-chips');\n" +
-            "    if (!nav || !chips) return;\n" +
+            "    var nav = document.getElementById('arshu-tabs');\n" +
+            "    if (!nav) return;\n" +
             "    function all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }\n" +
             "    function store(k, v) { if (v === undefined) return sessionStorage.getItem(k) || ''; sessionStorage.setItem(k, v); return ''; }\n" +
             "    function tab(id) {\n" +
@@ -1685,14 +1678,11 @@ static partial class SkillCatalogAST
             "      all('[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== id; });\n" +
             "      store('arshu-tab', id);\n" +
             "    }\n" +
-            "    function filter(f) {\n" +
-            "      all('[data-f]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-f') === f)); });\n" +
-            "      all('[data-kind]').forEach(function (g) { g.hidden = f !== 'all' && g.getAttribute('data-kind') !== f; });\n" +
-            "      store('arshu-filter', f);\n" +
-            "    }\n" +
-            "    all('[data-f]').forEach(function (b) {\n" +
-            "      var f = b.getAttribute('data-f'), n = all(f === 'all' ? '[data-kind] li.skill' : '[data-kind=\"' + f + '\"] li.skill').length;\n" +
-            "      b.textContent += ' (' + n + ')';\n" +
+            "    function count(id) { return all('[data-pane=\"' + id + '\"] li.skill').length; }\n" +
+            "    var groups = ['installed', 'remote', 'builtin'];\n" +
+            "    all('[data-tab]').forEach(function (b) {\n" +
+            "      var id = b.getAttribute('data-tab');\n" +
+            "      if (groups.indexOf(id) >= 0) b.textContent += ' (' + count(id) + ')';\n" +
             "    });\n" +
             "    var steps = document.querySelector('body > ol'), help = document.querySelector('[data-pane=\"help\"]');\n" +
             "    if (steps && help) help.insertBefore(steps, help.firstChild);\n" +
@@ -1719,13 +1709,12 @@ static partial class SkillCatalogAST
             "      code.insertAdjacentElement('afterend', button);\n" +
             "    });\n" +
             "    all('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.getAttribute('data-tab')); }); });\n" +
-            "    all('[data-f]').forEach(function (b) { b.addEventListener('click', function () { filter(b.getAttribute('data-f')); }); });\n" +
             "    var q = new URLSearchParams(location.search);\n" +
             "    var share = ['export', 'import', 'list', 'choose'].some(function (v) { return q.get(v); });\n" +
+            "    var kept = store('arshu-tab');\n" +
+            "    if (!nav.querySelector('[data-tab=\"' + kept + '\"]')) kept = '';\n" +
             "    nav.hidden = false;\n" +
-            "    chips.hidden = false;\n" +
-            "    tab(share ? 'share' : q.get('install') || q.get('remove') ? 'skills' : store('arshu-tab') || 'skills');\n" +
-            "    filter(store('arshu-filter') || 'all');\n" +
+            "    tab(share ? 'share' : q.get('install') ? 'remote' : q.get('remove') ? 'installed' : kept || groups.filter(count)[0] || 'installed');\n" +
             "  })();\n" +
             "  </script>\n";
 
@@ -1736,15 +1725,14 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             var (launch, feedbackLink, facts) = head;
             var (embedded, installed, locals, remotes) = groups;
             return SectionStart + Style + AskHtml + TabsHtml +
-            "  <div data-pane=\"skills\">\n" + ChipsHtml +
-            "  <div data-kind=\"installed\">\n" +
+            "  <div data-pane=\"installed\">\n" +
             GroupHtml(launch, facts, "Installed Skills", InstalledNote, installed) +
             GroupHtml(launch, facts, "Local Skills", localNote, locals) +
-            "  </div>\n  <div data-kind=\"available\">\n" +
+            "  </div>\n  <div data-pane=\"remote\">\n" +
             GroupHtml(launch, facts, "Remote Skills", RemoteText(remote), remotes) +
-            "  </div>\n  <div data-kind=\"builtin\">\n" +
+            "  </div>\n  <div data-pane=\"builtin\">\n" +
             GroupHtml(launch, facts, "Embedded Skills", "Built into the launcher.", embedded) +
-            "  </div>\n  </div>\n  <div data-pane=\"share\">\n" +
+            "  </div>\n  <div data-pane=\"share\">\n" +
             ShareHtml(installed.Concat(locals).Where(row => row.Usable).Select(row => row.Entry.Name).ToList()) +
             "  </div>\n  <div data-pane=\"help\">\n" +
             FeedbackHtml(launch, feedbackLink) +
@@ -6308,7 +6296,7 @@ static class LaunchLoadAST
     }
 
     [StructLayout(LayoutKind.Explicit)]
-    private struct KeyRecord
+    internal struct KeyRecord
     {
         [FieldOffset(0)] internal ushort EventType;
         [FieldOffset(4)] internal int KeyDown;
@@ -6330,24 +6318,43 @@ static class LaunchLoadAST
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool WriteConsoleInputW(IntPtr input, KeyRecord[] records, uint count, out uint written);
 
+    /// <summary>WriteConsoleInputW.</summary>
+    internal delegate bool ConsoleInput(IntPtr input, KeyRecord[] records, uint count, out uint written);
+
+    /// <summary>The kernel32 calls TypeIntoConsole makes, so that the tests drive it with answers of their own on every system.</summary>
+    internal sealed record ConsoleCalls
+    {
+        public required Func<bool> Free { get; init; }
+        public required Func<uint, bool> AttachTo { get; init; }
+        public required Func<string, uint, uint, IntPtr, uint, uint, IntPtr, IntPtr> Open { get; init; }
+        public required ConsoleInput Write { get; init; }
+        public required Func<IntPtr, bool> Close { get; init; }
+    }
+
     /// <summary>Types the text, without Enter, into the input of the console the process is attached to; this process leaves its own console for
     /// the moment and no window is focused or moved. 0, else the system's error code (lean4 typeIntoConsole).</summary>
-    private static uint TypeIntoConsole(uint pid, string text)
+    private static uint TypeIntoConsole(uint pid, string text) => TypeIntoConsoleOn(new ConsoleCalls
     {
-        FreeConsole();
-        if (!AttachConsole(pid)) return (uint)Marshal.GetLastWin32Error();
+        Free = FreeConsole, AttachTo = AttachConsole, Open = CreateFileW, Write = WriteConsoleInputW, Close = CloseHandle,
+    }, pid, text);
+
+    /// <summary>TypeIntoConsole through the given calls.</summary>
+    internal static uint TypeIntoConsoleOn(ConsoleCalls calls, uint pid, string text)
+    {
+        calls.Free();
+        if (!calls.AttachTo(pid)) return (uint)Marshal.GetLastWin32Error();
         uint error = 0;
-        IntPtr input = CreateFileW("CONIN$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        IntPtr input = calls.Open("CONIN$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
         if (input == -1) error = (uint)Marshal.GetLastWin32Error();
         else
         {
             var records = new KeyRecord[text.Length * 2];
             for (int i = 0; i < records.Length; i++)
                 records[i] = new KeyRecord { EventType = 1, KeyDown = i % 2 == 0 ? 1 : 0, RepeatCount = 1, UnicodeChar = text[i / 2] };
-            if (!WriteConsoleInputW(input, records, (uint)records.Length, out _)) error = (uint)Marshal.GetLastWin32Error();
-            CloseHandle(input);
+            if (!calls.Write(input, records, (uint)records.Length, out _)) error = (uint)Marshal.GetLastWin32Error();
+            calls.Close(input);
         }
-        FreeConsole();
+        calls.Free();
         return error;
     }
 }
@@ -9130,8 +9137,8 @@ static class PathFullAST
 ///
 /// Repository-independent: copy this file and the skills folder into any folder (a repository or not) on Windows,
 /// macOS or Linux and run it from there with .NET 10+. It needs no package.
-/// The help, the doctor and the skills name the command that was run (LaunchCommand). It embeds the skills arshu-launcher-install and arshu-launcher-doctor (EmbeddedSkills), takes arshu-launcher
-/// and arshu-browser (FolderSkills) from the nearest skills folder at or above it (absent, the install skill downloads them from
+/// The help, the doctor and the skills name the command that was run (LaunchCommand). It embeds the skills arshu-launcher-install and arshu-launcher-doctor (EmbeddedSkills), embeds arshu-launcher too, and takes
+/// arshu-browser (FolderSkills) from the nearest skills folder at or above it (absent, the install skill downloads them from
 /// SkillsRemote in runArshuLauncher.json) and writes them to the harness's skills folder
 /// there when missing, never over a copy already there; other skills are named in runArshuLauncher.json with their
 /// SKILL.md path. Launching checks, in order: the harness is supported and installed (else it says how to install it
@@ -9228,7 +9235,7 @@ class RunArshuLauncher
     private const string BrowserSkill = "arshu-browser";
     // The skills not embedded: a launch copies them from the tracked skills folder (FindSkillsFolder), one source for every tool.
     private const string SkillsFolderName = "skills";
-    private static readonly FolderSkill[] FolderSkills = { new(ChooserSkill, new[] { "SKILL.md" }), new(BrowserSkill, new[] { "SKILL.md", "browser.mjs" }) };
+    private static readonly FolderSkill[] FolderSkills = { new(BrowserSkill, new[] { "SKILL.md", "browser.mjs" }) };
 
     /// <summary>
     /// The launcher's defaults (runArshuLauncher.json); an empty DefaultHarness makes --harness mandatory. Skills names
@@ -10984,14 +10991,15 @@ Answer 'refused no new window appeared'
         {
             // Windows: shell-executed, so the daemon inherits none of this process's handles. A redirected start passes on every
             // inheritable handle, and a caller's pipe (`dotnet run ... | head`) then stays open until the daemon ends, which hangs the
-            // caller; the environment goes on this process, which ends right after.
+            // caller; the environment goes on this process, which ends right after. node is named by its file: the shell takes a bare
+            // "node" for a folder of that name in the workspace and runs nothing.
             bool windows = OperatingSystem.IsWindows();
             var info = windows
-                ? new ProcessStartInfo("node") { WorkingDirectory = workspaceDir, UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden }
+                ? new ProcessStartInfo("node.exe") { WorkingDirectory = workspaceDir, UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden }
                 // Linux: in its own session (setsid), or a harness that ends its command by killing the process group (codex) kills node before it has started the daemon
                 : new ProcessStartInfo(File.Exists("/usr/bin/setsid") ? "setsid" : File.Exists("/usr/bin/perl") ? "perl" : "node") { WorkingDirectory = workspaceDir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
             if (info.FileName == "perl") { info.ArgumentList.Add("-MPOSIX"); info.ArgumentList.Add("-e"); info.ArgumentList.Add("POSIX::setsid(); exec @ARGV"); }
-            if (info.FileName != "node") info.ArgumentList.Add("node");
+            if (info.FileName is "setsid" or "perl") info.ArgumentList.Add("node");
             info.ArgumentList.Add(script);
             info.ArgumentList.Add("costbar");
             info.ArgumentList.Add("start");
@@ -11227,9 +11235,9 @@ is needed; runArshuLauncher.json is created there on the first session.
                          while DefaultHarness in runArshuLauncher.json is empty. It must be installed: the launcher
                          prints its install command when it is not.
   --skill <name>         the skill the harness starts on (default: DefaultSkill; when that is empty too, the harness
-                         starts on arshu-launcher, which asks what to do). arshu-launcher and arshu-browser
-                         (drives the shared browser with Playwright: Node.js and a standard Playwright) come from
-                         the skills folder beside the launcher or above it, arshu-launcher-install, arshu-launcher-doctor and arshu-feedback are embedded;
+                         starts on arshu-launcher, which asks what to do). arshu-browser
+                         (drives the shared browser with Playwright: Node.js and a standard Playwright) comes from
+                         the skills folder beside the launcher or above it; arshu-launcher, arshu-launcher-install, arshu-launcher-doctor and arshu-feedback are embedded;
                          all are written to the harness's skills folder
                          (.claude/skills, .agents/skills for codex and pi) when missing, never over a copy already there;
                          other skills are found as <name>/SKILL.md in the skills folder without an entry, or named with their SKILL.md path in Skills of runArshuLauncher.json (an entry wins over the folder).
@@ -11999,6 +12007,87 @@ short mail without the log. The launcher keeps its files in its session folder: 
    the note filled in; when the file is there it also opens its folder, and the mail names the file to attach.
 5. Tell the user: attach that file (drag it from the folder that opened), read the mail, and send it. With no mail program, the
    command printed the address, the subject and the file: they can send it from their webmail.
+"""),
+        new(ChooserSkill, """
+---
+name: arshu-launcher
+description: Start an Arshu session by asking the user what to do - load one of the skills configured in runArshuLauncher.json, install the launcher's prerequisites (arshu-launcher-install) or troubleshoot them (arshu-launcher-doctor) - then do it. The arshu-session launcher starts the harness on this skill when no skill is given.
+---
+
+# arshu-launcher
+
+**First output.** Before anything else, print one line, so the user can tell which browser this terminal belongs to:
+`Arshu session browser: CDP 127.0.0.1:<port>`, the port taken from `cdp` in
+`<working folder>/.arshu/arshu-launcher/session.json` (no such file: `Arshu session browser: no session file`).
+Skip it when this conversation already shows that line.
+
+**Second step: watch the first page.** At the start of every session (after the first output, before anything else), start
+`{{launch}} --watch-page` in the working directory as a background task of this harness (Claude Code: the Bash tool with
+`run_in_background: true`). The launcher only launches and exits, so this task is what answers the first page's Install and
+Uninstall buttons while the session's browser is open. Read its one ready line (`[arshu-launcher] watching the first page ...`) once and
+never poll it. A line starting `Error: --watch-page` says why it could not start: tell the user; the buttons then need the
+harness (see "Install a skill the first page offers"). A harness with no background tasks skips this step the same way. When
+the task ends, or when the user asks, say what it installed or removed (its output), and that a harness may need a restart to
+see a newly installed skill.
+
+The user opened an Arshu session with the launcher (`{{launch}}`, run from this folder): this
+terminal plus a shared browser whose DevTools protocol answers on the `cdp` address of the session file (below). Any
+browser tool that can attach to a running Chromium over CDP (e.g. a Playwright MCP server started with
+`--cdp-endpoint <that address>`) acts on the window the user watches. Never assume a port. The launcher records the session in
+`<working folder>/.arshu/arshu-launcher/session.json` (`cdp`, `harness`, `skill`). Every session starts on this skill. When it was given arguments, their first word names the skill to load and the rest are
+that skill's arguments: skip the question and do "2. Do it" with that skill. Without arguments, ask what to do, then do it.
+
+## 1. Ask
+
+Read `runArshuLauncher.json` in the working directory, the folder this harness was started in (not this skill's own
+folder under the harness's skills folder; it may not exist yet: then no skills are configured). Its `Skills` object
+maps each configured skill's name to its SKILL.md path (relative to that working directory unless absolute). A skill is available
+only while that file exists: check each one, do not assume.
+
+Ask the user to choose (with your question tool if you have one, else as a numbered list): one option per available
+skill (the description from its SKILL.md frontmatter), then `arshu-launcher-install` (install or update the
+prerequisites), `arshu-launcher-doctor` (check the prerequisites and troubleshoot a launch that went wrong),
+`arshu-browser` (drive the shared browser with Playwright, or review a page or flow together) and "something else"
+(the user says what to work on). Name configured skills whose file is missing
+in the question text as "not available", never as options.
+
+## 2. Do it
+
+- A skill named in this skill's arguments: its SKILL.md is at its path in `Skills` of `runArshuLauncher.json`, else
+  `skills/<name>/SKILL.md` in the working directory, else the harness's skills folder. Read it and follow it from its start, with
+  the remaining arguments as its arguments. No such file: say so, then ask as in "1. Ask". A launcher skill
+  (`arshu-launcher...`) is read from the harness's skills folder only, never from `skills/`: the launcher writes that copy
+  with its own defaults file name.
+- A configured skill: read its SKILL.md and follow it from its start; it asks for its own arguments.
+- `arshu-browser`, `arshu-launcher-install` or `arshu-launcher-doctor`: skills beside this one in the same skills
+  folder; load the chosen one and follow it.
+- Something else: do what the user asks, using the shared browser (the session file's `cdp`) where it helps.
+
+To skip this question next time, the user passes `--skill <name>` to the launcher (it then becomes `DefaultSkill` in
+`runArshuLauncher.json`).
+
+## Install a skill the first page offers
+
+The first page's Remote Skills offers a free skill that is not installed with "Say `install <name>` to the harness". When
+the user says `install <name>` (at any point, also instead of answering the question above):
+
+1. Say what it is, from its row on the page or `skills.json`: its description, its kind, and for a `node`, `native` or
+   `mixed` skill that it ships code that runs on this PC. Ask the user to confirm; the launcher's own question cannot be
+   answered from here, so their yes is the `--yes` below. A skill offered by email is not downloaded: give its "Ask for it
+   by email" link instead.
+2. Run, in the working directory: `{{launch}} --skill <name> --yes`. Inside this harness the launcher downloads the skill
+   into the skills folder, checks every file against its SHA-256 before it writes any, and then says that `--skill` has
+   nothing to start here (exit code 1): that line is expected. Any other refusal is the answer: show it, install nothing else.
+3. Check that `skills/<name>/SKILL.md` is there, then run `{{launch}} --status-page`: the first page is written again with
+   the skill under Installed Skills.
+4. Load the skill: read its SKILL.md and follow it from its start.
+
+## From a harness already running
+
+Run from a harness, the launcher opens no terminal and no new harness: `{{launch --harness claude}}` (or `codex`, `pi`,
+which also installs `arshu-browser` for it) opens the shared browser beside this terminal and returns. `--position` and
+`--ratio` place them; when this terminal's window cannot be moved, the browser takes its share of the screen alone. Run the
+launcher directly, not through a `.bat` wrapper: its `pause` would hang your shell. Then drive it with `arshu-browser`.
 """),
     };
 
