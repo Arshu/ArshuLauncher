@@ -1,0 +1,50 @@
+{
+  "kind": "launcher",
+  "brand": "Arshu",
+  "name": "ArshuLauncher",
+  "displayName": "Arshu Launcher",
+  "organisation": "Arshu",
+  "domain": "launcher.arshucs.com",
+  "owner": "Sridharan Srinivasan",
+  "contact": "",
+  "notices": [],
+  "catalog": {
+    "file": "skills/skills.json",
+    "keep": [
+      "arshu-browser"
+    ]
+  },
+  "pins": {
+    "file": "runArshuLauncher.json",
+    "section": "Launcher",
+    "paths": {
+      "runArshuLauncher.cs": "csharp/Tools/ArshuLauncher/runArshuLauncher.cs"
+    }
+  },
+  "dropBlocks": [
+    [
+      "disclaimer-launcher:start",
+      "disclaimer-launcher:end"
+    ],
+    [
+      "code-checks:start",
+      "code-checks:end"
+    ],
+    [
+      "## Three ways to use it",
+      "Pick an example on the launcher's first page"
+    ],
+    [
+      "<section id=\"active\">",
+      "</section>"
+    ]
+  ],
+  "dropLines": [
+    "](assets/launcher-app-",
+    "src=\"assets/launcher-app-opens.gif\"",
+    "href=\"Verification/"
+  ],
+  "dropText": [
+    " The 0BSD license has no condition to keep a copyright or license notice, so you can fork, rename and rebrand this project as your own without acknowledging Arshu."
+  ]
+}
