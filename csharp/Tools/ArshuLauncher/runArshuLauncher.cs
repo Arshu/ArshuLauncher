@@ -1196,6 +1196,14 @@ static partial class SkillCatalogAST
         /// <summary>The query word of a request that picks a folder in the system's dialog.</summary>
         public const string ChooseWord = "choose";
 
+        /// <summary>The query words of the sources' requests: select one, add one, remove one.</summary>
+        public const string SourceWord = "source";
+        public const string AddSourceWord = "addsource";
+        public const string DropSourceWord = "delsource";
+
+        /// <summary>Whether a request's verb is one of the sources' (lean4 skillCatalogSourceVerb).</summary>
+        public static bool SourceVerb(string verb) => verb == SourceWord || verb == AddSourceWord || verb == DropSourceWord;
+
         /// <summary>The query word of an export's folder.</summary>
         public const string ToWord = "to";
 
@@ -1291,26 +1299,30 @@ static partial class SkillCatalogAST
         public static string StateTag(SkillRow row) =>
             row.Update ? MarkedTag("warn", "update available") : row.Usable ? MarkedTag("ok", AutoInstalled(row) ? "auto-installed" : "installed") : Tag("not installed");
 
+        /// <summary>What the page calls a catalog link: "WebSite" for `site`, "GitRepo" for `repo`, else the link's own name.</summary>
+        public static string LinkLabel(string name) => name == "site" ? "WebSite" : name == "repo" ? "GitRepo" : name;
+
+        /// <summary>The links of a row, outside its Details so they show without opening them (owner 2027-01-01). "" for an entry without links.</summary>
+        public static string LinksHtml(SkillRow row) => string.Join(" ", row.Entry.Links.Select(link => Anchor(link.Url, LinkLabel(link.Name))));
+
         /// <summary>The Details of a row, closed until asked for, a line each: the kind, the origin of an installed skill, that a default is kept current,
-        /// what is needed, the commands and the links.</summary>
+        /// what is needed and the commands.</summary>
         public static string MoreHtml(string launch, SkillRow row)
         {
             var entry = row.Entry;
             var needs = new List<string>();
             if (entry.Requires.Count > 0) needs.Add("Needs: " + string.Join(", ", entry.Requires));
             if (entry.Platforms.Count > 0) needs.Add("Runs on: " + string.Join(", ", entry.Platforms));
-            string links = string.Join(" ", entry.Links.Select(link => Anchor(link.Url, link.Name)));
             var more = new List<string> { WebUtility.HtmlEncode("Type: " + KindWord(entry.Kind)) };
             if (row.Origin.Length != 0) more.Add(WebUtility.HtmlEncode("Origin: " + row.Origin));
             if (AutoInstalled(row)) more.Add(WebUtility.HtmlEncode(DefaultText));
             more.AddRange(needs.Select(need => WebUtility.HtmlEncode(need)));
             more.AddRange(How(launch, row));
-            if (links.Length != 0) more.Add(links);
             return "\n      <details class=\"more\"><summary>Details</summary>" + string.Concat(more.Select(line => $"<div>{line}</div>")) + "</details>";
         }
 
-        /// <summary>One row: the name with its access and state, then the description, the kind's warning, the offer (its buttons and one sentence) and
-        /// its Details (MoreHtml).</summary>
+        /// <summary>One row: the name with its access and state, then the description, the kind's warning, the offer (its buttons and one sentence), its
+        /// links (LinksHtml) and its Details (MoreHtml).</summary>
         public static string RowHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
         {
             var entry = row.Entry;
@@ -1321,6 +1333,7 @@ static partial class SkillCatalogAST
                 Line("desc", WebUtility.HtmlEncode(row.Note)) +
                 Line("warn", WebUtility.HtmlEncode(KindWarning(entry.Kind))) +
                 Line("get", Offer(launch, facts, row)) +
+                Line("links", LinksHtml(row)) +
                 MoreHtml(launch, row) + "\n    </li>\n";
         }
 
@@ -1348,13 +1361,14 @@ static partial class SkillCatalogAST
             "    .get { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 14px; margin-top: 8px; }\n" +
             "    .get > span:first-child { flex-basis: 100%; }\n" +
             "    li.skill code { background: var(--bg); }\n" +
+            "    .links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin-top: 6px; }\n" +
             "    details.more { margin-top: 6px; font-size: 13px; color: var(--muted); } details.more summary { cursor: pointer; padding: 4px 0; } details.more div { margin: 4px 0; }\n" +
             "    .prompt { margin: 16px 0; padding: 12px 14px; border: 1px solid #b26a00; border-radius: 8px; font-size: 14px; } .prompt p { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }\n" +
             "    a.act, button.act { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 36px; padding: 0 16px; border: 1px solid #2e7d32; border-radius: 8px; background: #2e7d32; color: #fff; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }\n" +
             "    a.act.quiet, button.act.quiet { background: transparent; color: var(--fg); border-color: var(--muted); font-weight: 400; }\n" +
             "    .field { margin-top: 12px; font-size: 14px; } .field label, .field .label { display: block; margin-bottom: 4px; }\n" +
-            "    .field input { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
-            "    @media (max-width: 600px) { a.act, button.act, .field input { min-height: 44px; } .field input { flex-basis: 100%; } }\n" +
+            "    .field input, .field select { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
+            "    @media (max-width: 600px) { a.act, button.act, .field input, .field select { min-height: 44px; } .field input, .field select { flex-basis: 100%; } }\n" +
             "    [hidden] { display: none !important; }\n" +
             "    .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--muted); position: sticky; top: 0; background: var(--bg); }\n" +
             "    .tabs button { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 12px; cursor: pointer; }\n" +
@@ -1409,10 +1423,15 @@ static partial class SkillCatalogAST
             string listed = QueryValue(pairs, ListWord);
             string chosen = QueryValue(pairs, ChooseWord);
             string loaded = QueryValue(pairs, LoadWord);
+            string source = QueryValue(pairs, SourceWord);
+            string addSource = QueryValue(pairs, AddSourceWord);
+            string dropSource = QueryValue(pairs, DropSourceWord);
+            string sourceVerb = source.Length > 0 ? SourceWord : addSource.Length > 0 ? AddSourceWord : dropSource.Length > 0 ? DropSourceWord : "";
             string verb = install.Length > 0 || removal.Length > 0 ? "" : exported.Length > 0 ? ExportWord : imported.Length > 0 ? ImportWord
-                : listed.Length > 0 ? ListWord : chosen.Length > 0 ? ChooseWord : loaded.Length > 0 ? LoadWord : "";
+                : listed.Length > 0 ? ListWord : chosen.Length > 0 ? ChooseWord : loaded.Length > 0 ? LoadWord : sourceVerb;
             string name = install.Length > 0 ? install : removal.Length > 0 || verb.Length == 0 ? removal : verb == ExportWord ? exported : verb == ImportWord ? imported
-                : verb == ListWord ? listed : verb == LoadWord ? loaded : chosen;
+                : verb == ListWord ? listed : verb == LoadWord ? loaded : verb == SourceWord ? source : verb == AddSourceWord ? addSource
+                : verb == DropSourceWord ? dropSource : chosen;
             bool remove = install.Length == 0 && verb.Length == 0;
             string pin = verb == ImportWord ? QueryValue(pairs, PinWord) : "";
             string folder = verb == ExportWord ? QueryValue(pairs, ToWord) : "";
@@ -1535,7 +1554,7 @@ static partial class SkillCatalogAST
             "  (function () {\n" +
             "    var q = new URLSearchParams(location.search), name = q.get('install'), verb = '', rm = !name, p = document.getElementById('arshu-prompt'), ask = document.getElementById('arshu-ask');\n" +
             "    if (rm) name = q.get('remove');\n" +
-            "    if (!name) { verb = ['export', 'import', 'list', 'choose', 'load'].filter(function (v) { return q.get(v); })[0] || ''; name = verb ? q.get(verb) : ''; rm = rm && !verb; }\n" +
+            "    if (!name) { verb = ['export', 'import', 'list', 'choose', 'load', 'source', 'addsource', 'delsource'].filter(function (v) { return q.get(v); })[0] || ''; name = verb ? q.get(verb) : ''; rm = rm && !verb; }\n" +
             "    document.addEventListener('click', function (e) { var l = e.target.closest ? e.target.closest('a[data-load]') : null; if (l) { e.preventDefault(); location.search = 'load=' + l.getAttribute('data-load') + '&at=' + Date.now().toString(36); } });\n" +
             "    if (!name) { if (p) p.hidden = true; return; }\n" +
             "    var key = verb ? verb + ':' + name + ':' + (verb === 'import' ? q.get('pin') || '' : '') + ':' + (verb === 'export' ? q.get('to') || '' : '') + ':' + (q.get('at') || '') + ':' + (q.get('confirm') || '') : (rm ? 'remove:' : '') + name + ':' + (q.get('confirm') || ''), shown = !!p && p.getAttribute('data-key') === key;\n" +
@@ -1549,7 +1568,7 @@ static partial class SkillCatalogAST
             "      if (p) p.hidden = true;\n" +
             "      window.name = mark + start;\n" +
             "      ask.hidden = false;\n" +
-            "      ask.textContent = 'Asking the launcher about ' + (verb === 'import' ? 'the zip' : verb === 'list' || verb === 'choose' ? 'the folder' : name) + ' ...';\n" +
+            "      ask.textContent = 'Asking the launcher about ' + (verb.indexOf('source') >= 0 ? 'the source' : verb === 'import' ? 'the zip' : verb === 'list' || verb === 'choose' ? 'the folder' : name) + ' ...';\n" +
             "    }\n" +
             "    function show(a) {\n" +
             "      if (!p) { p = document.createElement('div'); p.id = 'arshu-prompt'; p.className = 'prompt'; ask.parentNode.insertBefore(p, ask); }\n" +
@@ -1714,13 +1733,119 @@ static partial class SkillCatalogAST
             "    var kept = store('arshu-tab');\n" +
             "    if (!nav.querySelector('[data-tab=\"' + kept + '\"]')) kept = '';\n" +
             "    nav.hidden = false;\n" +
-            "    tab(share ? 'share' : q.get('install') ? 'remote' : q.get('remove') ? 'installed' : kept || groups.filter(count)[0] || 'installed');\n" +
+            "    var source = ['source', 'addsource', 'delsource'].some(function (v) { return q.get(v); });\n" +
+            "    tab(share ? 'share' : source || q.get('install') ? 'remote' : q.get('remove') ? 'installed' : kept || groups.filter(count)[0] || 'installed');\n" +
+            "  })();\n" +
+            "  </script>\n";
+
+        /// <summary>The sources of the Remote tab: the defaults file's SkillsRemote (Primary), the added ones and the selected one ("" is Primary).</summary>
+        public sealed record PageSources
+        {
+            public string Primary { get; init; } = "";
+            public IReadOnlyList<string> Added { get; init; } = Array.Empty<string>();
+            public string Selected { get; init; } = "";
+        }
+
+        /// <summary>One change of the sources: the sources after it and what the page says; a change that cannot be made leaves them as they are
+        /// (lean4 skillCatalogSourceChange).</summary>
+        public static (PageSources Sources, string Said) SourceChange(string verb, string url, PageSources sources)
+        {
+            if (url.Length == 0 || !SkillCore.ValidRemoteOrLocal(url))
+                return (sources, "That is not a source address: use the https address of the folder that holds skills.json.");
+            if (verb == DropSourceWord)
+                return sources.Added.Contains(url)
+                    ? (sources with { Added = sources.Added.Where(added => added != url).ToList(), Selected = sources.Selected == url ? "" : sources.Selected }, $"Removed the source {url}.")
+                    : (sources, url == sources.Primary ? "The default source cannot be removed." : "That source is not in the list.");
+            if (url == sources.Primary) return (sources with { Selected = "" }, $"Showing the skills of {url}.");
+            if (sources.Added.Contains(url)) return (sources with { Selected = url }, $"Showing the skills of {url}.");
+            return verb == AddSourceWord
+                ? (sources with { Added = sources.Added.Append(url).ToList(), Selected = url }, $"Added the source {url}.")
+                : (sources, "That source is not in the list.");
+        }
+
+        /// <summary>The script of the source picker: an address travels as the hex of its UTF-8 (lean4 skillCatalogSourceScript).</summary>
+        public const string SourceScript =
+            "  <script>\n" +
+            "  (function () {\n" +
+            "    var pick = document.getElementById('arshu-source');\n" +
+            "    if (!pick) return;\n" +
+            "    function hex(text) { return Array.from(new TextEncoder().encode(text)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }\n" +
+            "    function go(verb, url) { if (url) location.search = verb + '=' + hex(url) + '&at=' + Date.now().toString(36); }\n" +
+            "    pick.addEventListener('change', function () { go('source', pick.value); });\n" +
+            "    document.getElementById('arshu-source-add').addEventListener('submit', function (e) {\n" +
+            "      e.preventDefault();\n" +
+            "      go('addsource', document.getElementById('arshu-source-url').value.trim());\n" +
+            "    });\n" +
+            "    var drop = document.getElementById('arshu-source-drop');\n" +
+            "    if (drop) drop.addEventListener('click', function (e) { e.preventDefault(); go('delsource', pick.value); });\n" +
+            "  })();\n" +
+            "  </script>\n";
+
+        /// <summary>The source picker above the Remote list; "" when there is no default source (lean4 skillCatalogSourcesHtml).</summary>
+        public static string SourcesHtml(PageSources sources)
+        {
+            if (sources.Primary.Length == 0) return "";
+            string shown = sources.Selected.Length == 0 ? sources.Primary : sources.Selected;
+            string Option(string url, string label) =>
+                $"<option value=\"{WebUtility.HtmlEncode(url)}\"{(url == shown ? " selected" : "")}>{WebUtility.HtmlEncode(label)}</option>";
+            return "  <div class=\"field\"><label for=\"arshu-source\">Source</label><div class=\"get\"><select id=\"arshu-source\">" +
+                Option(sources.Primary, $"Default: {sources.Primary}") + string.Concat(sources.Added.Select(url => Option(url, url))) + "</select>" +
+                (sources.Selected.Length == 0 ? "" : " <a class=\"act quiet\" href=\"#\" id=\"arshu-source-drop\">Remove source</a>") +
+                "</div></div>\n" +
+                "  <form id=\"arshu-source-add\"><div class=\"field\"><label for=\"arshu-source-url\">Add a source</label><div class=\"get\"><input id=\"arshu-source-url\" type=\"text\" placeholder=\"https://... folder that holds skills.json\"> <button class=\"act\" type=\"submit\">Add</button></div></div></form>\n" +
+                SourceScript;
+        }
+
+        /// <summary>The script that searches a list by name and shows it a page at a time (lean4 skillCatalogPagingScript).</summary>
+        public static string PagingScript(int size) =>
+            "  <script>\n" +
+            "  (function () {\n" +
+            $"    var size = {size};\n" +
+            "    Array.prototype.forEach.call(document.querySelectorAll('[data-pane] ul.skills'), function (list) {\n" +
+            "      var rows = Array.prototype.slice.call(list.querySelectorAll(':scope > li.skill')), page = 0;\n" +
+            "      if (rows.length < 2) return;\n" +
+            "      var search = document.createElement('input'), pager = document.createElement('div');\n" +
+            "      search.type = 'search';\n" +
+            "      search.placeholder = 'Search by skill name';\n" +
+            "      search.setAttribute('aria-label', 'Search by skill name');\n" +
+            "      pager.className = 'get';\n" +
+            "      var back = document.createElement('button'), where = document.createElement('span'), next = document.createElement('button');\n" +
+            "      back.type = next.type = 'button';\n" +
+            "      back.className = next.className = 'act quiet';\n" +
+            "      back.textContent = 'Previous';\n" +
+            "      next.textContent = 'Next';\n" +
+            "      pager.append(back, ' ', where, ' ', next);\n" +
+            "      function show() {\n" +
+            "        var word = search.value.trim().toLowerCase();\n" +
+            "        var found = rows.filter(function (li) { return li.querySelector('.head strong').textContent.toLowerCase().indexOf(word) >= 0; });\n" +
+            "        var pages = Math.max(1, Math.ceil(found.length / size));\n" +
+            "        page = Math.min(page, pages - 1);\n" +
+            "        rows.forEach(function (li) { li.style.display = 'none'; });\n" +
+            "        found.slice(page * size, page * size + size).forEach(function (li) { li.style.display = ''; });\n" +
+            "        where.textContent = found.length ? 'Page ' + (page + 1) + ' of ' + pages + ' (' + found.length + ')' : 'No skill of that name.';\n" +
+            "        pager.hidden = found.length > 0 && pages < 2;\n" +
+            "        back.hidden = next.hidden = pages < 2;\n" +
+            "        back.disabled = page === 0;\n" +
+            "        next.disabled = page === pages - 1;\n" +
+            "      }\n" +
+            "      search.addEventListener('input', function () { page = 0; show(); });\n" +
+            "      back.addEventListener('click', function () { page--; show(); });\n" +
+            "      next.addEventListener('click', function () { page++; show(); });\n" +
+            "      var field = document.createElement('div'), line = document.createElement('div');\n" +
+            "      field.className = 'field';\n" +
+            "      line.className = 'get';\n" +
+            "      line.append(search);\n" +
+            "      field.append(line);\n" +
+            "      list.before(field);\n" +
+            "      list.after(pager);\n" +
+            "      show();\n" +
+            "    });\n" +
             "  })();\n" +
             "  </script>\n";
 
         /// <summary>The section: the tabs Skills (installed, local, remote, embedded), Share and Help (Feedback). `head` is what it is headed by;
         /// `localNote` what the local group says under its heading (LocalNote).</summary>
-public static string Section(SectionHead head, SkillGroups groups, string localNote, RemoteState remote)
+public static string Section(SectionHead head, SkillGroups groups, string localNote, RemoteState remote, PageSources? sources = null, int pageSize = 10)
         {
             var (launch, feedbackLink, facts) = head;
             var (embedded, installed, locals, remotes) = groups;
@@ -1729,6 +1854,7 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             GroupHtml(launch, facts, "Installed Skills", InstalledNote, installed) +
             GroupHtml(launch, facts, "Local Skills", localNote, locals) +
             "  </div>\n  <div data-pane=\"remote\">\n" +
+            (sources is { } picked ? SourcesHtml(picked) : "") +
             GroupHtml(launch, facts, "Remote Skills", RemoteText(remote), remotes) +
             "  </div>\n  <div data-pane=\"builtin\">\n" +
             GroupHtml(launch, facts, "Embedded Skills", "Built into the launcher.", embedded) +
@@ -1737,7 +1863,7 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             "  </div>\n  <div data-pane=\"help\">\n" +
             FeedbackHtml(launch, feedbackLink) +
             "  </div>\n" +
-            Script + TabsScript + SectionEnd;
+            Script + PagingScript(pageSize) + TabsScript + SectionEnd;
         }
 
         /// <summary>An update note of the first page (slice 5): what it is about (a launcher file or a skill), the words, a download link ("" for
@@ -1817,11 +1943,12 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
         /// this PC, what the remote group shows and the names of the skills with a published update (`updates`). An installed skill is in the installed
         /// group only, unless an update is published: then it is in the remote group too, tagged (slice 6, owner 2026-12-14).</summary>
         public static string SectionOf(SectionHead head, IReadOnlyList<ArshuSkill> embedded, string localFile, string? localText,
-            IReadOnlyList<LocalSkill> found, (RemoteState State, List<CatalogEntry> Entries) remote, IReadOnlyList<string> updates)
+            IReadOnlyList<LocalSkill> found, (RemoteState State, List<CatalogEntry> Entries) remote, IReadOnlyList<string> updates,
+            PageSources? sources = null, int pageSize = 10)
         {
             var localCatalog = LocalOf(localFile, localText);
             var groups = Groups(embedded, localCatalog.Entries, found, remote.Entries, updates);
-            return Section(head, new SkillGroups(groups.Embedded, groups.Installed, groups.Local, groups.Remote), LocalNote(localCatalog.Why), remote.State);
+            return Section(head, new SkillGroups(groups.Embedded, groups.Installed, groups.Local, groups.Remote), LocalNote(localCatalog.Why), remote.State, sources, pageSize);
         }
 
         /// <summary>The end of a page's body, which the section goes before.</summary>
@@ -1935,7 +2062,13 @@ static class SkillCatalogIOAST
 
         /// <summary>A tool's catalog and skills folder: `tag` the tool's name in its console lines, the catalog at `remote` (cached in `deskDir`;
         /// `builtIn` the built-in catalog) and the folder its skills are in (lean4 CatalogPlace).</summary>
-        public sealed record CatalogPlace(string Tag, string Remote, string BuiltIn, string DeskDir, string SkillsFolder);
+        public sealed record CatalogPlace(string Tag, string Remote, string BuiltIn, string DeskDir, string SkillsFolder,
+            SkillCatalog.PageSources? Sources = null, int PageSize = 10);
+
+        /// <summary>What an added source offers: none of it is a default, so nothing of it is said to come by itself (lean4 skillCatalogIOAdded).</summary>
+        public static (SkillCatalog.RemoteState State, List<SkillCatalog.CatalogEntry> Entries) Added(SkillCatalog.PageSources? sources,
+            (SkillCatalog.RemoteState State, List<SkillCatalog.CatalogEntry> Entries) remote) =>
+            sources is not { Selected.Length: > 0 } ? remote : (remote.State, remote.Entries.Select(entry => entry with { IsDefault = false }).ToList());
 
         /// <summary>The section of the first page that lists the skills: remote, installed, local and embedded. `found` are the skills of this PC besides
         /// the embedded ones, each with the path of its SKILL.md; `head` the section's command, feedback link and facts; `updates` the names of the
@@ -1943,20 +2076,21 @@ static class SkillCatalogIOAST
         public static string SectionRead(CatalogPlace place, SkillCatalog.SectionHead head, string workspaceDir, IReadOnlyList<string> updates,
             IReadOnlyList<ArshuSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
         {
-            var (tag, remote, builtInRemote, deskDir, skillsFolder) = place;
+            var (tag, remote, builtInRemote, deskDir, skillsFolder, sources, pageSize) = place;
             string localFile = PathAST.Combine(workspaceDir, SkillFetch.ManifestName);
             return SkillCatalog.SectionOf(head, embedded, localFile, ReadIf(localFile), found.Select(skill => LocalAt(skillsFolder, skill)).ToList(),
-                RemoteRead(tag, remote, builtInRemote, deskDir), updates);
+                Added(sources, RemoteRead(tag, remote, builtInRemote, deskDir)), updates, sources, pageSize);
         }
 
         /// <summary>The first page with its list of skills. A list that cannot be made does not stop the launch: the page goes without it and the console
         /// says why.</summary>
         public static string Page(string tag, string launch, string feedbackLink, string page, string workspaceDir, string deskDir, string remote, string builtInRemote, string skillsFolder,
-            IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<string> updates, IReadOnlyList<ArshuSkill> embedded, IReadOnlyList<(string Name, string Path)> found)
+            IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<string> updates, IReadOnlyList<ArshuSkill> embedded, IReadOnlyList<(string Name, string Path)> found,
+            SkillCatalog.PageSources? sources = null, int pageSize = 10)
         {
             try
             {
-                return SkillCatalog.WithSection(page, SectionRead(new CatalogPlace(tag, remote, builtInRemote, deskDir, skillsFolder), new SkillCatalog.SectionHead(launch, feedbackLink, facts),
+                return SkillCatalog.WithSection(page, SectionRead(new CatalogPlace(tag, remote, builtInRemote, deskDir, skillsFolder, sources, pageSize), new SkillCatalog.SectionHead(launch, feedbackLink, facts),
                     workspaceDir, updates, embedded, found));
             }
             catch (Exception e)
@@ -2932,7 +3066,7 @@ static class SkillDownloadIOAST
         /// afterwards. Null: the page takes no zip requests.</remarks>
         public sealed record PageHost(CatalogPlace Place, string WorkspaceDir, IReadOnlyList<string> Carried, IReadOnlyList<(string Name, string Value)> Facts,
             Func<SkillCatalog.PageRequest, (string? Question, string Text)>? ShareAsk = null, Func<SkillCatalog.PageRequest, string>? ShareDo = null,
-            Func<string, string>? Load = null);
+            Func<string, string>? Load = null, Func<CatalogPlace>? PlaceNow = null, Func<SkillCatalog.PageRequest, string>? Source = null);
 
         /// <summary>What a page host that takes no zip requests says of one (the default of lean4 PageHost.shareAsk and shareDo).</summary>
         public const string ZipNotTaken = "This page does not take zip requests.";
@@ -3532,6 +3666,7 @@ static class SkillDownloadIOAST
         {
             string key = SkillCatalog.RequestKey(request);
             string codeName = CodeName(request);
+            var place = host.PlaceNow?.Invoke() ?? host.Place;
             var others = state.Codes.Where(asked => asked.Name != codeName).ToList();
             switch (SkillCatalog.Click(request, CodeAsked(state, codeName, request.Code)))
             {
@@ -3543,12 +3678,13 @@ static class SkillDownloadIOAST
                 (string? Question, string Text) asked;
                 // A folder dialog waits for the user: the page is told so first, or it would give up on an answer.
                 if (FirstWait(request) is { } wait) write(wait);
-                if (request.Verb.Length > 0) asked = host.ShareAsk?.Invoke(request) ?? (null, ZipNotTaken);
-                else if (request.Remove) asked = PageRemoveQuestion(host.Place, request.Name, host.Carried);
+                if (SkillCatalog.SourceVerb(request.Verb)) asked = (null, host.Source?.Invoke(request) ?? "This page does not take source changes.");
+                else if (request.Verb.Length > 0) asked = host.ShareAsk?.Invoke(request) ?? (null, ZipNotTaken);
+                else if (request.Remove) asked = PageRemoveQuestion(place, request.Name, host.Carried);
                 else
                 {
-                    var (_, entries) = SkillCatalogIO.RemoteRead(host.Place.Tag, host.Place.Remote, host.Place.BuiltIn, host.Place.DeskDir);
-                    asked = PageQuestion(entries, host.Place.SkillsFolder, request.Name, host.Facts);
+                    var (_, entries) = SkillCatalogIO.RemoteRead(place.Tag, place.Remote, place.BuiltIn, place.DeskDir);
+                    asked = PageQuestion(entries, place.SkillsFolder, request.Name, host.Facts);
                 }
                 var (question, text) = asked;
                 if (question == null)
@@ -3563,8 +3699,8 @@ static class SkillDownloadIOAST
             case SkillCatalog.PageClick.Confirmed:
                 write(SkillCatalog.WaitHtml(request));
                 write(SkillCatalog.AnswerHtml(request, request.Verb.Length > 0 ? host.ShareDo?.Invoke(request) ?? ZipNotTaken
-                    : request.Remove ? PageRemove(host.Place, host.WorkspaceDir, request.Name, host.Carried)
-                    : PageInstall(host.Place, request.Name, host.Facts)));
+                    : request.Remove ? PageRemove(place, host.WorkspaceDir, request.Name, host.Carried)
+                    : PageInstall(place, request.Name, host.Facts)));
                 return new PageAsked(key, others);
             default:
                 write(SkillCatalog.AnswerHtml(request, StaleText(request)));
@@ -6132,6 +6268,53 @@ static class StatusPageAST
 /// </summary>
 static class LaunchWatchAST
 {
+    // Page commands inherit the session file. Use only its numbered directory name in this workspace.
+    internal static string WebFolderName(string name) => NumberedFolderName(name, Environment.GetEnvironmentVariable("ARSHU_WEB_SESSION") ?? "");
+
+    /// <summary>The folder a page command keeps its session files in, from the session file it inherited ("" when unset): the web launcher's tag takes
+    /// that file's folder name when it is the tag with a number, else the name itself (lean4 numberedFolderName).</summary>
+    internal static string NumberedFolderName(string name, string file)
+    {
+        if (name != "arshu-launcher-web" || file.Length == 0) return name;
+        var dir = Path.GetFileName(Path.GetDirectoryName(file));
+        return dir != null && dir.StartsWith(name + "-", StringComparison.Ordinal) && dir.Length > name.Length + 1
+            && dir.AsSpan(name.Length + 1).IndexOfAnyExceptInRange('0', '9') < 0 ? dir : name;
+    }
+
+    /// <summary>The session folder of the web launcher's slot `index` (from 0): the tag for the first, the tag with its number from 2 on (lean4 webSessionName).</summary>
+    internal static string WebSessionName(int index) => index == 0 ? "arshu-launcher-web" : $"arshu-launcher-web-{index + 1}";
+
+    // Protect startup before session.json exists. A record also protects older launchers without a lease.
+    internal static FileStream ReserveWebSession(string root)
+    {
+        for (int index = 0; index < 65535; index++)
+        {
+            string dir = Path.Combine(root, ".arshu", WebSessionName(index));
+            string file = Path.Combine(dir, "session.json");
+            Directory.CreateDirectory(dir);
+            FileStream? lease = null;
+            try
+            {
+                lease = File.Open(Path.Combine(dir, "launcher.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                    OperatingSystem.IsWindows() ? FileShare.ReadWrite : FileShare.None);
+                if (OperatingSystem.IsWindows()) lease.Lock(0, 1);
+            }
+            catch (IOException e) when (OperatingSystem.IsWindows() ? (e.HResult & 0xffff) is 32 or 33 : (e.HResult & 0xffff) is 11 or 35)
+            {
+                lease?.Dispose();
+                continue;
+            }
+            if (File.Exists(file))
+            {
+                lease.Dispose();
+                continue;
+            }
+            Environment.SetEnvironmentVariable("ARSHU_WEB_SESSION", file);
+            return lease;
+        }
+        throw new IOException("No available web session folder");
+    }
+
     /// <summary>Why the watch cannot start in a folder with no session: the session file it looked for (lean4 watchPageNoSession).</summary>
     internal static string WatchPageNoSession(string tag) =>
         $"Error: --watch-page: no {StatusPageToolName(tag)} session is open in this folder (no .arshu/{tag}/session.json); open one first.";
@@ -6168,7 +6351,8 @@ static class LaunchWatchAST
     /// addresses, `carried` the tool's embedded and folder skills (never removed), `facts` what a request mail carries and `withSkills` how the
     /// tool puts its skills on a page (the page and the session's folder). What the answers print goes to this console: the harness's task (lean4 watchPage).</summary>
     internal static int WatchPage(string tag, string remote, string builtIn, string skillsFolder, string workspaceDir, string? sessionFile,
-        IReadOnlyList<string> carried, IReadOnlyList<(string Name, string Value)> facts, Func<string, string, string> withSkills)
+        IReadOnlyList<string> carried, IReadOnlyList<(string Name, string Value)> facts, Func<string, string, string> withSkills,
+        Func<(string Remote, SkillCatalogAST.SkillCatalog.PageSources Sources)>? placeNow = null, Func<SkillCatalogAST.SkillCatalog.PageRequest, string>? source = null)
     {
         if (sessionFile == null)
         {
@@ -6207,7 +6391,12 @@ static class LaunchWatchAST
         };
         var baseHost = new SkillDownloadIO.PageHost(new SkillCatalogIO.CatalogPlace(tag, remote, builtIn, deskDir, skillsFolder), workspaceDir, carried, facts);
         var host = baseHost with { ShareAsk = request => SkillZipIO.PageAsk(baseHost, request), ShareDo = request => SkillZipIO.PageDo(baseHost, request),
-            Load = name => LaunchLoadAST.LoadSkill(workspaceDir, skillsFolder, deskDir, sessionFile, name) };
+            Load = name => LaunchLoadAST.LoadSkill(workspaceDir, skillsFolder, deskDir, sessionFile, name), Source = source,
+            PlaceNow = placeNow == null ? null : () =>
+            {
+                var (current, sources) = placeNow();
+                return new SkillCatalogIO.CatalogPlace(tag, current, builtIn, deskDir, skillsFolder, sources);
+            } };
         var serving = SkillDownloadIO.PageServe(host, pageFile, FileUri(pageFile),
             () => GetText(port, "/json/list", 2000), () => withSkills(File.ReadAllText(pageFile), deskDir), print);
         // 100000000 looks, a second apart: more than three years.
@@ -9244,10 +9433,11 @@ class RunArshuLauncher
     /// (FindBrowser's order) or the path of a Chromium-based browser.
     /// </summary>
     sealed record ArshuDefaults(string DefaultHarness, string DefaultSkill, string DefaultPosition, string DefaultRatio,
-        IReadOnlyDictionary<string, string> Skills, string DefaultBrowser, string SkillsRemote, string LauncherRemote);
+        IReadOnlyDictionary<string, string> Skills, string DefaultBrowser, string SkillsRemote, string LauncherRemote,
+        IReadOnlyList<string> SkillsSources, string SkillsSelected = "", int SkillsPageSize = 10);
 
     private static readonly ArshuDefaults InitialDefaults = new("", "", "left:right", "1:2", new Dictionary<string, string>(), "", "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills",
-        "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main");
+        "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main", Array.Empty<string>());
     private static readonly string[] DefaultsKeys = { "DefaultHarness", "DefaultSkill", "DefaultPosition", "DefaultRatio", "DefaultBrowser" };
 
     /// <summary>Every line the launcher prints is kept, with its UTC time, in .arshu/arshu-launcher/launcher.log (LauncherLogAST): the log is told the
@@ -10904,7 +11094,48 @@ Answer 'refused no new window appeared'
                 error = Fix($"has LauncherRemote '{launcherRemote}' (use \"\" for no update check, an https URL of letters, digits and . _ ~ / -, or http://127.0.0.1:<port>/ for a local test server)");
                 return null;
             }
-            return new ArshuDefaults(harness, defaultSkill, position, values["DefaultRatio"], skills, values["DefaultBrowser"], skillsRemote, launcherRemote);
+            var sources = new List<string>();
+            const string badSources = "has SkillsSources that is not a list of https source addresses (or http://127.0.0.1:<port>/ for a local test server)";
+            if (doc.RootElement.TryGetProperty("SkillsSources", out var sourcesElement))
+            {
+                if (sourcesElement.ValueKind != JsonValueKind.Array)
+                {
+                    error = Fix(badSources);
+                    return null;
+                }
+                foreach (var item in sourcesElement.EnumerateArray())
+                {
+                    string source = item.ValueKind == JsonValueKind.String ? TextAST.AsciiTrim(item.GetString()!) : "";
+                    if (source.Length == 0 || !SkillCore.ValidRemoteOrLocal(source))
+                    {
+                        error = Fix(badSources);
+                        return null;
+                    }
+                    sources.Add(source);
+                }
+            }
+            string selected = "";
+            if (doc.RootElement.TryGetProperty("SkillsSelected", out var selectedElement))
+            {
+                selected = selectedElement.ValueKind == JsonValueKind.String ? TextAST.AsciiTrim(selectedElement.GetString()!) : "?";
+                if (selected.Length > 0 && !sources.Contains(selected))
+                {
+                    error = Fix("has SkillsSelected that is neither \"\" nor one of SkillsSources");
+                    return null;
+                }
+            }
+            int pageSize = InitialDefaults.SkillsPageSize;
+            if (doc.RootElement.TryGetProperty("SkillsPageSize", out var sizeElement))
+            {
+                string digits = sizeElement.ValueKind == JsonValueKind.Number ? sizeElement.GetRawText() : "";
+                if (!digits.All(char.IsAsciiDigit) || !int.TryParse(digits, out pageSize) || pageSize is < 1 or > 1000)
+                {
+                    error = Fix("has SkillsPageSize that is not a whole number from 1 to 1000");
+                    return null;
+                }
+            }
+            return new ArshuDefaults(harness, defaultSkill, position, values["DefaultRatio"], skills, values["DefaultBrowser"], skillsRemote, launcherRemote,
+                sources.ToArray(), selected, pageSize);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)   // GetString() throws the latter on a lone surrogate escape
         {
@@ -10928,7 +11159,35 @@ Answer 'refused no new window appeared'
         json.WriteString("DefaultBrowser", defaults.DefaultBrowser);
         json.WriteString("SkillsRemote", defaults.SkillsRemote);
         json.WriteString("LauncherRemote", defaults.LauncherRemote);
+        if (defaults.SkillsSources.Count > 0)
+        {
+            json.WriteStartArray("SkillsSources");
+            foreach (string source in defaults.SkillsSources) json.WriteStringValue(source);
+            json.WriteEndArray();
+        }
+        if (defaults.SkillsSelected.Length > 0) json.WriteString("SkillsSelected", defaults.SkillsSelected);
+        if (defaults.SkillsPageSize != InitialDefaults.SkillsPageSize) json.WriteNumber("SkillsPageSize", defaults.SkillsPageSize);
         json.WriteEndObject();
+    }
+
+    /// <summary>The sources of the first page's Remote tab; none with SkillsRemote "".</summary>
+    static SkillCatalog.PageSources SourcesOf(ArshuDefaults defaults) => defaults.SkillsRemote.Length == 0 ? new SkillCatalog.PageSources()
+        : new SkillCatalog.PageSources { Primary = defaults.SkillsRemote, Added = defaults.SkillsSources, Selected = defaults.SkillsSelected };
+
+    /// <summary>The catalog the first page and the commands that name a skill read: the selected source, else SkillsRemote.</summary>
+    static string SelectedRemote(ArshuDefaults defaults) =>
+        SourcesOf(defaults).Selected.Length == 0 ? defaults.SkillsRemote : defaults.SkillsSelected;
+
+    /// <summary>A click of the source picker: the defaults file read, changed (SkillCatalog.SourceChange) and written; what the page says.</summary>
+    static string SourceDo(string defaultsFile, SkillCatalog.PageRequest request)
+    {
+        if (ReadDefaults(defaultsFile, out _) is not ArshuDefaults defaults) return $"The defaults file {defaultsFile} cannot be used; run --doctor.";
+        if (SkillZipAST.SkillZip.Unhex(request.Name) is not { } url) return "That is not a source address.";
+        var sources = new SkillCatalog.PageSources { Primary = defaults.SkillsRemote, Added = defaults.SkillsSources, Selected = defaults.SkillsSelected };
+        var (next, said) = SkillCatalog.SourceChange(request.Verb, url, sources);
+        if (next.Selected != sources.Selected || !next.Added.SequenceEqual(sources.Added))
+            WriteDefaults(defaultsFile, defaults with { SkillsSources = next.Added, SkillsSelected = next.Selected });
+        return said;
     }
 
     // Defaults text is read by ASCII rules only: whitespace is space, tab, CR and LF.
@@ -11307,6 +11566,10 @@ Platforms: Windows (Windows Terminal), macOS (Terminal.app; allow it to be contr
 Writes <working folder>/.arshu/arshu-launcher/session.json (cdp, browserPid, harness, skill, skipHarness) for a skill to
 attach to. The session ends when you close its windows.
 
+The defaults file may also hold SkillsSources (the sources added on the first page's Remote tab, each an https folder that holds
+skills.json), SkillsSelected (the one shown there; without it SkillsRemote) and SkillsPageSize (the rows a list shows at a time,
+initially 10). A skill named by --skill, --update-skill or --remove-skill is looked up in the selected source.
+
 The first page of the session's browser lists the skills in four groups: Remote Skills (the catalog beside the skills at
 SkillsRemote, then https://launcher.arshucs.com/skills/skills.json; asked at most once a day and kept in
 .arshu/arshu-launcher/skills-remote.txt: a free skill is downloaded with --skill <name>, one marked email is asked for by mail and installed with
@@ -11558,11 +11821,11 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
         string launch = LaunchCommand();
         var facts = FeedbackFacts(launch);
         string link = Feedback.MailLinkFit(Feedback.Address, Feedback.Subject("arshu-launcher"), Feedback.MailBody("", facts, ""));
-        var (_, entries) = SkillCatalogIO.RemoteRead("arshu-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, deskDir);
+        var (_, entries) = SkillCatalogIO.RemoteRead("arshu-launcher", SelectedRemote(defaults), InitialDefaults.SkillsRemote, deskDir);
         string own = AppContext.GetData("EntryPointFilePath") as string ?? Environment.ProcessPath!;
         var notes = SkillDownloadIO.Notes("arshu-launcher", defaults.LauncherRemote, DefaultsFileName, own, FindSkillsFolder(), launch, entries);
-        string listed = SkillCatalogIO.Page("arshu-launcher", launch, link, page, workspaceDir, deskDir, defaults.SkillsRemote, InitialDefaults.SkillsRemote, FindSkillsFolder(), facts, UpdateNames(notes),
-            EmbeddedSkills.Select(skill => new SkillRecordAST.ArshuSkill(skill.Name, skill.Text, skill.HelperName, skill.HelperText)).ToArray(), LocalSkillFiles(workspaceDir, defaults));
+        string listed = SkillCatalogIO.Page("arshu-launcher", launch, link, page, workspaceDir, deskDir, SelectedRemote(defaults), InitialDefaults.SkillsRemote, FindSkillsFolder(), facts, UpdateNames(notes),
+            EmbeddedSkills.Select(skill => new SkillRecordAST.ArshuSkill(skill.Name, skill.Text, skill.HelperName, skill.HelperText)).ToArray(), LocalSkillFiles(workspaceDir, defaults), SourcesOf(defaults), defaults.SkillsPageSize);
         return SkillCatalog.WithUpdates(notes, listed);
     }
 
@@ -11584,7 +11847,7 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
             Console.WriteLine(defaultsError);
             return 1;
         }
-        var (_, entries) = SkillCatalogIO.RemoteRead("arshu-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("arshu-launcher"));
+        var (_, entries) = SkillCatalogIO.RemoteRead("arshu-launcher", SelectedRemote(defaults), InitialDefaults.SkillsRemote, SessionFolder("arshu-launcher"));
         return SkillDownloadIO.Remove("arshu-launcher", FindSkillsFolder(), name, CarriedNames(), SkillManifest.DefaultEntries(entries).Select(entry => entry.Name).ToList(),
             CopyFolders(workspaceDir, name), yes, Console.IsInputRedirected);
     }
@@ -11596,7 +11859,7 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
     {
         if (ReadDefaults(Path.Combine(workspaceDir, DefaultsFileName), out _) is not ArshuDefaults defaults) return;
         if (SkillCatalog.Wanted(name, skill => IsCarriedSkill(skill) || KnownSkills(defaults).ContainsKey(skill)) is not { } wanted) return;
-        SkillDownloadIO.Ensure("arshu-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("arshu-launcher"), FindSkillsFolder(), FeedbackFacts(LaunchCommand()), wanted, yes, Console.IsInputRedirected);
+        SkillDownloadIO.Ensure("arshu-launcher", SelectedRemote(defaults), InitialDefaults.SkillsRemote, SessionFolder("arshu-launcher"), FindSkillsFolder(), FeedbackFacts(LaunchCommand()), wanted, yes, Console.IsInputRedirected);
     }
 
     /// <summary>The --update-skill run: the changed and missing files of the installed catalog skill `name` are downloaded, all checked, then
@@ -11609,7 +11872,7 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
             Console.WriteLine(defaultsError);
             return 1;
         }
-        return SkillDownloadIO.UpdateFrom("arshu-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, SessionFolder("arshu-launcher"), FindSkillsFolder(), name, yes, Console.IsInputRedirected);
+        return SkillDownloadIO.UpdateFrom("arshu-launcher", SelectedRemote(defaults), InitialDefaults.SkillsRemote, SessionFolder("arshu-launcher"), FindSkillsFolder(), name, yes, Console.IsInputRedirected);
     }
 
     // ---- feedback (PLAN_SKILLS_DOWNLOAD.md, arshu-feedback) ----
@@ -11789,8 +12052,17 @@ page stays in its tab. Above the groups, Updates names an installed skill whose 
             Console.WriteLine(defaultsError);
             return 1;
         }
-        return LaunchWatchAST.WatchPage("arshu-launcher", defaults.SkillsRemote, InitialDefaults.SkillsRemote, FindSkillsFolder(), workspaceDir, OpenSessionFile(workspaceDir),
-            CarriedNames(), FeedbackFacts(LaunchCommand()), (page, dir) => WithSkills(page, workspaceDir, defaults, dir));
+        string defaultsFile = Path.Combine(workspaceDir, DefaultsFileName);
+        // The file as it is at each redraw; one that can no longer be read is said, and the page is drawn without its settings.
+        ArshuDefaults Now()
+        {
+            if (ReadDefaults(defaultsFile, out string why) is { } now) return now;
+            Console.WriteLine(why);
+            return InitialDefaults;
+        }
+        return LaunchWatchAST.WatchPage("arshu-launcher", SelectedRemote(defaults), InitialDefaults.SkillsRemote, FindSkillsFolder(), workspaceDir, OpenSessionFile(workspaceDir),
+            CarriedNames(), FeedbackFacts(LaunchCommand()), (page, dir) => WithSkills(page, workspaceDir, Now(), dir),
+            () => (SelectedRemote(Now()), SourcesOf(Now())), request => SourceDo(defaultsFile, request));
     }
 
     static bool PortAnswers(int port)
@@ -12011,7 +12283,7 @@ short mail without the log. The launcher keeps its files in its session folder: 
         new(ChooserSkill, """
 ---
 name: arshu-launcher
-description: Start an Arshu session by asking the user what to do - load one of the skills configured in runArshuLauncher.json, install the launcher's prerequisites (arshu-launcher-install) or troubleshoot them (arshu-launcher-doctor) - then do it. The arshu-session launcher starts the harness on this skill when no skill is given.
+description: Start an Arshu session by asking the user what to do - load one of the skills configured in runArshuLauncher.json, install the launcher's prerequisites (arshu-launcher-install) or troubleshoot them (arshu-launcher-doctor) - then do it. Also drives the Host of an open session: record video, take screenshots, move the terminal and the browser, restart the browser or end the session ("record the session", "screenshot the session", "move the browser to the left"). The arshu-session launcher starts the harness on this skill when no skill is given.
 ---
 
 # arshu-launcher
@@ -12082,12 +12354,84 @@ the user says `install <name>` (at any point, also instead of answering the ques
    the skill under Installed Skills.
 4. Load the skill: read its SKILL.md and follow it from its start.
 
+## Capture, layout, restart and quit
+
+For a request to record or screenshot the session, move the terminal or the browser, restart the browser or end the session: read `host.md`
+beside this SKILL.md and follow it. When that request is why this skill was loaded, skip "1. Ask". A web session
+(`.arshu/arshu-launcher-web/session.json`) is served by the `host.md` of `arshu-launcher-web`.
+
 ## From a harness already running
 
 Run from a harness, the launcher opens no terminal and no new harness: `{{launch --harness claude}}` (or `codex`, `pi`,
 which also installs `arshu-browser` for it) opens the shared browser beside this terminal and returns. `--position` and
 `--ratio` place them; when this terminal's window cannot be moved, the browser takes its share of the screen alone. Run the
 launcher directly, not through a `.bat` wrapper: its `pause` would hang your shell. Then drive it with `arshu-browser`.
+""", "host.md", """
+# Host: capture, layout, restart and quit
+
+The Launcher launches and nothing else. `ArshuHostAST` serves capture, layout, restart and quit for the session it opened: it starts no
+browser and no terminal, it attaches to what `<working folder>/.arshu/arshu-launcher/session.json` records (the DevTools address, the
+browser's pid and window, the terminal's window, the layout). It refuses the published `runArshuLauncher`'s `session.json`, which records no `position`.
+When it refuses for that, tell the user that capture, layout, restart and quit need the AST launcher.
+
+## 1. Check the session
+
+`session.json` must exist and its browser must run. If it does not, the Launcher is not running: start it first (a separate step, never in the
+same command), from this folder and in the background (Claude Code: Bash `run_in_background: true`; elsewhere `&`, `nohup`, or `start` on
+Windows), then continue. Do not pass `--skill` or `--newterminal`.
+
+## 2. Start the Host (background)
+
+From the same working folder, in the background, whichever form is installed; if neither is, tell the user that this install has no Host and stop:
+
+- binary beside the Launcher: `csharp/Tools/ArshuHost/<win64|osxarm64|linux64>/ArshuHostAST` (`.exe` on Windows)
+- source of the ArshuTools repository: `dotnet run csharp/ArshuHost/ArshuHostAST.cs`
+
+Options: `--session <file>` (another session file), `--folder <path>` (look for the default session file in that folder), `--help`.
+Read its output once, for the ready line: `[arshu-host] ready: ... on http://localhost:<port>/ (token in <session file>) ...`. A line starting with
+`Error:` is a refusal (no session file, the browser is gone, its DevTools protocol does not answer): fix what it names (usually start the Launcher
+again) and start the Host again. Do not poll its output after that.
+
+### Start the Panel too, when it is there
+
+After the Host's ready line, start the Panel (the small always-on-top square that drives the same session) from the same working folder, in the
+background, when one of these exists; if neither does, say nothing and go on:
+
+- binary beside the Host: `csharp/Tools/ArshuPanel/<win64|osxarm64|linux64>/ArshuPanelAST` (`.exe` on Windows)
+- source of this repository: `dotnet run csharp/ArshuPanel/ArshuPanelAST.cs`
+
+No arguments: it takes the session of the working folder, detaches by itself and keeps one panel per folder, so starting it again when one runs is harmless
+(it exits at once). Do not wait for it and do not poll it. It needs the Host's capture endpoint, so start it after the Host.
+
+## 3. Drive it
+
+The Host wrote `capture` (the address) and `captureToken` into `session.json`. Every request carries the token in the header
+`X-Arshu-Capture-Token` and goes to 127.0.0.1 only; a request without it gets 403.
+
+- `GET /status`: the last outcome, the recording's time, file and size, the capture folder.
+- `POST /screenshot` and `POST /video/start`, `POST /video/stop`: the whole work area, or with `?target=browser` the page in front. Files go to
+  `captureDir` of `session.json`, else `ArshuCaptures` in the working folder. Video needs ffmpeg (the install skill names it); macOS uses its own screencapture.
+- `POST /screenshot?window=terminal` or `?window=browser` (and `POST /video/start` with the same): that window of the session by itself, also where another
+  window covers it (the browser's with its frame and tabs). Windows only, and the ffmpeg must have the `gfxcapture` filter (ffmpeg 8 or later); a minimized
+  window cannot be captured. There a capture that names neither `?target=` nor `?window=` is the session's two windows as one picture in the layout's order,
+  not the work area, so a window lying over the session is not in it. Naming both `?target=` and `?window=` is refused.
+- `POST /layout?to=<position>`: `left:right`, `right:left`, `top:bottom` or `bottom:top` (terminal : browser).
+- `POST /restart`: closes the browser and opens it again (the recorded program, an empty profile). The terminal stays.
+- `POST /quit`: ends the session, closes the browser (and the terminal the Launcher opened) and removes `session.json`. Ctrl+C does the same.
+
+Say what each call returned; a refused or failed call is reported, not retried silently. Then drive the page with the `arshu-browser` skill.
+
+## Notes
+
+- Closing the browser leaves the session alive for `POST /restart`.
+- The Host ends by itself when the terminal window the Launcher recorded in `session.json` is gone (the harness that ran in it ended): it stops a
+  recording, removes `capture`, `captureToken` and `captureDir` from `session.json`, leaves the browser open and exits 0. Start it again (step 2) to serve
+  the same session when its terminal exists.
+- The Launcher records its own command line in `session.json` (`commandLine`) and the Host serves it in `GET /status`. The Panel's Restart of the
+  Launcher row starts the Launcher again with those arguments; it opens a new session and writes a fresh `session.json` without the capture keys. The Panel
+  does not start the Host or the Panel: these steps do, so after such a restart run step 2 again.
+- Every AST tool needs `ARSHU_CDP_PORT` named when it starts (the Launcher and the Host must agree on the port; the Host reads it from `session.json`).
+- The Panel is started by these steps (step 2, after the Host) when it is installed; it finds the session itself and outlives it (only its Quit ends it).
 """),
     };
 

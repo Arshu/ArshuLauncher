@@ -200,6 +200,9 @@ First run the check: `dotnet run runArshuLauncher.cs -- --doctor` (program file:
 | `Skills` | your own assistant skills: a name and the path of its `SKILL.md` |
 | `DefaultBrowser` | `auto` (finds Chrome, Edge or Chromium), empty (Google Chrome), or the full path of the browser to use |
 | `SkillsRemote` | where the launcher downloads the skills it needs but does not find in its `skills` folder (`arshu-browser`; the list is `skills.json` there, with a built-in list as the fallback); empty = never download |
+| `SkillsSources` | more places to list skills from, added on the first page's **Remote** tab, where you also pick which one is shown or remove it; each is an https folder that holds `skills.json` |
+| `SkillsSelected` | the added source the Remote tab shows; left out, it is `SkillsRemote` |
+| `SkillsPageSize` | how many skills a list on the first page shows at a time (10); each list can be searched by skill name |
 
 If the file gets broken, delete it: the next session creates a fresh one.
 
