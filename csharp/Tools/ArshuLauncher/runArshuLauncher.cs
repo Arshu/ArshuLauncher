@@ -588,11 +588,13 @@ static partial class SkillCatalogAST
             public IReadOnlyList<string> Requires { get; init; } = Array.Empty<string>();
             public IReadOnlyList<string> Platforms { get; init; } = Array.Empty<string>();
             public IReadOnlyList<(string Name, string Url)> Links { get; init; } = Array.Empty<(string, string)>();
+            /// <summary>The skill this one belongs with: the page shows it under that skill, and Share can pack both (owner 2027-01-02); "" for none.</summary>
+            public string PartOf { get; init; } = "";
 
             /// <summary>Field by field, the lists by their items (lean4's derived BEq).</summary>
             public bool Equals(CatalogEntry? other) =>
                 other is not null && Name == other.Name && Description == other.Description && Kind == other.Kind && Access == other.Access && IsDefault == other.IsDefault
-                && Source == other.Source && Request == other.Request && Price == other.Price
+                && Source == other.Source && Request == other.Request && Price == other.Price && PartOf == other.PartOf
                 && Requires.SequenceEqual(other.Requires) && Platforms.SequenceEqual(other.Platforms) && Links.SequenceEqual(other.Links);
 
             public override int GetHashCode() => HashCode.Combine(Name, Description, Kind, Access, IsDefault, Source, Request, HashCode.Combine(Price, Requires.Count, Platforms.Count, Links.Count));
@@ -650,6 +652,7 @@ static partial class SkillCatalogAST
             ("requires", entry.Requires.All(Word)),
             ("platforms", entry.Platforms.All(Word)),
             ("links", entry.Links.All(link => LinkNames.Contains(link.Name) && HttpsLink(link.Url))),
+            ("partOf", entry.PartOf.Length == 0 || (SkillCore.IsSkillName(entry.PartOf) && entry.PartOf != entry.Name)),
         };
 
         /// <summary>The field of the first rule an entry breaks; null when it keeps them all.</summary>
@@ -781,17 +784,19 @@ static partial class SkillCatalogAST
             var requires = Texts(value, "requires");
             var platforms = Texts(value, "platforms");
             var links = Links(value);
+            string? partOf = Text(value, "partOf");
             // The first field of the wrong JSON kind, in the order the entry lists them.
             var fields = new (string Name, object? Value)[]
             {
                 ("description", description), ("kind", kind), ("source", source), ("access", access), ("default", isDefault),
                 ("request", request), ("price", price), ("requires", requires), ("platforms", platforms), ("links", links),
+                ("partOf", partOf),
             };
             if (fields.FirstOrDefault(f => f.Value == null).Name is { } wrong) return (null, CatalogProblem.OfEntry(name, wrong));
             return (new CatalogEntry(name)
             {
                 Description = description!, Kind = KindOf(kind!), Access = access!.Value, IsDefault = isDefault!.Value, Source = source!, Request = request!,
-                Price = price!, Requires = requires!, Platforms = platforms!, Links = links!,
+                Price = price!, Requires = requires!, Platforms = platforms!, Links = links!, PartOf = partOf!,
             }, null);
         }
 
@@ -874,13 +879,22 @@ static partial class SkillCatalogAST
             return line == null ? "" : TextAST.AsciiTrim(line["description:".Length..]);
         }
 
+        /// <summary>The `part-of:` of a SKILL.md's frontmatter, the skill `name` belongs with; "" when it has none, or names no other skill.</summary>
+        public static string PartOfText(string name, string text)
+        {
+            string? line = Frontmatter(text).FirstOrDefault(l => l.StartsWith("part-of:", StringComparison.Ordinal));
+            if (line == null) return "";
+            string word = TextAST.AsciiTrim(line["part-of:".Length..]);
+            return SkillCore.IsSkillName(word) && word != name ? word : "";
+        }
+
         /// <summary>The files of a skill's folder that are the skill's: a name that starts with a dot is the launcher's own (its install record, a copy's
         /// record), never the skill's.</summary>
         public static List<string> SkillFiles(IReadOnlyList<string> files) => files.Where(file => !file.StartsWith(".", StringComparison.Ordinal)).ToList();
 
         /// <summary>The entry of a skill no catalog describes: its description from its SKILL.md, its kind from the names of its files.</summary>
         public static CatalogEntry OfFiles(string name, string skillText, IReadOnlyList<string> files) =>
-            new(name) { Description = Short(DescriptionOf(skillText)), Kind = KindOfFiles(files) };
+            new(name) { Description = Short(DescriptionOf(skillText)), Kind = KindOfFiles(files), PartOf = PartOfText(name, skillText) };
 
         /// <summary>The entry of a skill the tool carries.</summary>
         public static CatalogEntry OfEmbedded(ArshuSkill skill) => OfFiles(skill.Name, skill.Text, SkillRecordAST.Files(skill).Select(file => file.Name).ToList());
@@ -1326,7 +1340,7 @@ static partial class SkillCatalogAST
 
         /// <summary>One row: the name with its access and state, then the description, the kind's warning, the offer (its buttons and one sentence), its
         /// links (LinksHtml) and its Details (MoreHtml).</summary>
-        public static string RowHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
+        public static string RowHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row, string inner = "")
         {
             var entry = row.Entry;
             return $"    <li class=\"skill\">\n      <div class=\"head\"><strong>{WebUtility.HtmlEncode(entry.Name)}</strong> " +
@@ -1337,14 +1351,67 @@ static partial class SkillCatalogAST
                 Line("warn", WebUtility.HtmlEncode(KindWarning(entry.Kind))) +
                 Line("get", Offer(launch, facts, row)) +
                 Line("links", LinksHtml(row)) +
-                MoreHtml(launch, row) + "\n    </li>\n";
+                MoreHtml(launch, row) + inner + "\n    </li>\n";
         }
+
+        // ---- Related skills (owner 2027-01-02): a skill with PartOf is shown under that skill ----
+
+        /// <summary>What joins the names of a skill and its related skills in one request of the page: a skill's name holds single hyphens only.</summary>
+        public static string FamilyWord(IReadOnlyList<string> names) => string.Join("--", names);
+
+        /// <summary>The names of a request's word: one for a single skill.</summary>
+        public static List<string> FamilyNames(string word) => word.Split("--").ToList();
+
+        /// <summary>Whether `row` is shown under another row of `rows`: the skill its entry names is there, belongs with no other, and has the same access.</summary>
+        public static bool IsPart(IReadOnlyList<SkillRow> rows, SkillRow row) =>
+            row.Entry.PartOf.Length != 0 && rows.Any(head => head.Entry.Name == row.Entry.PartOf && head.Entry.Name != row.Entry.Name && head.Entry.PartOf.Length == 0 &&
+                head.Entry.Access == row.Entry.Access);
+
+        /// <summary>The rows shown on their own.</summary>
+        public static List<SkillRow> Heads(IReadOnlyList<SkillRow> rows) => rows.Where(row => !IsPart(rows, row)).ToList();
+
+        /// <summary>The rows shown under `head`.</summary>
+        public static List<SkillRow> PartsOf(IReadOnlyList<SkillRow> rows, SkillRow head) =>
+            rows.Where(row => IsPart(rows, row) && row.Entry.PartOf == head.Entry.Name).ToList();
+
+        /// <summary>A ticked box that takes a related skill into the head's `verb` (install, remove or export).</summary>
+        public static string PartBox(string verb, string name) =>
+            $"<label><input type=\"checkbox\" checked data-for=\"{verb}\" data-part=\"{WebUtility.HtmlEncode(name)}\"> {WebUtility.HtmlEncode(name)}</label>";
+
+        /// <summary>Whether a row offers Install.</summary>
+        public static bool Installable(SkillRow row) =>
+            !row.Usable && !row.Update && !row.Held && row.Entry.Access == SkillAccess.Free && row.Entry.Source.Length != 0 && !row.Entry.IsDefault;
+
+        /// <summary>What a head row holds for its related skills: the warning and update of theirs it does not have itself, the boxes of its Install or
+        /// Uninstall, and their rows, closed until asked for. "" with none.</summary>
+        public static string FamilyHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow head, IReadOnlyList<SkillRow> parts)
+        {
+            if (parts.Count == 0) return "";
+            string warning = KindWarning(head.Entry.Kind).Length == 0
+                ? parts.Select(part => KindWarning(part.Entry.Kind)).FirstOrDefault(text => text.Length != 0) ?? ""
+                : "";
+            string update = !head.Update && parts.Any(part => part.Update)
+                ? "\n      <div class=\"get\">" + MarkedTag("warn", "update available for a related skill") + "</div>" : "";
+            var boxes = Installable(head) ? parts.Where(Installable).Select(part => PartBox("install", part.Entry.Name)).ToList()
+                : head.Removable ? parts.Where(part => part.Removable).Select(part => PartBox("remove", part.Entry.Name)).ToList()
+                : new List<string>();
+            string word = Installable(head) ? "Install with it:" : "Uninstall with it:";
+            return Line("warn", WebUtility.HtmlEncode(warning)) + update +
+                "\n      <div class=\"family\" data-family=\"" + WebUtility.HtmlEncode(head.Entry.Name) + "\">" +
+                (boxes.Count == 0 ? "" : $"<div class=\"get\"><span>{word}</span> " + string.Join(" ", boxes) + "</div>") +
+                "<details class=\"more\"><summary>Includes: " + WebUtility.HtmlEncode(string.Join(", ", parts.Select(part => part.Entry.Name))) + "</summary><ul class=\"parts\">\n" +
+                string.Concat(parts.Select(part => RowHtml(launch, facts, part))) + "      </ul></details></div>";
+        }
+
+        /// <summary>A head row with its related skills inside it.</summary>
+        public static string HeadHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<SkillRow> rows, SkillRow head) =>
+            RowHtml(launch, facts, head, FamilyHtml(launch, facts, head, PartsOf(rows, head)));
 
         /// <summary>One group: its heading with the count, its note (plain text) and its rows, or that it lists nothing.</summary>
         public static string GroupHtml(string launch, IReadOnlyList<(string Name, string Value)> facts, string title, string note, IReadOnlyList<SkillRow> rows) =>
-            $"  <h2>{WebUtility.HtmlEncode(title)} ({rows.Count})</h2>\n" +
+            $"  <h2>{WebUtility.HtmlEncode(title)} ({Heads(rows).Count})</h2>\n" +
             (note.Length == 0 ? "" : $"  <p class=\"sub\">{WebUtility.HtmlEncode(note)}</p>\n") +
-            (rows.Count == 0 ? "  <p class=\"sub\">None.</p>\n" : "  <ul class=\"skills\">\n" + string.Concat(rows.Select(row => RowHtml(launch, facts, row))) + "  </ul>\n");
+            (rows.Count == 0 ? "  <p class=\"sub\">None.</p>\n" : "  <ul class=\"skills\">\n" + string.Concat(Heads(rows).Select(row => HeadHtml(launch, facts, rows, row))) + "  </ul>\n");
 
         /// <summary>Where the section starts in the page.</summary>
         public const string SectionStart = "<!-- skills -->\n";
@@ -1373,6 +1440,8 @@ static partial class SkillCatalogAST
             "    .field { margin-top: 12px; font-size: 14px; } .field label, .field .label { display: block; margin-bottom: 4px; }\n" +
             "    .field input, .field select { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
             "    @media (max-width: 600px) { a.act, button.act, .field input, .field select { min-height: 44px; } .field input, .field select { flex-basis: 100%; } }\n" +
+            "    .get label, .field .get label { display: inline-flex; align-items: center; gap: 6px; margin: 0 8px 0 0; }\n" +
+            "    .get label input { flex: none; min-height: 0; margin: 0; } ul.parts { list-style: none; padding: 0; margin: 8px 0; }\n" +
             "    [hidden] { display: none !important; }\n" +
             "    .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 12px; border-bottom: 1px solid var(--muted); position: sticky; top: 0; background: var(--bg); }\n" +
             "    .tabs button { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 10px 12px; cursor: pointer; }\n" +
@@ -1497,10 +1566,10 @@ static partial class SkillCatalogAST
         public static string WaitHtml(PageRequest request) =>
             PromptHtml(RequestKey(request), PromptWait,
                 request.Verb == ImportWord ? "<p>Importing the zip ...</p>"
-                : request.Verb == ExportWord ? $"<p>Exporting the {WebUtility.HtmlEncode(request.Name)} skill ...</p>"
+                : request.Verb == ExportWord ? $"<p>Exporting the {WebUtility.HtmlEncode(string.Join(", ", FamilyNames(request.Name)))} skill ...</p>"
                 : request.Verb == ListWord ? "<p>Reading the folder ...</p>"
                 : request.Verb == ChooseWord ? "<p>Pick the folder in the dialog that opened; it may be behind this window.</p>"
-                : $"<p>{(request.Remove ? "Removing" : "Installing")} the {WebUtility.HtmlEncode(request.Name)} skill ...</p>");
+                : $"<p>{(request.Remove ? "Removing" : "Installing")} the {WebUtility.HtmlEncode(string.Join(", ", FamilyNames(request.Name)))} skill ...</p>");
 
         /// <summary>The link of the import question's Import button: the request with the code the launcher wrote into the page (lean4 skillCatalogImportConfirmHref).</summary>
         public static string ImportConfirmHref(PageRequest request, string code) => $"?{ImportWord}={request.Name}&{PinWord}={request.Pin}&{StampWord}={request.Stamp}&{ConfirmWord}={code}";
@@ -1640,7 +1709,11 @@ static partial class SkillCatalogAST
             "      e.preventDefault();\n" +
             "      var zip = a.getAttribute('data-zip'), verb = a.getAttribute('data-verb');\n" +
             "      if (zip) { document.getElementById('arshu-zip').value = zip; document.getElementById('arshu-pin').focus(); return; }\n" +
-            "      if (verb === 'export') { var to = value('arshu-exportdir'); go('?export=' + a.getAttribute('data-name') + (to ? '&to=' + hex(to) : '')); return; }\n" +
+            "      if (verb === 'export') {\n" +
+            "        var to = value('arshu-exportdir'), names = [a.getAttribute('data-name')];\n" +
+            "        Array.prototype.forEach.call(document.querySelectorAll('[data-export=\"' + names[0] + '\"] input:checked'), function (box) { names.push(box.getAttribute('data-part')); });\n" +
+            "        go('?export=' + names.join('--') + (to ? '&to=' + hex(to) : '')); return;\n" +
+            "      }\n" +
             "      if (verb === 'choose') { go('?choose=' + a.getAttribute('data-box')); return; }\n" +
             "      var folder = value(a.getAttribute('data-from')) || value('arshu-exportdir');\n" +
             "      if (!folder) { document.getElementById('arshu-import-note').textContent = 'Select the zip folder first.'; return; }\n" +
@@ -1659,13 +1732,16 @@ static partial class SkillCatalogAST
         /// <summary>The block that shares skills as zips (owner 2026-12-22): the export folder, an Export button for each skill of the skills folder (installed or
         /// local), the form that imports a zip received by mail (its path and the SHA-256 the sender gave), the zips of a folder and the history of the
         /// exports. The launcher answers them like the Install button (lean4 skillCatalogShareHtml).</summary>
-        public static string ShareHtml(IReadOnlyList<string> names) =>
+        public static string ShareHtml(IReadOnlyList<string> names, IReadOnlyList<(string Head, IReadOnlyList<string> Parts)>? families = null) =>
             "  <h2>Share a Skill</h2>\n" +
             "  <p class=\"sub\">Send a skill to someone as a zip file, or add one you received. A zip is added only after you confirm, and only with the code (SHA-256) its sender gave you.</p>\n" +
             "  <h3>Send a skill</h3>\n" +
             "  <div class=\"field\"><label for=\"arshu-exportdir\">Save the zip in this folder</label><div class=\"get\"><input id=\"arshu-exportdir\" type=\"text\" placeholder=\"an existing folder\"> <a class=\"act quiet\" href=\"#\" data-verb=\"choose\" data-box=\"arshu-exportdir\">Select folder</a></div></div>\n" +
             (names.Count == 0 ? "  <div class=\"field\">No installed or local skill to export.</div>\n"
                 : "  <div class=\"field\"><span class=\"label\">Export</span><div class=\"get\">" + string.Join(" ", names.Select(ExportButton)) + "</div></div>\n") +
+            string.Concat((families ?? Array.Empty<(string, IReadOnlyList<string>)>()).Select(family =>
+                "  <div class=\"field\" data-export=\"" + WebUtility.HtmlEncode(family.Head) + "\"><span class=\"label\">In the zip of " + WebUtility.HtmlEncode(family.Head) + ", also pack:</span><div class=\"get\">" +
+                string.Join(" ", family.Parts.Select(part => PartBox("export", part))) + "</div></div>\n")) +
             "  <h3>Add a skill you received</h3>\n" +
             "  <form id=\"arshu-import\">\n" +
             "    <div class=\"field\"><label for=\"arshu-zip\">Zip file</label><div class=\"get\"><input id=\"arshu-zip\" type=\"text\" placeholder=\"C:\\mail\\my-skill-1.zip\"></div></div>\n" +
@@ -1701,7 +1777,7 @@ static partial class SkillCatalogAST
             "      all('[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== id; });\n" +
             "      store('arshu-tab', id);\n" +
             "    }\n" +
-            "    function count(id) { return all('[data-pane=\"' + id + '\"] li.skill').length; }\n" +
+            "    function count(id) { return all('[data-pane=\"' + id + '\"] ul.skills > li.skill').length; }\n" +
             "    var groups = ['installed', 'remote', 'builtin'];\n" +
             "    all('[data-tab]').forEach(function (b) {\n" +
             "      var id = b.getAttribute('data-tab');\n" +
@@ -1821,7 +1897,7 @@ static partial class SkillCatalogAST
             "      pager.append(back, ' ', where, ' ', next);\n" +
             "      function show() {\n" +
             "        var word = search.value.trim().toLowerCase();\n" +
-            "        var found = rows.filter(function (li) { return li.querySelector('.head strong').textContent.toLowerCase().indexOf(word) >= 0; });\n" +
+            "        var found = rows.filter(function (li) { return Array.prototype.some.call(li.querySelectorAll('.head strong'), function (name) { return name.textContent.toLowerCase().indexOf(word) >= 0; }); });\n" +
             "        var pages = Math.max(1, Math.ceil(found.length / size));\n" +
             "        page = Math.min(page, pages - 1);\n" +
             "        rows.forEach(function (li) { li.style.display = 'none'; });\n" +
@@ -1847,6 +1923,36 @@ static partial class SkillCatalogAST
             "  })();\n" +
             "  </script>\n";
 
+        /// <summary>The Share block of the skills that can be packed: a button for each head, and the boxes of its related skills.</summary>
+        public static string ShareOf(IReadOnlyList<SkillRow> rows)
+        {
+            var heads = Heads(rows);
+            return ShareHtml(heads.Select(head => head.Entry.Name).ToList(),
+                heads.Select(head => (Head: head.Entry.Name, Parts: (IReadOnlyList<string>)PartsOf(rows, head).Select(part => part.Entry.Name).ToList()))
+                    .Where(family => family.Parts.Count != 0).ToList());
+        }
+
+        /// <summary>The script of the boxes of related skills: a head's Install or Uninstall link names the ticked ones too.</summary>
+        public const string FamilyScript =
+            "  <script>\n" +
+            "  (function () {\n" +
+            "    Array.prototype.forEach.call(document.querySelectorAll('li.skill > .family'), function (family) {\n" +
+            "      var name = family.getAttribute('data-family');\n" +
+            "      ['install', 'remove'].forEach(function (verb) {\n" +
+            "        var link = family.parentNode.querySelector(':scope > .get > a[href=\"?' + verb + '=' + name + '\"]');\n" +
+            "        if (!link) return;\n" +
+            "        function set() {\n" +
+            "          var names = [name];\n" +
+            "          Array.prototype.forEach.call(family.querySelectorAll(':scope > .get input[data-for=\"' + verb + '\"]:checked'), function (box) { names.push(box.getAttribute('data-part')); });\n" +
+            "          link.setAttribute('href', '?' + verb + '=' + names.join('--'));\n" +
+            "        }\n" +
+            "        family.addEventListener('change', set);\n" +
+            "        set();\n" +
+            "      });\n" +
+            "    });\n" +
+            "  })();\n" +
+            "  </script>\n";
+
         /// <summary>The section: the tabs Skills (installed, local, remote, embedded), Share and Help (Feedback). `head` is what it is headed by;
         /// `localNote` what the local group says under its heading (LocalNote).</summary>
 public static string Section(SectionHead head, SkillGroups groups, string localNote, RemoteState remote, PageSources? sources = null, int pageSize = 5)
@@ -1863,11 +1969,11 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             "  </div>\n  <div data-pane=\"builtin\">\n" +
             GroupHtml(launch, facts, "Embedded Skills", "Built into the launcher.", embedded) +
             "  </div>\n  <div data-pane=\"share\">\n" +
-            ShareHtml(installed.Concat(locals).Where(row => row.Usable).Select(row => row.Entry.Name).ToList()) +
+            ShareOf(installed.Concat(locals).Where(row => row.Usable).ToList()) +
             "  </div>\n  <div data-pane=\"help\">\n" +
             FeedbackHtml(launch, feedbackLink) +
             "  </div>\n" +
-            Script + PagingScript(pageSize) + TabsScript + SectionEnd;
+            Script + PagingScript(pageSize) + TabsScript + FamilyScript + SectionEnd;
         }
 
         /// <summary>An update note of the first page (slice 5): what it is about (a launcher file or a skill), the words, a download link ("" for
@@ -3592,7 +3698,7 @@ static class SkillDownloadIOAST
 
         /// <summary>The question for a click on the row of `name` (null when there is none), and else what the page says instead: installed
         /// already, not a free download of the catalog, or its manifest not read or not the entry's.</summary>
-        public static (string? Question, string Text) PageQuestion(IReadOnlyList<SkillCatalog.CatalogEntry> entries, string skillsFolder, string name, IReadOnlyList<(string Name, string Value)> facts)
+        public static (string? Question, string Text) PageQuestionOne(IReadOnlyList<SkillCatalog.CatalogEntry> entries, string skillsFolder, string name, IReadOnlyList<(string Name, string Value)> facts)
         {
             if (SkillCatalogIO.FileThere(PathAST.Combine(PathAST.Combine(skillsFolder, name), "SKILL.md"))) return (null, SkillManifest.PageInstalled(name));
             var (picked, why) = SkillManifest.CatalogPick(entries, name);
@@ -3608,7 +3714,7 @@ static class SkillDownloadIOAST
         }
 
         /// <summary>Installs the skill a question was answered for, as `--skill &lt;name&gt;` downloads it: what the page says afterwards.</summary>
-        public static string PageInstall(CatalogPlace place, string name, IReadOnlyList<(string Name, string Value)> facts)
+        public static string PageInstallOne(CatalogPlace place, string name, IReadOnlyList<(string Name, string Value)> facts)
         {
             var (_, entries) = SkillCatalogIO.RemoteRead(place.Tag, place.Remote, place.BuiltIn, place.DeskDir);
             var (picked, why) = SkillManifest.CatalogPick(entries, name);
@@ -3627,7 +3733,7 @@ static class SkillDownloadIOAST
 
         /// <summary>The question for a click on the Uninstall button of `name` (null when the skill may not be removed), and else what the page says
         /// instead (lean4 skillDownloadIOPageRemoveQuestion).</summary>
-        public static (string? Question, string Text) PageRemoveQuestion(CatalogPlace place, string name, IReadOnlyList<string> carried) =>
+        public static (string? Question, string Text) PageRemoveQuestionOne(CatalogPlace place, string name, IReadOnlyList<string> carried) =>
             PageRemoveProblem(place, name, carried) is { } why
                 ? (null, SkillManifest.PageRemoveRefused(name, why))
                 : (SkillManifest.PageRemoveQuestion(name, PathAST.Combine(place.SkillsFolder, name)), "");
@@ -3635,7 +3741,7 @@ static class SkillDownloadIOAST
         /// <summary>Removes the skill a question was answered for, as `--remove-skill &lt;name&gt;` does after a yes without `--yes`: the checks again,
         /// the harness copies the launcher wrote and nobody changed (in `workspaceDir`), then the skill's folder; what the page says afterwards
         /// (lean4 skillDownloadIOPageRemove).</summary>
-        public static string PageRemove(CatalogPlace place, string workspaceDir, string name, IReadOnlyList<string> carried)
+        public static string PageRemoveOne(CatalogPlace place, string workspaceDir, string name, IReadOnlyList<string> carried)
         {
             if (PageRemoveProblem(place, name, carried) is { } why) return SkillManifest.PageRemoveRefused(name, why);
             string folder = PathAST.Combine(place.SkillsFolder, name);
@@ -3646,6 +3752,28 @@ static class SkillDownloadIOAST
             return SkillManifest.PageRemoved(name);
         }
 
+        /// <summary>The question of each skill a request names (a skill and its related skills): one question for all, or what the page says instead
+        /// of the first that cannot be installed (lean4 skillDownloadIOPageQuestion).</summary>
+        public static (string? Question, string Text) PageQuestion(IReadOnlyList<SkillCatalog.CatalogEntry> entries, string skillsFolder, string word, IReadOnlyList<(string Name, string Value)> facts) =>
+            EveryQuestion(SkillCatalog.FamilyNames(word).Select(name => PageQuestionOne(entries, skillsFolder, name, facts)).ToList());
+
+        /// <summary>The questions as one; the first refusal when there is one.</summary>
+        private static (string? Question, string Text) EveryQuestion(IReadOnlyList<(string? Question, string Text)> asked) =>
+            asked.Any(one => one.Question == null) ? asked.First(one => one.Question == null) : (string.Join(" ", asked.Select(one => one.Question)), "");
+
+        /// <summary>Installs each skill a request names: what the page says of them (lean4 skillDownloadIOPageInstall).</summary>
+        public static string PageInstall(CatalogPlace place, string word, IReadOnlyList<(string Name, string Value)> facts) =>
+            string.Join(" ", SkillCatalog.FamilyNames(word).Select(name => PageInstallOne(place, name, facts)).ToList());
+
+        /// <summary>The removal's question of each skill a request names: one for all, or what the page says instead of the first that may not be
+        /// removed (lean4 skillDownloadIOPageRemoveQuestion).</summary>
+        public static (string? Question, string Text) PageRemoveQuestion(CatalogPlace place, string word, IReadOnlyList<string> carried) =>
+            EveryQuestion(SkillCatalog.FamilyNames(word).Select(name => PageRemoveQuestionOne(place, name, carried)).ToList());
+
+        /// <summary>Removes each skill a request names: what the page says of them (lean4 skillDownloadIOPageRemove).</summary>
+        public static string PageRemove(CatalogPlace place, string workspaceDir, string word, IReadOnlyList<string> carried) =>
+            string.Join(" ", SkillCatalog.FamilyNames(word).Select(name => PageRemoveOne(place, workspaceDir, name, carried)).ToList());
+
         /// <summary>The page's question for a request: the removal's or the install's, with the code its link carries (lean4 skillDownloadIOQuestionHtml).</summary>
         internal static string QuestionHtml(SkillCatalog.PageRequest request, string question, string code) =>
             request.Verb == SkillCatalog.ImportWord ? SkillCatalog.ImportQuestionHtml(request, question, code)
@@ -3654,7 +3782,7 @@ static class SkillDownloadIOAST
         /// <summary>What the page says of a request whose code is out of date (lean4 skillDownloadIOStaleText).</summary>
         internal static string StaleText(SkillCatalog.PageRequest request) =>
             request.Verb.Length > 0 ? "This question about the zip was answered already or is out of date: press Import on the form again."
-            : request.Remove ? SkillManifest.PageRemoveStale(request.Name) : SkillManifest.PageStale(request.Name);
+            : request.Remove ? SkillManifest.PageRemoveStale(SkillCatalog.FamilyNames(request.Name)[0]) : SkillManifest.PageStale(SkillCatalog.FamilyNames(request.Name)[0]);
 
         /// <summary>What the page is told before a request is answered: the wait text for the folder dialog, which waits for the user; null for every
         /// other request (lean4 skillDownloadIOFirstWait).</summary>
@@ -4260,6 +4388,28 @@ static partial class SkillZipAST
             return entries;
         }
 
+        // ---- A zip of several skills (owner 2027-01-02): a skill and its related skills, each as its own zip inside one ----
+
+        /// <summary>The name the zip of these skills has: the skill's own for one, `&lt;first&gt;-bundle` for several (lean4 skillZipBundleName).</summary>
+        public static string BundleName(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : (names.Count > 0 ? names[0] : "") + "-bundle";
+
+        /// <summary>The files of a zip of several skills: `&lt;name&gt;.zip` for each (lean4 skillZipBundleEntries).</summary>
+        public static List<Zip.ZipEntry> BundleEntries(IReadOnlyList<(string Name, byte[] Bytes)> zips) =>
+            zips.Select(zip => new Zip.ZipEntry(zip.Name + ".zip", zip.Bytes)).ToList();
+
+        /// <summary>The zips a zip holds: its files when every one is a zip, else the zip itself (one skill, or a zip that is refused when it is read)
+        /// (lean4 skillZipBundleOf).</summary>
+        public static List<byte[]> BundleOf(byte[] bytes)
+        {
+            var (entries, _) = Zip.Read(bytes);
+            return entries != null && entries.Count > 0 && entries.All(entry => entry.Path.EndsWith(".zip", StringComparison.Ordinal))
+                ? entries.Select(entry => entry.Bytes).ToList() : new List<byte[]> { bytes };
+        }
+
+        /// <summary>What the page says of an export of several skills (lean4 skillZipPageBundleExported).</summary>
+        public static string PageBundleExported(IReadOnlyList<string> names, string path, string hex) =>
+            $"The {string.Join(", ", names)} skills are exported to {path}. Its SHA-256 is {hex}. Send the zip with this code: the receiver adds it under Share on the first page (an older launcher cannot import a zip of several skills).";
+
         /// <summary>The origin an installed skill names for a zip: `zip:` and the zip's file name (lean4 skillZipSource).</summary>
         public static string Source(string path) => "zip:" + PathFileNameAST.FileName(path);
 
@@ -4454,6 +4604,24 @@ static partial class SkillZipIOAST
             return ((new ExportedZip(name, SkillCatalog.KindWord(entry.Kind), packed.Layers.Count, bytes.Length, "", SkillDownloadIO.Hash(bytes)), bytes), "");
         }
 
+        /// <summary>The zip of several skills (`members`: name and folder, the skill they belong with first): each packed as its own zip, then those as
+        /// one. One member is that skill's own zip (lean4 skillZipIOPackFamily).</summary>
+        public static ((ExportedZip Zip, byte[] Bytes)? Packed, string Why) PackFamily(IReadOnlyList<(string Name, string Folder)> members, string version)
+        {
+            if (members.Count == 1) return Pack(members[0].Name, members[0].Folder, version);
+            var packed = members.Select(member => Pack(member.Name, member.Folder, version)).ToList();
+            if (packed.Any(one => one.Packed == null)) return (null, packed.First(one => one.Packed == null).Why);
+            var made = packed.Select(one => one.Packed!.Value).ToList();
+            byte[] bytes = Zip.Write(SkillZip.BundleEntries(made.Select(one => (one.Zip.Name, one.Bytes)).ToList()));
+            string name = SkillZip.BundleName(members.Select(member => member.Name).ToList());
+            var kinds = made.Select(one => one.Zip.KindWord).Distinct();
+            return ((new ExportedZip(name, string.Join(", ", kinds), made.Sum(one => one.Zip.Files), bytes.Length, "", SkillDownloadIO.Hash(bytes)), bytes), "");
+        }
+
+        /// <summary>The members of a zip: the skill, then its related skills.</summary>
+        private static List<(string Name, string Folder)> Members(string name, string folder, IReadOnlyList<(string Name, string Folder)>? related) =>
+            new[] { (name, folder) }.Concat(related ?? Array.Empty<(string, string)>()).ToList();
+
         /// <summary>Writes a zip's bytes to `path`, folders made (lean4 skillZipIOWrite).</summary>
         public static void Write(string path, byte[] bytes)
         {
@@ -4463,11 +4631,11 @@ static partial class SkillZipIOAST
 
         /// <summary>The zip of the skill `name` of `folder` at version SkillZip.Version, written where `output` says (SkillZip.OutPath). The zip, or why none was
         /// written (lean4 skillZipIOMake).</summary>
-        public static (ExportedZip? Zip, string Why) Make(string name, string folder, string output)
+        public static (ExportedZip? Zip, string Why) Make(string name, string folder, string output, IReadOnlyList<(string Name, string Folder)>? related = null)
         {
-            var (made, why) = Pack(name, folder, SkillZip.Version);
+            var (made, why) = PackFamily(Members(name, folder, related), SkillZip.Version);
             if (made == null) return (null, why);
-            string path = SkillZip.OutPath(output, name, SkillZip.Version);
+            string path = SkillZip.OutPath(output, made.Value.Zip.Name, SkillZip.Version);
             Write(path, made.Value.Bytes);
             return (made.Value.Zip with { Path = path }, "");
         }
@@ -4476,12 +4644,15 @@ static partial class SkillZipIOAST
         /// files, and the zip's SHA-256 for the mail that carries it. 0, or 1 with why (lean4 skillZipIOExport).</summary>
         public static int Export(string tag, string skillsFolder, string target, string output)
         {
-            var (skill, why) = Resolve(skillsFolder, target);
-            if (skill == null) return ExportRefused(why);
-            var (name, folder) = skill.Value;
-            var (zip, makeWhy) = Make(name, folder, output);
+            // `a--b` packs the skills a and b; a folder's path is taken whole.
+            var targets = Directory.Exists(target) ? new List<string> { target } : SkillCatalog.FamilyNames(target);
+            var resolved = targets.Select(one => Resolve(skillsFolder, one)).ToList();
+            if (resolved.Any(one => one.Skill == null)) return ExportRefused(resolved.First(one => one.Skill == null).Why);
+            var members = resolved.Select(one => one.Skill!.Value).ToList();
+            var (name, folder) = members[0];
+            var (zip, makeWhy) = Make(name, folder, output, members.Skip(1).ToList());
             if (zip == null) return ExportRefused(makeWhy);
-            Console.WriteLine($"[{tag}] exported {name} {SkillZip.Version}, a {zip.KindWord} skill: {zip.Files} files, {zip.Bytes} bytes, to {zip.Path}");
+            Console.WriteLine($"[{tag}] exported {zip.Name} {SkillZip.Version}, a {zip.KindWord} skill: {zip.Files} files, {zip.Bytes} bytes, to {zip.Path}");
             Console.WriteLine($"[{tag}] SHA-256 of the zip: {zip.Hex}");
             Console.WriteLine($"[{tag}] send it by mail with that line; the receiver installs it with: --install-skill {FileName(zip.Path)}@sha256:{zip.Hex}");
             return 0;
@@ -4533,12 +4704,33 @@ static partial class SkillZipIOAST
             if (zip == null) return SkillDownloadIO.InstallRefused(why);
             var (bytes, hex) = zip.Value;
             if (pin == null) Console.WriteLine(SkillZip.DigestText(tag, path, hex));
-            return SkillDownloadIO.WithStaging(staging =>
+            var blobs = SkillZip.BundleOf(bytes);
+            // A zip of several skills: each is read and checked before the first is installed.
+            if (blobs.Count > 1)
             {
-                var (ready, fetchWhy) = Fetch(bytes, staging);
-                return ready == null ? SkillDownloadIO.InstallRefused(fetchWhy)
-                    : SkillDownloadIO.InstallFetched(tag, skillsFolder, SkillZip.Source(path), ready.Manifest, ready.Work, ready.Fetched, yes, inputRedirected);
-            });
+                var installed = SkillCatalogIO.SkillsIn(skillsFolder).Select(skill => skill.Key).ToList();
+                foreach (var blob in blobs)
+                {
+                    string refused = SkillDownloadIO.WithStaging(staging =>
+                    {
+                        var (ready, fetchWhy) = Fetch(blob, staging);
+                        return ready == null ? fetchWhy : SkillManifest.InstallProblem(ready.Fetched.Config.Name, installed) ?? "";
+                    });
+                    if (refused.Length != 0) return SkillDownloadIO.InstallRefused(refused);
+                }
+            }
+            int code = 0;
+            foreach (var blob in blobs)
+            {
+                code = SkillDownloadIO.WithStaging(staging =>
+                {
+                    var (ready, fetchWhy) = Fetch(blob, staging);
+                    return ready == null ? SkillDownloadIO.InstallRefused(fetchWhy)
+                        : SkillDownloadIO.InstallFetched(tag, skillsFolder, SkillZip.Source(path), ready.Manifest, ready.Work, ready.Fetched, yes, inputRedirected);
+                });
+                if (code != 0) break;
+            }
+            return code;
         }
 
         // ---- The page's zip requests (owner 2026-12-22) ----
@@ -4552,17 +4744,24 @@ static partial class SkillZipIOAST
             var (zip, why) = Read(path, request.Pin.Length == 0 ? null : request.Pin);
             if (zip == null) return (null, SkillZip.PageImportRefused(why));
             var (bytes, hex) = zip.Value;
-            return SkillDownloadIO.WithStaging(staging =>
+            var answers = new List<string>();
+            foreach (var blob in SkillZip.BundleOf(bytes))
             {
-                var (ready, fetchWhy) = Fetch(bytes, staging);
-                if (ready == null) return (null, SkillZip.PageImportRefused(fetchWhy));
-                string name = ready.Fetched.Config.Name;
-                if (SkillOci.Check(ready.Fetched.Manifest, ready.Fetched.Config, name, null) is { } problem)
-                    return (null, SkillZip.PageImportRefused(SkillOci.ProblemMessage(problem)));
-                var installed = SkillCatalogIO.SkillsIn(host.Place.SkillsFolder).Select(skill => skill.Key).ToList();
-                if (SkillManifest.InstallProblem(name, installed) is { } installedWhy) return (null, SkillZip.PageImportRefused(installedWhy));
-                return action(path, hex, ready, staging);
-            });
+                var (answer, refusal) = SkillDownloadIO.WithStaging(staging =>
+                {
+                    var (ready, fetchWhy) = Fetch(blob, staging);
+                    if (ready == null) return ((string?)null, SkillZip.PageImportRefused(fetchWhy));
+                    string name = ready.Fetched.Config.Name;
+                    if (SkillOci.Check(ready.Fetched.Manifest, ready.Fetched.Config, name, null) is { } problem)
+                        return (null, SkillZip.PageImportRefused(SkillOci.ProblemMessage(problem)));
+                    var installed = SkillCatalogIO.SkillsIn(host.Place.SkillsFolder).Select(skill => skill.Key).ToList();
+                    if (SkillManifest.InstallProblem(name, installed) is { } installedWhy) return (null, SkillZip.PageImportRefused(installedWhy));
+                    return action(path, hex, ready, staging);
+                });
+                if (answer == null) return (null, refusal);
+                answers.Add(answer);
+            }
+            return (string.Join(" ", answers), "");
         }
 
         /// <summary>Whether the file at `path` holds other bytes than those of the SHA-256 `hex` (lean4 skillZipIOOtherFile).</summary>
@@ -4571,16 +4770,16 @@ static partial class SkillZipIOAST
         /// <summary>The zip of the skill at the first version from `version` on that neither the history nor a file of the export folder holds with other content: an
         /// unchanged skill keeps its last version, a changed one gets the next, and no zip is overwritten by another content (lean4 skillZipIOVersioned).</summary>
         public static ((ExportedZip Zip, byte[] Bytes, string Version)? Made, string Why) Versioned(string name, string folder, string exportFolder,
-            IReadOnlyList<SkillZip.ExportEntry> entries, int fuel, int version)
+            IReadOnlyList<SkillZip.ExportEntry> entries, int fuel, int version, IReadOnlyList<(string Name, string Folder)>? related = null)
         {
             for (; fuel > 0; fuel--, version++)
             {
                 string word = version.ToString(CultureInfo.InvariantCulture);
-                var (made, why) = Pack(name, folder, word);
+                var (made, why) = PackFamily(Members(name, folder, related), word);
                 if (made == null) return (null, why);
                 var (zip, bytes) = made.Value;
-                string path = Combine(exportFolder, SkillZip.FileName(name, word));
-                if (!SkillZip.VersionTaken(entries, name, word, zip.Hex) && !OtherFile(path, zip.Hex)) return ((zip with { Path = path }, bytes, word), "");
+                string path = Combine(exportFolder, SkillZip.FileName(zip.Name, word));
+                if (!SkillZip.VersionTaken(entries, zip.Name, word, zip.Hex) && !OtherFile(path, zip.Hex)) return ((zip with { Path = path }, bytes, word), "");
             }
             return (null, $"{exportFolder} holds too many versions of the {name} skill");
         }
@@ -4603,21 +4802,26 @@ static partial class SkillZipIOAST
 
         /// <summary>The page's export of the skill `name` of the skills folder into the export folder `typed` names, recorded in the history: what the page says
         /// (lean4 skillZipIOPageExport).</summary>
-        public static string PageExport(SkillDownloadIO.PageHost host, string name, string typed)
+        public static string PageExport(SkillDownloadIO.PageHost host, string word, string typed)
         {
+            var names = SkillCatalog.FamilyNames(word);
+            string name = names[0];
+            foreach (string one in names)
+                if (!Directory.Exists(Combine(host.Place.SkillsFolder, one))) return SkillZip.PageExportRefused($"the {one} skill is not in {host.Place.SkillsFolder}");
             string folder = Combine(host.Place.SkillsFolder, name);
-            if (!Directory.Exists(folder)) return SkillZip.PageExportRefused($"the {name} skill is not in {host.Place.SkillsFolder}");
+            var related = names.Skip(1).Select(one => (one, Combine(host.Place.SkillsFolder, one))).ToList();
+            string madeName = SkillZip.BundleName(names);
             string exportFolder = SkillZip.ExportFolder(host.WorkspaceDir, typed);
             if (SkillZip.ExportFolderProblem(typed, exportFolder, Directory.Exists(exportFolder)) is { } folderWhy) return SkillZip.PageExportRefused(folderWhy);
             var entries = SkillZip.LogEntries(History(host.Place.DeskDir));
-            var (made, why) = Versioned(name, folder, exportFolder, entries, 1000, SkillZip.LastVersion(entries, name));
+            var (made, why) = Versioned(name, folder, exportFolder, entries, 1000, SkillZip.LastVersion(entries, madeName), related);
             if (made == null) return SkillZip.PageExportRefused(why);
             var (zip, bytes, version) = made.Value;
             Write(zip.Path, bytes);
             string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
-            Record(host.Place.DeskDir, new SkillZip.ExportEntry(name, version, SkillZip.Stamp(utc), zip.Hex, zip.Path));
-            Console.WriteLine($"[{host.Place.Tag}] the first page exported {name} {version} to {zip.Path}, SHA-256 {zip.Hex}");
-            return SkillZip.PageExported(name, zip.Path, zip.Hex);
+            Record(host.Place.DeskDir, new SkillZip.ExportEntry(madeName, version, SkillZip.Stamp(utc), zip.Hex, zip.Path));
+            Console.WriteLine($"[{host.Place.Tag}] the first page exported {madeName} {version} to {zip.Path}, SHA-256 {zip.Hex}");
+            return names.Count > 1 ? SkillZip.PageBundleExported(names, zip.Path, zip.Hex) : SkillZip.PageExported(name, zip.Path, zip.Hex);
         }
 
         /// <summary>The zips of a folder of this PC, by name (lean4 skillZipIOPageList).</summary>
