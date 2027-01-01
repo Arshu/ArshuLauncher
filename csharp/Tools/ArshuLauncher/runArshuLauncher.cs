@@ -1366,6 +1366,7 @@ static partial class SkillCatalogAST
             "    .prompt { margin: 16px 0; padding: 12px 14px; border: 1px solid #b26a00; border-radius: 8px; font-size: 14px; } .prompt p { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }\n" +
             "    a.act, button.act { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 36px; padding: 0 16px; border: 1px solid #2e7d32; border-radius: 8px; background: #2e7d32; color: #fff; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }\n" +
             "    a.act.quiet, button.act.quiet { background: transparent; color: var(--fg); border-color: var(--muted); font-weight: 400; }\n" +
+            "    button.act:disabled { opacity: 0.45; cursor: default; }\n" +
             "    .field { margin-top: 12px; font-size: 14px; } .field label, .field .label { display: block; margin-bottom: 4px; }\n" +
             "    .field input, .field select { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }\n" +
             "    @media (max-width: 600px) { a.act, button.act, .field input, .field select { min-height: 44px; } .field input, .field select { flex-basis: 100%; } }\n" +
@@ -1776,8 +1777,7 @@ static partial class SkillCatalogAST
             "      e.preventDefault();\n" +
             "      go('addsource', document.getElementById('arshu-source-url').value.trim());\n" +
             "    });\n" +
-            "    var drop = document.getElementById('arshu-source-drop');\n" +
-            "    if (drop) drop.addEventListener('click', function (e) { e.preventDefault(); go('delsource', pick.value); });\n" +
+            "    document.getElementById('arshu-source-drop').addEventListener('click', function () { go('delsource', pick.value); });\n" +
             "  })();\n" +
             "  </script>\n";
 
@@ -1788,11 +1788,11 @@ static partial class SkillCatalogAST
             string shown = sources.Selected.Length == 0 ? sources.Primary : sources.Selected;
             string Option(string url, string label) =>
                 $"<option value=\"{WebUtility.HtmlEncode(url)}\"{(url == shown ? " selected" : "")}>{WebUtility.HtmlEncode(label)}</option>";
-            return "  <div class=\"field\"><label for=\"arshu-source\">Source</label><div class=\"get\"><select id=\"arshu-source\">" +
+            return "  <form id=\"arshu-source-add\"><div class=\"field\"><label for=\"arshu-source-url\">Add a source</label><div class=\"get\"><input id=\"arshu-source-url\" type=\"text\" placeholder=\"https://... folder that holds skills.json\"> <button class=\"act\" type=\"submit\">Add</button></div></div></form>\n" +
+                "  <div class=\"field\"><label for=\"arshu-source\">Source</label><div class=\"get\"><select id=\"arshu-source\">" +
                 Option(sources.Primary, $"Default: {sources.Primary}") + string.Concat(sources.Added.Select(url => Option(url, url))) + "</select>" +
-                (sources.Selected.Length == 0 ? "" : " <a class=\"act quiet\" href=\"#\" id=\"arshu-source-drop\">Remove source</a>") +
-                "</div></div>\n" +
-                "  <form id=\"arshu-source-add\"><div class=\"field\"><label for=\"arshu-source-url\">Add a source</label><div class=\"get\"><input id=\"arshu-source-url\" type=\"text\" placeholder=\"https://... folder that holds skills.json\"> <button class=\"act\" type=\"submit\">Add</button></div></div></form>\n" +
+                " <button class=\"act quiet\" type=\"button\" id=\"arshu-source-drop\"" + (sources.Selected.Length == 0 ? " disabled" : "") +
+                ">Remove source</button></div></div>\n" +
                 SourceScript;
         }
 
@@ -1845,7 +1845,7 @@ static partial class SkillCatalogAST
 
         /// <summary>The section: the tabs Skills (installed, local, remote, embedded), Share and Help (Feedback). `head` is what it is headed by;
         /// `localNote` what the local group says under its heading (LocalNote).</summary>
-public static string Section(SectionHead head, SkillGroups groups, string localNote, RemoteState remote, PageSources? sources = null, int pageSize = 10)
+public static string Section(SectionHead head, SkillGroups groups, string localNote, RemoteState remote, PageSources? sources = null, int pageSize = 5)
         {
             var (launch, feedbackLink, facts) = head;
             var (embedded, installed, locals, remotes) = groups;
@@ -1944,7 +1944,7 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
         /// group only, unless an update is published: then it is in the remote group too, tagged (slice 6, owner 2026-12-14).</summary>
         public static string SectionOf(SectionHead head, IReadOnlyList<ArshuSkill> embedded, string localFile, string? localText,
             IReadOnlyList<LocalSkill> found, (RemoteState State, List<CatalogEntry> Entries) remote, IReadOnlyList<string> updates,
-            PageSources? sources = null, int pageSize = 10)
+            PageSources? sources = null, int pageSize = 5)
         {
             var localCatalog = LocalOf(localFile, localText);
             var groups = Groups(embedded, localCatalog.Entries, found, remote.Entries, updates);
@@ -2014,6 +2014,19 @@ static class SkillCatalogIOAST
             return found;
         }
 
+        /// <summary>The skills a launch can start from the skills folder: its own (SkillsIn), then those a project folder there keeps in a skills
+        /// folder of its own (&lt;project&gt;/skills/&lt;name&gt;/SKILL.md), in project then name order. A name is listed once: the first wins.
+        /// Updating and removing skills look only at the folder's own (lean4 skillCatalogIOFoundSkills).</summary>
+        public static IReadOnlyDictionary<string, string> FoundSkills(string skillsFolder)
+        {
+            var found = new Dictionary<string, string>(SkillsIn(skillsFolder));
+            if (Directory.Exists(skillsFolder))
+                foreach (string project in Directory.GetDirectories(skillsFolder).Select(d => Path.GetFileName(d)).Order(Comparer<string>.Create((a, b) => a == b ? 0 : SkillCatalog.NameBefore(a, b) ? -1 : 1)))
+                    foreach (var (name, path) in SkillsIn(PathAST.Combine(PathAST.Combine(skillsFolder, project), "skills")))
+                        found.TryAdd(name, path);
+            return found;
+        }
+
         /// <summary>A file's text when it is there, null when it is not.</summary>
         public static string? ReadIf(string file) => FileThere(file) ? Utf8.GetString(File.ReadAllBytes(file)) : null;
 
@@ -2063,7 +2076,7 @@ static class SkillCatalogIOAST
         /// <summary>A tool's catalog and skills folder: `tag` the tool's name in its console lines, the catalog at `remote` (cached in `deskDir`;
         /// `builtIn` the built-in catalog) and the folder its skills are in (lean4 CatalogPlace).</summary>
         public sealed record CatalogPlace(string Tag, string Remote, string BuiltIn, string DeskDir, string SkillsFolder,
-            SkillCatalog.PageSources? Sources = null, int PageSize = 10);
+            SkillCatalog.PageSources? Sources = null, int PageSize = 5);
 
         /// <summary>What an added source offers: none of it is a default, so nothing of it is said to come by itself (lean4 skillCatalogIOAdded).</summary>
         public static (SkillCatalog.RemoteState State, List<SkillCatalog.CatalogEntry> Entries) Added(SkillCatalog.PageSources? sources,
@@ -2086,7 +2099,7 @@ static class SkillCatalogIOAST
         /// says why.</summary>
         public static string Page(string tag, string launch, string feedbackLink, string page, string workspaceDir, string deskDir, string remote, string builtInRemote, string skillsFolder,
             IReadOnlyList<(string Name, string Value)> facts, IReadOnlyList<string> updates, IReadOnlyList<ArshuSkill> embedded, IReadOnlyList<(string Name, string Path)> found,
-            SkillCatalog.PageSources? sources = null, int pageSize = 10)
+            SkillCatalog.PageSources? sources = null, int pageSize = 5)
         {
             try
             {
@@ -3678,7 +3691,13 @@ static class SkillDownloadIOAST
                 (string? Question, string Text) asked;
                 // A folder dialog waits for the user: the page is told so first, or it would give up on an answer.
                 if (FirstWait(request) is { } wait) write(wait);
-                if (SkillCatalog.SourceVerb(request.Verb)) asked = (null, host.Source?.Invoke(request) ?? "This page does not take source changes.");
+                // A source click drops the cached catalog: one cache file serves every source, and two sources may share an address.
+                string cache = PathAST.Combine(place.DeskDir, SkillCatalogIO.CacheName);
+                if (SkillCatalog.SourceVerb(request.Verb))
+                {
+                    asked = (null, host.Source?.Invoke(request) ?? "This page does not take source changes.");
+                    if (File.Exists(cache)) File.Delete(cache);
+                }
                 else if (request.Verb.Length > 0) asked = host.ShareAsk?.Invoke(request) ?? (null, ZipNotTaken);
                 else if (request.Remove) asked = PageRemoveQuestion(place, request.Name, host.Carried);
                 else
@@ -9434,7 +9453,7 @@ class RunArshuLauncher
     /// </summary>
     sealed record ArshuDefaults(string DefaultHarness, string DefaultSkill, string DefaultPosition, string DefaultRatio,
         IReadOnlyDictionary<string, string> Skills, string DefaultBrowser, string SkillsRemote, string LauncherRemote,
-        IReadOnlyList<string> SkillsSources, string SkillsSelected = "", int SkillsPageSize = 10);
+        IReadOnlyList<string> SkillsSources, string SkillsSelected = "", int SkillsPageSize = 5);
 
     private static readonly ArshuDefaults InitialDefaults = new("", "", "left:right", "1:2", new Dictionary<string, string>(), "", "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/skills",
         "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main", Array.Empty<string>());
@@ -11343,7 +11362,7 @@ Answer 'refused no new window appeared'
 
     /// <summary>
     /// The skills a launch can start: those named in Skills plus every folder of the skills folder that holds a SKILL.md
-    /// (&lt;name&gt;/SKILL.md) and is neither a skill the tool carries nor already in Skills, so a skill put there needs no
+    /// (&lt;name&gt;/SKILL.md, or &lt;project&gt;/skills/&lt;name&gt;/SKILL.md) and is neither a skill the tool carries nor already in Skills, so a skill put there needs no
     /// entry. A name is never listed twice: an entry in Skills wins over the folder.
     /// </summary>
     static IReadOnlyDictionary<string, string> KnownSkills(ArshuDefaults defaults)
@@ -11351,11 +11370,16 @@ Answer 'refused no new window appeared'
         var known = new Dictionary<string, string>(defaults.Skills);
         string folder = FindSkillsFolder();
         if (Directory.Exists(folder))
-            foreach (string dir in Directory.GetDirectories(folder).OrderBy(d => d, StringComparer.Ordinal))
+        {
+            static IEnumerable<string> Sorted(string parent) => Directory.GetDirectories(parent).OrderBy(d => d, StringComparer.Ordinal);
+            // The folder itself, then the skills folder of each project folder there: <project>/skills/<name>/SKILL.md.
+            var levels = new[] { folder }.Concat(Sorted(folder).Select(project => Path.Combine(project, SkillsFolderName)).Where(Directory.Exists));
+            foreach (string dir in levels.SelectMany(Sorted))
             {
                 string name = Path.GetFileName(dir), file = Path.Combine(dir, "SKILL.md");
                 if (Regex.IsMatch(name, "^[a-z0-9]+(-[a-z0-9]+)*\\z") && !IsCarriedSkill(name) && !known.ContainsKey(name) && File.Exists(file)) known[name] = file;
             }
+        }
         return known;
     }
 
@@ -11525,7 +11549,7 @@ is needed; runArshuLauncher.json is created there on the first session.
                          the skills folder beside the launcher or above it; arshu-launcher, arshu-launcher-install, arshu-launcher-doctor and arshu-feedback are embedded;
                          all are written to the harness's skills folder
                          (.claude/skills, .agents/skills for codex and pi) when missing, never over a copy already there;
-                         other skills are found as <name>/SKILL.md in the skills folder without an entry, or named with their SKILL.md path in Skills of runArshuLauncher.json (an entry wins over the folder).
+                         other skills are found as <name>/SKILL.md or <project>/skills/<name>/SKILL.md in the skills folder without an entry, or named with their SKILL.md path in Skills of runArshuLauncher.json (an entry wins over the folder).
                          A name none of these knows is downloaded into the skills folder when the remote catalog lists it as a
                          free skill with a skill.json (every file checked against its SHA-256 before any is written); inside a
                          harness it is downloaded too, then loaded there. Only a free markdown skill of the built-in catalog
@@ -11594,7 +11618,7 @@ attach to. The session ends when you close its windows.
 
 The defaults file may also hold SkillsSources (the sources added on the first page's Remote tab, each an https folder that holds
 skills.json), SkillsSelected (the one shown there; without it SkillsRemote) and SkillsPageSize (the rows a list shows at a time,
-initially 10). A skill named by --skill, --update-skill or --remove-skill is looked up in the selected source.
+initially 5). A skill named by --skill, --update-skill or --remove-skill is looked up in the selected source.
 
 The first page of the session's browser lists the skills in four groups: Remote Skills (the catalog beside the skills at
 SkillsRemote, then https://launcher.arshucs.com/skills/skills.json; asked at most once a day and kept in
@@ -12352,7 +12376,7 @@ in the question text as "not available", never as options.
 ## 2. Do it
 
 - A skill named in this skill's arguments: its SKILL.md is at its path in `Skills` of `runArshuLauncher.json`, else
-  `skills/<name>/SKILL.md` in the working directory, else the harness's skills folder. Read it and follow it from its start, with
+  `skills/<name>/SKILL.md` or `skills/<project>/skills/<name>/SKILL.md` in the working directory, else the harness's skills folder. Read it and follow it from its start, with
   the remaining arguments as its arguments. No such file: say so, then ask as in "1. Ask". A launcher skill
   (`arshu-launcher...`) is read from the harness's skills folder only, never from `skills/`: the launcher writes that copy
   with its own defaults file name.
