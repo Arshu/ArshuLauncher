@@ -9,7 +9,7 @@
   "LauncherRemote": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main",
   "Launcher": {
     "runArshuLauncher.cs": {
-      "sha256": "bd10a506dc0b9d9b3f19dbf6225d113bbed6bd473ac1d8dce3e514a5178a1b7f",
+      "sha256": "678e3e6850c53eca13c3a3e7434cd46841b52de8fd0c7af422a37e052f4f3b9c",
       "url": "https://raw.githubusercontent.com/Arshu/ArshuLauncher/main/csharp/Tools/ArshuLauncher/runArshuLauncher.cs"
     }
   }

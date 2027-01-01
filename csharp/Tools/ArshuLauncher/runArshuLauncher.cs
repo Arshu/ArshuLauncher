@@ -893,8 +893,9 @@ static partial class SkillCatalogAST
 
         /// <summary>A row of the page: a skill in one group. Usable: a launch can start on it now. Origin (an Installed row): where it came from, as the
         /// page says it; "" for the other groups. Removable: `--remove-skill` is offered. Update: an update is published (a Remote row of an installed skill).</summary>
-        /// <remarks>`Note`: the row's notes (the shadow notes, owner 2026-12-15), shown on a line of their own after the description; "" for none.</remarks>
-        public sealed record SkillRow(CatalogEntry Entry, bool Usable, string Origin, bool Removable, bool Update, string Note = "");
+        /// <remarks>`Note`: the row's notes (the shadow notes, owner 2026-12-15), shown on a line of their own after the description; "" for none.
+        /// `Held`: a Remote row of a skill already on this PC, tagged installed or auto-installed and offering nothing to install (owner 2027-01-02).</remarks>
+        public sealed record SkillRow(CatalogEntry Entry, bool Usable, string Origin, bool Removable, bool Update, string Note = "", bool Held = false);
 
         /// <summary>A row of a group that has no origin, no removal and no update: embedded, local and remote rows of a skill not installed (lean4 skillCatalogPlainRow).</summary>
         public static SkillRow PlainRow(CatalogEntry entry, bool usable) => new(entry, usable, "", false, false);
@@ -981,11 +982,11 @@ static partial class SkillCatalogAST
         public static string LocalNote(string problem) =>
             problem.Length != 0 ? problem : "Listed in this folder's skills.json.";
 
-        /// <summary>The remote group: the catalog's entries in its order, without those that are installed (`usable`: the names a launch can start on)
-        /// unless an update is published (`updates`), which are tagged.</summary>
+        /// <summary>The remote group: every entry of the catalog in its order. One already on this PC (`usable`: the names a launch can start on) is
+        /// marked held, and tagged "update available" when an update is published for it (`updates`; owner 2027-01-02).</summary>
         public static List<SkillRow> RemoteRows(IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string> usable, IReadOnlyList<string> updates) =>
-            catalog.Where(entry => !usable.Contains(entry.Name) || updates.Contains(entry.Name))
-                .Select(entry => new SkillRow(entry, usable.Contains(entry.Name), "", false, usable.Contains(entry.Name) && updates.Contains(entry.Name))).ToList();
+            catalog.Select(entry => new SkillRow(entry, usable.Contains(entry.Name), "", false, usable.Contains(entry.Name) && updates.Contains(entry.Name),
+                Held: usable.Contains(entry.Name))).ToList();
 
         /// <summary>The names a launch can start on now: the embedded skills and the skills found on this PC whose file is there.</summary>
         public static List<string> Usable(IReadOnlyList<ArshuSkill> embedded, IReadOnlyList<LocalSkill> found) =>
@@ -1169,7 +1170,7 @@ static partial class SkillCatalogAST
             "Added automatically and kept up to date at each start.";
 
         /// <summary>Whether a row is a default skill the launch installed: a default with an origin (an installed row).</summary>
-        public static bool AutoInstalled(SkillRow row) => row.Entry.IsDefault && row.Origin.Length != 0;
+        public static bool AutoInstalled(SkillRow row) => row.Entry.IsDefault && (row.Origin.Length != 0 || row.Held);
 
         // ---- Install from the page (owner 2026-12-14, skills-sim B1) ----
         // The Install button of a free row opens the page itself with `?install=<name>`. The launcher of the session reads the browser's tab
@@ -1243,7 +1244,8 @@ static partial class SkillCatalogAST
         /// <summary>The Load button of a usable skill (owner 2026-12-29): the launcher types the skill's load command into the session's terminal.</summary>
         public static string LoadButton(string name) => $"<a class=\"act\" data-load=\"{WebUtility.HtmlEncode(name)}\" href=\"{WebUtility.HtmlEncode($"?{LoadWord}={name}")}\">Load</a>";
 
-        /// <summary>What a row offers, as buttons and one short sentence: an update's command; the words that load a usable skill, with Uninstall when it
+        /// <summary>What a row offers, as buttons and one short sentence: an update's command; for a Remote row of a skill on this PC only that it is
+        /// there; the words that load a usable skill, with Uninstall when it
         /// can be removed; Reinstall for a skill whose files are missing; a default download that the next start adds; Install for a free skill; the
         /// request mail of an email skill, or that it cannot be requested. The commands are the row's Details (How).</summary>
         public static string Offer(string launch, IReadOnlyList<(string Name, string Value)> facts, SkillRow row)
@@ -1251,6 +1253,7 @@ static partial class SkillCatalogAST
             var entry = row.Entry;
             if (row.Update)
                 return $"<span>An update is ready. Run <code>{WebUtility.HtmlEncode(launch)} --update-skill {WebUtility.HtmlEncode(entry.Name)}</code></span>";
+            if (row.Held) return "<span>Already on this PC.</span>";
             if (row.Usable)
                 return $"<span>Ready. Tell the assistant: <code>load {WebUtility.HtmlEncode(entry.Name)}</code></span>" + LoadButton(entry.Name) + (row.Removable ? UninstallButton(entry.Name) : "");
             switch (entry.Access)
@@ -1781,7 +1784,8 @@ static partial class SkillCatalogAST
             "  })();\n" +
             "  </script>\n";
 
-        /// <summary>The source picker above the Remote list; "" when there is no default source (lean4 skillCatalogSourcesHtml).</summary>
+        /// <summary>The source picker above the Remote list; "" when there is no default source. A list box (size), not a drop-down: a headless
+        /// browser's screencast, which the web session shows, does not draw a drop-down's popup (lean4 skillCatalogSourcesHtml).</summary>
         public static string SourcesHtml(PageSources sources)
         {
             if (sources.Primary.Length == 0) return "";
@@ -1789,7 +1793,7 @@ static partial class SkillCatalogAST
             string Option(string url, string label) =>
                 $"<option value=\"{WebUtility.HtmlEncode(url)}\"{(url == shown ? " selected" : "")}>{WebUtility.HtmlEncode(label)}</option>";
             return "  <form id=\"arshu-source-add\"><div class=\"field\"><label for=\"arshu-source-url\">Add a source</label><div class=\"get\"><input id=\"arshu-source-url\" type=\"text\" placeholder=\"https://... folder that holds skills.json\"> <button class=\"act\" type=\"submit\">Add</button></div></div></form>\n" +
-                "  <div class=\"field\"><label for=\"arshu-source\">Source</label><div class=\"get\"><select id=\"arshu-source\">" +
+                "  <div class=\"field\"><label for=\"arshu-source\">Source</label><div class=\"get\"><select id=\"arshu-source\" size=\"" + Math.Max(2, sources.Added.Count + 1) + "\">" +
                 Option(sources.Primary, $"Default: {sources.Primary}") + string.Concat(sources.Added.Select(url => Option(url, url))) + "</select>" +
                 " <button class=\"act quiet\" type=\"button\" id=\"arshu-source-drop\"" + (sources.Selected.Length == 0 ? " disabled" : "") +
                 ">Remove source</button></div></div>\n" +
@@ -1900,28 +1904,17 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
         public static List<SkillRow> Apart(IReadOnlyList<string> names, IReadOnlyList<SkillRow> rows) =>
             rows.Where(row => !names.Contains(row.Entry.Name)).ToList();
 
-        /// <summary>The rows whose name `names` does not hold, and the update rows (Remote: an installed skill shows there only with an update published;
-        /// owner 2026-12-15).</summary>
-        public static List<SkillRow> ApartOrUpdate(IReadOnlyList<string> names, IReadOnlyList<SkillRow> rows) =>
-            rows.Where(row => row.Update || !names.Contains(row.Entry.Name)).ToList();
-
         /// <summary>A row with a note after its notes ("" leaves it as it is). The page shows the notes on a line of their own, not in the description,
         /// which it may shorten (skills-sim A1, owner 2026-12-15).</summary>
         public static SkillRow WithNote(string note, SkillRow row) =>
             note.Length == 0 ? row : row with { Note = row.Note.Length == 0 ? note : row.Note + " " + note };
-
-        /// <summary>What a row of Installed, Local or Embedded says when the remote catalog offers its name too and Remote does not show it (no update row
-        /// there; owner 2026-12-15); "" otherwise.</summary>
-        public static string RemoteNote(IReadOnlyList<string> remoteNames, IReadOnlyList<string> remoteShown, string name) =>
-            remoteNames.Contains(name) && !remoteShown.Contains(name) ? "The remote catalog also offers it." : "";
 
         /// <summary>What an Embedded row says when this folder has a skill of its name too, which Installed does not show (owner 2026-12-15); "" otherwise.</summary>
         public static string FolderNote(IReadOnlyList<string> folderNames, string name) =>
             folderNames.Contains(name) ? "This folder also has a skill of this name (Skills of the defaults file or the skills folder)." : "";
 
         /// <summary>The four groups: embedded, installed, local and remote. Local and Embedded list everything; Installed leaves out the names of Local and
-        /// Embedded; Remote leaves out the names of the three others, unless an update is published (owner 2026-12-15). The rows of the first three
-        /// say what the remote catalog also offers.</summary>
+        /// Embedded; Remote lists the whole catalog, its skills on this PC marked (owner 2027-01-02).</summary>
         public static (List<SkillRow> Embedded, List<SkillRow> Installed, List<SkillRow> Local, List<SkillRow> Remote) Groups(IReadOnlyList<ArshuSkill> embedded,
             IReadOnlyList<CatalogEntry> localCatalog, IReadOnlyList<LocalSkill> found, IReadOnlyList<CatalogEntry> catalog, IReadOnlyList<string> updates)
         {
@@ -1929,14 +1922,9 @@ public static string Section(SectionHead head, SkillGroups groups, string localN
             var locals = LocalRows(localCatalog, found);
             var installed = Apart(embeddedRows.Concat(locals).Select(row => row.Entry.Name).ToList(),
                 InstalledRows(localCatalog, Defaults(catalog), found).Select(row => WithCatalogSource(catalog, WithCatalogPrice(catalog, WithCatalogKind(catalog, row)))).ToList());
-            var remotes = ApartOrUpdate(embeddedRows.Concat(installed).Concat(locals).Select(row => row.Entry.Name).ToList(),
-                RemoteRows(catalog, Usable(embedded, found), updates));
-            var remoteNames = catalog.Select(entry => entry.Name).ToList();
-            var remoteShown = remotes.Select(row => row.Entry.Name).ToList();
             var folderNames = found.Select(skill => skill.Name).ToList();
-            return (embeddedRows.Select(row => WithNote(FolderNote(folderNames, row.Entry.Name), WithNote(RemoteNote(remoteNames, remoteShown, row.Entry.Name), row))).ToList(),
-                installed.Select(row => WithNote(RemoteNote(remoteNames, remoteShown, row.Entry.Name), row)).ToList(),
-                locals.Select(row => WithNote(RemoteNote(remoteNames, remoteShown, row.Entry.Name), row)).ToList(), remotes);
+            return (embeddedRows.Select(row => WithNote(FolderNote(folderNames, row.Entry.Name), row)).ToList(), installed, locals,
+                RemoteRows(catalog, Usable(embedded, found), updates));
         }
 
         /// <summary>The section from what a tool gathered: the skills it carries, the folder's own catalog (its file and content), the skills found on
@@ -9439,7 +9427,7 @@ class RunArshuLauncher
     private const string DoctorSkill = "arshu-launcher-doctor";
     // The skill that gathers the launcher's log and opens a mail to the author (--feedback, --feedback-send).
     private const string FeedbackSkill = "arshu-feedback";
-    // Drives the shared browser with Playwright (its helper browser.mjs beside SKILL.md); the same skill in runArshuSession.cs.
+    // Drives the shared browser with Playwright (its helper browser.mjs beside SKILL.md); the same skill in runArshuLauncherWeb.cs.
     private const string BrowserSkill = "arshu-browser";
     // The skills not embedded: a launch copies them from the tracked skills folder (FindSkillsFolder), one source for every tool.
     private const string SkillsFolderName = "skills";
@@ -11623,7 +11611,7 @@ initially 5). A skill named by --skill, --update-skill or --remove-skill is look
 The first page of the session's browser lists the skills in four groups: Remote Skills (the catalog beside the skills at
 SkillsRemote, then https://launcher.arshucs.com/skills/skills.json; asked at most once a day and kept in
 .arshu/arshu-launcher/skills-remote.txt: a free skill is downloaded with --skill <name>, one marked email is asked for by mail and installed with
---install-skill; an installed skill whose update is published is listed again, marked update available), Installed Skills (the skills folder
+--install-skill; one already on this PC is listed too, tagged installed, auto-installed or update available), Installed Skills (the skills folder
 and Skills of runArshuLauncher.json that skills.json does not list: downloaded, received by email or added by you, each with its origin
 and, when the launcher can, --remove-skill <name>), Local Skills (skills.json of the working folder) and Embedded Skills (carried by the
 launcher). ARSHU_SKILLS_CATALOG names another catalog address, or off for none. A skill opens its pages in new tabs, so the first
