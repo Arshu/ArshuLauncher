@@ -13,6 +13,7 @@ dist/
 # Session files of a launch from this folder: the shared browser profile (history, bookmarks, logins), the session record, the cost log
 .arshu/
 .arshu-cost/
+.agent-session/
 
 # The AST launcher, host, editor, panel and cost reader (staged from ArshuTools, never committed), and what they create here
 csharp/Tools/*/win64/

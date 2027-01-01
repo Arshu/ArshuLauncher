@@ -9540,6 +9540,8 @@ class RunArshuLauncher
             // ArshuCostAST.cs, or this binary when it carries the reader): they run in the user's folder, which seldom holds it, while
             // the launcher knows where it is.
             if (FindCostReader() is string costReader) Environment.SetEnvironmentVariable("ARSHU_COST_READER", costReader);
+            // A skill of any brand finds the session through this variable, also when it runs from another folder; set before any terminal opens.
+            Environment.SetEnvironmentVariable("SKILL_SESSION", SkillSessionFile(workspaceDir));
             string defaultsFile = Path.Combine(workspaceDir, DefaultsFileName);
             if (doctor) return Doctor(workspaceDir, defaultsFile, harnessName);
             // --feedback and --feedback-send open no session: they write the feedback file, or open a mail for it (arshu-feedback).
@@ -9854,6 +9856,7 @@ class RunArshuLauncher
             }
 
             WriteSession(sessionFile, browser.Id, profileDir, workspaceDir, harness?.Name ?? "", startSkill, skipHarness);
+            WriteSkillSession(workspaceDir, harness?.Name ?? "", startSkill);
             StartCostBar(workspaceDir, harness?.Name);
             // Load types into this terminal (the harness runs here), or into the terminal of the harness this ran inside.
             LaunchLoadAST.LoadNoteConsole(deskDir, hereTerminal ? Environment.ProcessId : skipHarness ? LaunchLoadAST.LoadHarnessProcess(chain) : null);
@@ -9881,6 +9884,7 @@ class RunArshuLauncher
                 int exitCode = RunHarnessHere(workspaceDir, harness, harnessPath!, skillPrompt, new List<string>());
                 CloseSession(browser);
                 RemoveSessionFile(sessionFile);
+                RemoveSessionFile(SkillSessionFile(workspaceDir));
                 return exitCode;
             }
             Console.WriteLine($"[arshu-launcher] the {position.Split(':')[0]} terminal starts {harness!.Name} {SkillCore.OnSkill(skillPrompt)}");
@@ -9931,6 +9935,28 @@ class RunArshuLauncher
     {
         try { File.Delete(sessionFile); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine($"[arshu-launcher] {sessionFile} stays behind: {e.Message}"); }
+    }
+
+    /// <summary>Where a skill of any brand finds the session of a working folder.</summary>
+    static string SkillSessionFile(string workspaceDir) => Path.Combine(workspaceDir, ".agent-session", "session.json");
+
+    /// <summary>The session as this launcher offers it to any skill, beside session.json, under names that carry no brand.</summary>
+    static void WriteSkillSession(string workspaceDir, string harness, string skill)
+    {
+        string file = SkillSessionFile(workspaceDir);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using var stream = File.Create(file);
+        using var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        json.WriteStartObject();
+        json.WriteNumber("version", 1);
+        json.WriteString("launcher", "arshu-launcher");
+        json.WriteString("cdp", $"http://127.0.0.1:{CdpPort}");
+        json.WriteString("harness", harness);
+        json.WriteString("skill", skill);
+        json.WriteString("browserSkill", Path.Combine(FindSkillsFolder(), BrowserSkill));
+        json.WriteString("playwright", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".arshu-browser", "node"));
+        json.WriteString("costReader", Environment.GetEnvironmentVariable("ARSHU_COST_READER") ?? "");
+        json.WriteEndObject();
     }
 
     static void WriteSession(string sessionFile, int browserPid, string profileDir, string workspaceDir, string harness, string skill, bool skipHarness)

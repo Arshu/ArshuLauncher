@@ -18,6 +18,13 @@ import { fileURLToPath } from 'node:url';
 if (process.env.ARSHU_FOLDER) { try { process.chdir(process.env.ARSHU_FOLDER); } catch { /* keep the current folder */ } }
 
 const PLAYWRIGHT_VERSION = '1.64.0';
+/** The session a launcher of any brand offers a skill: SKILL_SESSION names its file, else .agent-session/session.json in the working folder. */
+function skillSession() {
+  const file = [process.env.SKILL_SESSION, path.join(process.cwd(), '.agent-session', 'session.json')].find((f) => f && fs.existsSync(f));
+  if (!file) return {};   // no launcher, or one that writes no session file
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { throw new Error(`the session file ${file} cannot be read: ${error.message}`); }
+}
+
 const NODE_DIR = path.join(os.homedir(), '.arshu-browser', 'node');
 const MIN_NODE = 20;   // what Playwright requires
 const NODE_INSTALL = 'nodejs.org; winget install --id OpenJS.NodeJS.LTS -e; brew install node; on Debian/Ubuntu ' +
@@ -60,7 +67,7 @@ AI cost bar (a strip at the bottom of every page, for the whole Arshu session):
 Selectors are Playwright selectors: CSS ("#email", "button.primary"), text ("text=Sign in"), role
 ("role=button[name='Sign in']"), label ("internal:label=\\"Email\\"i") or XPath ("xpath=//h1").
 Options:
-  --cdp <url>                   the browser's DevTools endpoint (default: $ARSHU_CDP, else http://127.0.0.1:$ARSHU_CDP_PORT or 9222)
+  --cdp <url>                   the browser's DevTools endpoint (default: $ARSHU_CDP, else http://127.0.0.1:$ARSHU_CDP_PORT, else the session file's, else port 9222)
   --name <skill>                open: the skill the page belongs to
   --page <index>                the tab (from 'pages'); default: the tab open showed last, else the newest that is not
                                 the session's first page
@@ -76,7 +83,7 @@ Options:
 
 function parse(argv) {
   const positional = [];
-  const options = { cdp: process.env.ARSHU_CDP || `http://127.0.0.1:${process.env.ARSHU_CDP_PORT || 9222}`, page: null, timeout: 10000, settle: 700, expect: [], acceptDialog: null, allow: null, full: false };
+  const options = { cdp: process.env.ARSHU_CDP || (process.env.ARSHU_CDP_PORT ? `http://127.0.0.1:${process.env.ARSHU_CDP_PORT}` : skillSession().cdp || 'http://127.0.0.1:9222'), page: null, timeout: 10000, settle: 700, expect: [], acceptDialog: null, allow: null, full: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -430,6 +437,8 @@ const COST_READER_PLACES = [
 ];
 
 function findCostReader() {
+  const named = skillSession().costReader;
+  if (named) return named;
   if (process.env.ARSHU_COST_READER) return process.env.ARSHU_COST_READER;
   for (let dir of [process.env.ARSHU_FOLDER || process.cwd(), process.cwd(), HERE]) {
     for (let i = 0; i < 8; i++, dir = path.dirname(dir)) {
