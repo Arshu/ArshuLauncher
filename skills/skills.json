@@ -18,6 +18,15 @@
       "requires": ["node-20"],
       "links": { "site": "https://hackernews.arshucs.com/", "repo": "https://github.com/Arshu/arshu-hackernews" }
     },
+    "arshu-hackernews-monitor": {
+      "description": "Follow Hacker News without a browser: replies, Show HN comments, users, threads and keywords, read-only.",
+      "kind": "node",
+      "access": "free",
+      "source": "https://raw.githubusercontent.com/Arshu/arshu-hackernews/main/skills/arshu-hackernews-monitor/manifest.json",
+      "requires": ["node-20"],
+      "partOf": "arshu-hackernews",
+      "links": { "site": "https://hackernews.arshucs.com/", "repo": "https://github.com/Arshu/arshu-hackernews" }
+    },
     "arshu-local-ai": {
       "description": "Local AI Learning workshop, module 0: run, benchmark and serve a language model with llama.cpp on an NVIDIA, Intel, AMD or Apple GPU: on your PC, over SSH or on RunPod.",
       "kind": "node",
